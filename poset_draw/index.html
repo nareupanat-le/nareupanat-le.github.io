@@ -2452,16 +2452,25 @@ function transitiveReduction() {
 
 // ==================== Parsers (.lat & text with per-node $...$ support) ====================
 function splitCommaOrSpacePreservingMath(str) {
-  // Splits " $a \vee b$, $c$, 01 " cleanly without breaking inside $...$
+  // Splits "$a \vee b$, (C15), (0, 1)" cleanly without breaking inside $...$ or (...)
   const tokens = [];
   let cur = '';
   let inMath = false;
+  let parenDepth = 0;
+  let hasTopComma = false;
   for (let i = 0; i < str.length; i++) {
     const ch = str[i];
     if (ch === '$') {
       inMath = !inMath;
       cur += ch;
-    } else if (!inMath && ch === ',') {
+    } else if (!inMath && ch === '(') {
+      parenDepth++;
+      cur += ch;
+    } else if (!inMath && ch === ')' && parenDepth > 0) {
+      parenDepth--;
+      cur += ch;
+    } else if (!inMath && parenDepth === 0 && ch === ',') {
+      hasTopComma = true;
       if (cur.trim()) tokens.push(cur.trim());
       cur = '';
     } else {
@@ -2469,15 +2478,18 @@ function splitCommaOrSpacePreservingMath(str) {
     }
   }
   if (cur.trim()) tokens.push(cur.trim());
-  // If there were no commas and no spaces inside math, allow space-separated tokens
-  if (tokens.length === 1 && !str.includes(',')) {
+  // If there were no top-level commas, allow space-separated tokens outside $...$ and (...)
+  if (tokens.length === 1 && !hasTopComma) {
     const sub = [];
     let buf = '';
     let m = false;
+    let pd = 0;
     for (let i = 0; i < str.length; i++) {
       const ch = str[i];
       if (ch === '$') { m = !m; buf += ch; }
-      else if (!m && /\s/.test(ch)) {
+      else if (!m && ch === '(') { pd++; buf += ch; }
+      else if (!m && ch === ')' && pd > 0) { pd--; buf += ch; }
+      else if (!m && pd === 0 && /\s/.test(ch)) {
         if (buf.trim()) sub.push(buf.trim());
         buf = '';
       } else buf += ch;
@@ -2486,6 +2498,28 @@ function splitCommaOrSpacePreservingMath(str) {
     return sub;
   }
   return tokens;
+}
+
+function isLatDrawSExpr(text) {
+  if (!text.startsWith('(') || !text.endsWith(')')) return false;
+  // True LatDraw .lat format is a single balanced outer (...) wrapping the entire input,
+  // with at least one nested (...) inside (e.g. "(lat (0 (a b)) (a (1)))").
+  // Line inputs starting with parentheses like "(C14): (C15), (C16)" close before the end -> false.
+  let depth = 0, maxDepth = 0, inQuotes = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (ch === '"' && (i === 0 || text[i - 1] !== '\\')) { inQuotes = !inQuotes; continue; }
+    if (inQuotes) continue;
+    if (ch === '(') {
+      depth++;
+      if (depth > maxDepth) maxDepth = depth;
+    } else if (ch === ')') {
+      depth--;
+      if (depth < 0) return false;
+      if (depth === 0 && i < text.length - 1) return false;
+    }
+  }
+  return depth === 0 && maxDepth >= 2;
 }
 
 function parseInputText(text) {
@@ -2526,8 +2560,8 @@ function parseInputText(text) {
     }
   }
 
-  // LatDraw .lat S-expression
-  if (trimmed.startsWith('(')) {
+  // LatDraw .lat S-expression (strictly a single balanced nested S-expression wrapping all input)
+  if (isLatDrawSExpr(trimmed)) {
     const tokens = [];
     const re = /"([^"]*)"|(\()|(\))|([^\s()]+)/g;
     let m;
@@ -2562,17 +2596,20 @@ function parseInputText(text) {
         addEdgeUnique(u, v);
       }
     }
-    return { nodes: [...nodeMap.values()], edges, needsLayout: true };
+    if (nodeMap.size > 0) return { nodes: [...nodeMap.values()], edges, needsLayout: true };
   }
 
-  // Line format: "u: v1, v2" or "u -> v" (supports $...$ per node!)
+  // Line format: "u: v1, v2" or "u -> v" (supports $...$ and (...) per node!)
   for (const rawLine of trimmed.split(/\r?\n/)) {
     const line = rawLine.replace(/#.*$/, '').trim();
     if (!line) continue;
-    let colonIdx = -1, inM = false;
+    let colonIdx = -1, inM = false, pDepth = 0;
     for (let i = 0; i < line.length; i++) {
-      if (line[i] === '$') inM = !inM;
-      else if (!inM && line[i] === ':') { colonIdx = i; break; }
+      const ch = line[i];
+      if (ch === '$') inM = !inM;
+      else if (!inM && ch === '(') pDepth++;
+      else if (!inM && ch === ')' && pDepth > 0) pDepth--;
+      else if (!inM && pDepth === 0 && ch === ':') { colonIdx = i; break; }
     }
     if (colonIdx !== -1) {
       const lhs = line.slice(0, colonIdx).trim();
@@ -2937,7 +2974,7 @@ function updateSelectedPanel() {
 // ==================== TikZ Generator ====================
 function formatTikzLabelValue(lblText) {
   // Wrap in {...} only if label contains characters that break TikZ option parsing
-  if (/[,\]=]/.test(lblText)) return `{${lblText}}`;
+  if (/[,\]=:]/.test(lblText)) return `{${lblText}}`;
   return lblText;
 }
 
