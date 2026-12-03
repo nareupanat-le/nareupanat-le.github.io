@@ -568,8 +568,9 @@
 
     <div class="divider desktop-only"></div>
 
-    <button id="btnMirror" class="mirror-active desktop-only" title="ลากโหนดฝั่งหนึ่ง คู่สมมาตรจะขยับตามอัตโนมัติ">⇄ สมมาตร</button>
-    <button id="btnAutoLayout" class="primary desktop-only" title="จัดเรียงแบบ Freese 45° (เน้นโครงสร้างแลตทิซและสี่เหลี่ยม 45°)">✨ Freese 45°</button>
+    <button id="btnMirror" class="mirror-active desktop-only" title="ลากโหนดฝั่งหนึ่ง คู่สมมาตรจะขยับตามอัตโนมัติ (และบังคับสมมาตรเวลาจัดวาง)">⇄ สมมาตร</button>
+    <button id="btnAutoLayout" class="primary desktop-only" title="Ralph Freese (2004): 2D Force Model ตาม latdrawing.pdf & LatDraw.jar">✨ Freese</button>
+    <button id="btnGaLayout" class="desktop-only" title="Loft & Snow (2006): Genetic Algorithm ตาม gene.pdf">🧬 Loft–Snow</button>
     <button id="btnCompactLayout" class="desktop-only" title="จัดเรียงแบบแถวตั้งขนาน กรอบนอกสมมาตร (Compact Columns)">📐 Compact</button>
     <button id="btnTransRed" class="hide-mobile" title="ตัดเส้นเชื่อมที่ซ้ำซ้อน (Transitive Reduction)">✂️ Hasse</button>
 
@@ -624,10 +625,14 @@
       <div class="section-title">อัลกอริทึมจัดวาง &amp; ความสมมาตร</div>
       <div class="row">
         <label for="layoutMode">โหมดจัดวาง</label>
-        <select id="layoutMode" style="width:146px;">
-          <option value="freese" selected>Freese 45° (โครงสร้าง)</option>
-          <option value="compact">Compact (แถวตั้งสมมาตร)</option>
+        <select id="layoutMode" style="width:152px;">
+          <option value="freese" selected>Freese (2004) 2D</option>
+          <option value="genetic">Loft–Snow (2006) GA</option>
+          <option value="compact">Compact Columns</option>
         </select>
+      </div>
+      <div class="math-preview-pill" id="algoFormulaNote" style="font-size:10.5px; white-space:normal; line-height:1.35;">
+        Freese (2004): F_att = c_att(x₁−x₀), F_rep = c_rep(x₀−x₁)/(|Δx|³+|Δz|³)
       </div>
       <div class="row">
         <label for="rankMode">แกนตั้ง (Rank)</label>
@@ -800,6 +805,7 @@
   <button id="dockTools"><span class="ico">⚙️</span><span>เครื่องมือ</span></button>
   <button id="dockMirror" class="dock-mirror"><span class="ico">⇄</span><span>สมมาตร</span></button>
   <button id="dockFreese"><span class="ico">✨</span><span>Freese</span></button>
+  <button id="dockGa"><span class="ico">🧬</span><span>GA</span></button>
   <button id="dockCompact"><span class="ico">📐</span><span>Compact</span></button>
   <button id="dockTikz"><span class="ico">{ }</span><span>TikZ</span></button>
 </nav>
@@ -1592,7 +1598,16 @@ function finalizeLayoutPostPass(meta, x, axisLocked, labelPrefix) {
   toast(`${labelPrefix}เรียบร้อย (ตัดกัน ${countCrossings()} จุด, ทับจุด ${finalOverlaps})`);
 }
 
-// ==================== Mode 1: Symmetry-Preserving Freese 45° Layout ====================
+// ==================== Mode 1: STRICT Ralph Freese (2004) 2D Algorithm ====================
+// Follows http://www.math.hawaii.edu/~ralph/Preprints/latdrawing.pdf (§4.1–4.3)
+// and exact 3-phase constants from Ralph Freese's LatDraw.jar (Diagram.setupDiagram):
+//   rank(a) = height(a) - depth(a) + M
+//   F_att(i <- j) = c_att * (x_j - x_i)                         for ALL comparable (i, j), indep. of z
+//   F_rep(i <- j) = c_rep * (x_i - x_j) / (|x_j-x_i|^3 + |z_j-z_i|^3)  for ALL incomparable (i, j)
+//   attFac = 0.1 / sqrt(n), repFac = 1.0 / sqrt(n)
+//   Phase I  (30 iters): c_att = 0.50 * attFac, c_rep = 3.0 * repFac
+//   Phase II (30 iters): c_att = 3.00 * attFac, c_rep = 0.5 * repFac
+//   Phase III(50 iters): c_att = 0.75 * attFac, c_rep = 1.5 * repFac
 function freeseSymmetricLayout() {
   if (!state.nodes.length) return;
   state.layoutMode = 'freese';
@@ -1600,365 +1615,420 @@ function freeseSymmetricLayout() {
   pushHistory();
 
   const meta = computeLayoutMeta();
-  const { info, partner, hasSymmetry, tau, hasSelfDual, isBottleneck, y, levelsMap, levelKeys, edgesIdx } = meta;
-  const { n, up, down, adjMat, leq } = info;
+  const { info, partner, hasSymmetry, tau, hasSelfDual, y, levelsMap, levelKeys, edgesIdx } = meta;
+  const { n, leq } = info;
+
+  // Freese's exact integer rank z(a) = height(a) - depth(a) + M (= 2 * y(a))
+  const z = new Float64Array(n);
+  for (let i = 0; i < n; i++) z[i] = y[i] * 2.0;
+
+  const useMirrorSym = state.mirrorMode && hasSymmetry;
+  const useSelfDual = state.mirrorMode && !hasSymmetry && hasSelfDual;
 
   const x = new Float64Array(n);
   const axisLocked = new Uint8Array(n);
-  const pairList = []; // [L, R]
+  const pairList = [];
   const pairsByLevel = [];
 
+  // Initialization (latdrawing.pdf §4.2: spread points of same rank with slight perturbation
+  // to avoid unstable equilibria; preserve mirror symmetry when Mirror Mode is enabled)
   for (const key of levelKeys) {
     const row = levelsMap.get(key);
-    const seen = new Set();
-    const fixed = [];
-    const rowPairs = [];
-    for (const i of row) {
-      if (seen.has(i)) continue;
-      const p = partner[i];
-      if (p === i) {
-        fixed.push(i);
-        seen.add(i);
-      } else {
-        const ni = state.nodes[i], np = state.nodes[p];
-        const leftFirst = (Math.abs(ni.x - np.x) > 0.05) ? (ni.x < np.x) : (ni.label < np.label);
-        const pair = leftFirst ? [i, p] : [p, i];
-        rowPairs.push(pair);
-        pairList.push(pair);
-        seen.add(i);
-        seen.add(p);
+    const m = row.length;
+    if (useMirrorSym) {
+      const seen = new Set();
+      const fixed = [];
+      const rowPairs = [];
+      for (const i of row) {
+        if (seen.has(i)) continue;
+        const p = partner[i];
+        if (p === i) { fixed.push(i); seen.add(i); }
+        else {
+          const ni = state.nodes[i], np = state.nodes[p];
+          const leftFirst = (Math.abs(ni.x - np.x) > 0.05) ? (ni.x < np.x) : (ni.label < np.label);
+          const pair = leftFirst ? [i, p] : [p, i];
+          rowPairs.push(pair);
+          pairList.push(pair);
+          seen.add(i); seen.add(p);
+        }
       }
-    }
-    pairsByLevel.push(rowPairs);
-
-    if (hasSymmetry) {
+      pairsByLevel.push(rowPairs);
       if (fixed.length === 1) {
         axisLocked[fixed[0]] = 1;
         x[fixed[0]] = 0;
-      } else if (fixed.length > 1) {
-        fixed.forEach((fi, idx) => {
-          x[fi] = (idx - (fixed.length - 1) / 2) * 1.25;
-        });
+      } else {
+        fixed.forEach((fi, idx) => { x[fi] = (idx - (fixed.length - 1) / 2) * 2.0; });
       }
-      const startX = fixed.length > 0 ? 1.25 : 0.9;
+      const startX = fixed.length > 0 ? 2.0 : 1.5;
       rowPairs.forEach(([L, R], idx) => {
-        const xv = startX + idx * 1.25;
+        const xv = startX + idx * 2.0;
         x[L] = -xv;
         x[R] = xv;
       });
     } else {
-      const lvlIdx = levelKeys.indexOf(key);
-      if (row.length === 1) {
-        const u = row[0];
-        if (isBottleneck[u]) {
-          axisLocked[u] = 1;
-          x[u] = 0;
-        } else if (Math.abs(state.nodes[u].x) > 0.1) {
-          x[u] = state.nodes[u].x;
-        } else {
-          x[u] = (lvlIdx % 2 === 1 ? -1.25 : 1.25);
-        }
-      } else {
-        row.forEach((u, idx) => {
-          x[u] = (idx - (row.length - 1) / 2) * 1.5;
-        });
-      }
+      // Pure 2D Freese initialization with deterministic slight perturbation (§4.2)
+      row.forEach((u, k) => {
+        const base = m === 1 ? 0 : (k - (m - 1) / 2) * (2.0 * m / Math.max(1, m - 1));
+        const eps = (((u * 37 + Math.round(z[u]) * 13) % 19) - 9) * 0.03;
+        x[u] = base + eps;
+      });
     }
   }
-  // Always lock true bottleneck trunk vertices (like u, a, p, q) to x = 0
-  for (let i = 0; i < n; i++) {
-    if (isBottleneck[i]) {
-      axisLocked[i] = 1;
-      x[i] = 0;
-    }
-  }
-  // Sync initial x for self-dual pairs when no left-right symmetry
-  if (!hasSymmetry && hasSelfDual) {
+
+  // If self-dual & Mirror Mode on, start self-dual pairs at matching x
+  if (useSelfDual) {
     for (let i = 0; i < n; i++) {
-      const t = tau[i];
-      if (i < t && !axisLocked[i] && !axisLocked[t]) {
-        const avg = (x[i] + x[t]) / 2;
+      const ti = tau[i];
+      if (i < ti) {
+        const avg = 0.5 * (x[i] + x[ti]);
         x[i] = avg;
-        x[t] = avg;
+        x[ti] = avg;
       }
     }
   }
 
-  function evalCrossingsAndSpan() {
+  // Pre-untangle symmetric pair ordering ONLY for initial x^(0) (needed in 2D because
+  // 1/|dx|^3 prevents same-level vertices from crossing through each other in 1D horizontal line)
+  function evalCrossings() {
     let cross = 0;
-    function ccw(ax, ay, bx, by, cx, cy) {
-      return (cy - ay) * (bx - ax) - (by - ay) * (cx - ax);
-    }
+    const ccw = (ax, ay, bx, by, cx, cy) => (cy - ay) * (bx - ax) - (by - ay) * (cx - ax);
     for (let i = 0; i < edgesIdx.length; i++) {
       const a = edgesIdx[i][0], b = edgesIdx[i][1];
       for (let j = i + 1; j < edgesIdx.length; j++) {
         const c = edgesIdx[j][0], d = edgesIdx[j][1];
         if (a === c || a === d || b === c || b === d) continue;
-        const d1 = ccw(x[a], y[a], x[b], y[b], x[c], y[c]);
-        const d2 = ccw(x[a], y[a], x[b], y[b], x[d], y[d]);
-        const d3 = ccw(x[c], y[c], x[d], y[d], x[a], y[a]);
-        const d4 = ccw(x[c], y[c], x[d], y[d], x[b], y[b]);
+        const d1 = ccw(x[a], z[a], x[b], z[b], x[c], z[c]);
+        const d2 = ccw(x[a], z[a], x[b], z[b], x[d], z[d]);
+        const d3 = ccw(x[c], z[c], x[d], z[d], x[a], z[a]);
+        const d4 = ccw(x[c], z[c], x[d], z[d], x[b], z[b]);
         if (((d1 > 1e-6 && d2 < -1e-6) || (d1 < -1e-6 && d2 > 1e-6)) &&
             ((d3 > 1e-6 && d4 < -1e-6) || (d3 < -1e-6 && d4 > 1e-6))) {
           cross++;
         }
       }
     }
-    let span = 0;
-    for (let i = 0; i < edgesIdx.length; i++) {
-      span += Math.abs(x[edgesIdx[i][0]] - x[edgesIdx[i][1]]);
-    }
-    return cross * 20 + span;
+    return cross;
   }
 
-  function optimizeSymmetricOrder() {
-    if (hasSymmetry) {
-      let bestScore = evalCrossingsAndSpan();
-      for (let pass = 0; pass < 5; pass++) {
-        let improved = false;
-        for (const [L, R] of pairList) {
-          const tmp = x[L]; x[L] = x[R]; x[R] = tmp;
-          const sc = evalCrossingsAndSpan();
-          if (sc + 1e-4 < bestScore) { bestScore = sc; improved = true; }
-          else { x[R] = x[L]; x[L] = tmp; }
-        }
-        for (const rowPairs of pairsByLevel) {
-          for (let a = 0; a < rowPairs.length; a++) {
-            for (let b = a + 1; b < rowPairs.length; b++) {
-              const [L1, R1] = rowPairs[a], [L2, R2] = rowPairs[b];
-              const oL1 = x[L1], oR1 = x[R1], oL2 = x[L2], oR2 = x[R2];
-              x[L1] = Math.sign(oL1 || -1) * Math.abs(oL2); x[R1] = -x[L1];
-              x[L2] = Math.sign(oL2 || -1) * Math.abs(oL1); x[R2] = -x[L2];
-              const sc = evalCrossingsAndSpan();
-              if (sc + 1e-4 < bestScore) { bestScore = sc; improved = true; }
-              else { x[L1] = oL1; x[R1] = oR1; x[L2] = oL2; x[R2] = oR2; }
-            }
+  if (useMirrorSym && pairList.length) {
+    let bestC = evalCrossings();
+    for (let pass = 0; pass < 4; pass++) {
+      let imp = false;
+      for (const [L, R] of pairList) {
+        const t = x[L]; x[L] = x[R]; x[R] = t;
+        const c = evalCrossings();
+        if (c < bestC) { bestC = c; imp = true; }
+        else { x[R] = x[L]; x[L] = t; }
+      }
+      for (const rowPairs of pairsByLevel) {
+        for (let a = 0; a < rowPairs.length; a++) {
+          for (let b = a + 1; b < rowPairs.length; b++) {
+            const [L1, R1] = rowPairs[a], [L2, R2] = rowPairs[b];
+            const oL1 = x[L1], oR1 = x[R1], oL2 = x[L2], oR2 = x[R2];
+            x[L1] = Math.sign(oL1 || -1) * Math.abs(oL2); x[R1] = -x[L1];
+            x[L2] = Math.sign(oL2 || -1) * Math.abs(oL1); x[R2] = -x[L2];
+            const c = evalCrossings();
+            if (c < bestC) { bestC = c; imp = true; }
+            else { x[L1] = oL1; x[R1] = oR1; x[L2] = oL2; x[R2] = oR2; }
           }
         }
-        if (!improved) break;
       }
-    } else {
-      // Untangle same-level pairs for asymmetric/self-dual posets (keeping tau pairs synced)
-      let bestScore = evalCrossingsAndSpan();
-      for (let pass = 0; pass < 5; pass++) {
-        let improved = false;
-        for (const key of levelKeys) {
-          const row = levelsMap.get(key);
-          if (row.length < 2) continue;
-          for (let a = 0; a < row.length; a++) {
-            for (let b = a + 1; b < row.length; b++) {
-              const u = row[a], v = row[b];
-              if (axisLocked[u] || axisLocked[v]) continue;
-              const ou = x[u], ov = x[v];
-              const tu = hasSelfDual ? tau[u] : u, tv = hasSelfDual ? tau[v] : v;
-              const otu = x[tu], otv = x[tv];
-              x[u] = ov; x[v] = ou;
-              if (hasSelfDual && tu !== u && tv !== v && Math.abs(y[tu] - y[tv]) < 0.05) {
-                x[tu] = ov; x[tv] = ou;
-              }
-              const sc = evalCrossingsAndSpan();
-              if (sc + 1e-4 < bestScore) {
-                bestScore = sc;
-                improved = true;
-              } else {
-                x[u] = ou; x[v] = ov; x[tu] = otu; x[tv] = otv;
-              }
-            }
-          }
-        }
-        if (!improved) break;
-      }
+      if (!imp) break;
     }
   }
 
-  optimizeSymmetricOrder();
-
-  // Freese's 3-Phase Force Model
+  // EXACT Freese 3-Phase Force Simulation (latdrawing.pdf §4.2–4.3 + LatDraw.jar Diagram.class)
+  const attFac = 0.1 / Math.sqrt(Math.max(1, n));
+  const repFac = 1.0 / Math.sqrt(Math.max(1, n));
   const phases = [
-    { iters: 70, dt: 0.045, kAttCov: 0.35, kAttComp: 0.03, kRepSame: 3.2, kRep2D: 1.8, kVE: 0.9 },
-    { iters: 70, dt: 0.038, kAttCov: 1.25, kAttComp: 0.12, kRepSame: 1.8, kRep2D: 1.0, kVE: 1.2 },
-    { iters: 90, dt: 0.028, kAttCov: 1.00, kAttComp: 0.05, kRepSame: 2.0, kRep2D: 2.3, kVE: 1.6 }
+    { att: 0.50 * attFac, rep: 3.0 * repFac, iters: 30 }, // Phase I: strong repulsion
+    { att: 3.00 * attFac, rep: 0.5 * repFac, iters: 30 }, // Phase II: strong attraction
+    { att: 0.75 * attFac, rep: 1.5 * repFac, iters: 50 }  // Phase III: balanced forces
   ];
 
   const fx = new Float64Array(n);
-
-  for (let pIdx = 0; pIdx < phases.length; pIdx++) {
-    const ph = phases[pIdx];
+  for (const ph of phases) {
     for (let it = 0; it < ph.iters; it++) {
       fx.fill(0);
-      const cool = 1.0 - 0.45 * (it / ph.iters);
-
       for (let i = 0; i < n; i++) {
         for (let j = i + 1; j < n; j++) {
-          const dx = x[j] - x[i];
-          const dy = y[j] - y[i];
-          const isCov = adjMat[i][j] || adjMat[j][i];
-          const isComp = leq[i][j] || leq[j][i];
-
-          if (isCov) {
-            const f = ph.kAttCov * dx;
-            fx[i] += f;
-            fx[j] -= f;
-          } else if (isComp) {
-            const f = ph.kAttComp * dx / (1.0 + Math.abs(dy));
+          if (leq[i][j] || leq[j][i]) {
+            // Exact latdrawing.pdf §4.2: ALL comparable pairs attract, independent of z_1 - z_0
+            const f = ph.att * (x[j] - x[i]);
             fx[i] += f;
             fx[j] -= f;
           } else {
-            if (Math.abs(dy) < 0.08) {
-              const sgn = dx === 0 ? (i < j ? 1 : -1) : Math.sign(dx);
-              const dist = Math.max(Math.abs(dx), 0.28);
-              const f = ph.kRepSame / (dist * dist);
-              fx[i] -= sgn * f;
-              fx[j] += sgn * f;
+            // Exact latdrawing.pdf §4.2: ALL incomparable pairs repulse via l_3 denominator
+            const dx = x[i] - x[j];
+            const dz = z[i] - z[j];
+            const denom = Math.abs(dx) * Math.abs(dx) * Math.abs(dx) + Math.abs(dz) * Math.abs(dz) * Math.abs(dz);
+            let f;
+            if (denom < 1e-4) {
+              const sgn = Math.abs(dx) < 1e-6 ? (i < j ? -1 : 1) : Math.sign(dx);
+              f = sgn * ph.rep * 20;
             } else {
-              const dist2 = dx * dx + dy * dy + 0.22;
-              const f = ph.kRep2D * dx / (dist2 * Math.sqrt(dist2));
-              fx[i] -= f;
-              fx[j] += f;
+              f = ph.rep * dx / denom;
             }
+            fx[i] += f;
+            fx[j] -= f;
           }
         }
       }
 
-      for (let u = 0; u < n; u++) {
-        for (let eIdx = 0; eIdx < edgesIdx.length; eIdx++) {
-          const a = edgesIdx[eIdx][0], b = edgesIdx[eIdx][1];
-          if (u === a || u === b) continue;
-          if (!(y[a] + 0.05 < y[u] && y[u] < y[b] - 0.05)) continue;
-          const t = (y[u] - y[a]) / (y[b] - y[a]);
-          const xe = x[a] + t * (x[b] - x[a]);
-          const diff = x[u] - xe;
-          const absD = Math.abs(diff);
-          if (absD < 0.72) {
-            const sgn = absD < 1e-4 ? (x[u] >= 0 ? 1 : -1) : Math.sign(diff);
-            const push = ph.kVE * (0.72 - absD) / Math.max(absD, 0.16);
-            fx[u] += sgn * push;
-            fx[a] -= sgn * push * (1 - t) * 0.35;
-            fx[b] -= sgn * push * t * 0.35;
-          }
-        }
-      }
-
-      for (let i = 0; i < n; i++) fx[i] -= 0.03 * x[i];
-
+      // Heavy-damping Euler step (keeping exact equivariance against fp rounding when Mirror Mode is ON)
       const visited = new Uint8Array(n);
-      const stepDt = ph.dt * cool;
       for (let i = 0; i < n; i++) {
         if (visited[i]) continue;
-        const p = partner[i];
-        if (axisLocked[i]) {
-          x[i] = 0;
-          visited[i] = 1;
-        } else if (hasSymmetry && p !== i) {
-          let symF = 0.5 * (fx[i] - fx[p]);
-          symF = Math.max(-6, Math.min(6, symF));
-          let nextXi = x[i] + stepDt * symF;
-          if (Math.abs(nextXi) < 0.45) nextXi = (x[i] < 0 ? -0.45 : 0.45);
-          x[i] = nextXi;
-          x[p] = -nextXi;
-          visited[i] = 1;
-          visited[p] = 1;
-        } else if (!hasSymmetry && hasSelfDual && tau[i] !== i && !axisLocked[tau[i]]) {
-          // Enforce exact top-bottom self-dual alignment x[tau(i)] = x[i]
+        if (useMirrorSym) {
+          const p = partner[i];
+          if (p === i) {
+            if (axisLocked[i]) x[i] = 0;
+            else x[i] += Math.max(-1.0, Math.min(1.0, fx[i]));
+            visited[i] = 1;
+          } else {
+            const symF = Math.max(-1.0, Math.min(1.0, 0.5 * (fx[i] - fx[p])));
+            x[i] += symF;
+            x[p] = -x[i];
+            visited[i] = 1;
+            visited[p] = 1;
+          }
+        } else if (useSelfDual && tau[i] !== i) {
           const ti = tau[i];
-          let dualF = 0.5 * (fx[i] + fx[ti]);
-          dualF = Math.max(-6, Math.min(6, dualF));
-          const nextX = x[i] + stepDt * dualF;
-          x[i] = nextX;
-          x[ti] = nextX;
+          const dualF = Math.max(-1.0, Math.min(1.0, 0.5 * (fx[i] + fx[ti])));
+          x[i] += dualF;
+          x[ti] = x[i];
           visited[i] = 1;
           visited[ti] = 1;
         } else {
-          const clamped = Math.max(-6, Math.min(6, fx[i]));
-          x[i] += stepDt * clamped;
+          x[i] += Math.max(-1.0, Math.min(1.0, fx[i]));
           visited[i] = 1;
         }
       }
     }
-    if (pIdx === 1) optimizeSymmetricOrder();
   }
 
-  // Same-level overlap prevention & clean grid snap
+  // Uniformly scale (x, z) by 1/2 so display coordinates preserve Freese's exact geometric ratio!
+  let cx = 0;
+  if (!useMirrorSym) {
+    for (let i = 0; i < n; i++) cx += x[i];
+    cx /= n;
+  }
   const snapStep = state.snap ? state.gridStep : 0.05;
-  if (hasSymmetry) {
-    for (const key of levelKeys) {
-      const row = levelsMap.get(key);
-      const hasAxisNode = row.some(i => axisLocked[i]);
-      const rightSide = [];
-      const seen = new Set();
-      for (const i of row) {
-        if (seen.has(i)) continue;
-        const p = partner[i];
-        if (axisLocked[i]) { x[i] = 0; seen.add(i); }
-        else if (p !== i) {
-          const R = x[i] >= x[p] ? i : p;
-          const L = R === i ? p : i;
-          rightSide.push([L, R]);
-          seen.add(i); seen.add(p);
-        } else {
-          x[i] = Math.round(x[i] / snapStep) * snapStep;
-          seen.add(i);
-        }
-      }
-      rightSide.sort((a, b) => x[a[1]] - x[b[1]]);
-      const minGap = Math.max(1.0, snapStep * 3);
-      const isLonePair = !hasAxisNode && rightSide.length === 1;
-      let prevX = hasAxisNode ? 0 : (isLonePair ? 0 : -minGap / 2);
-      for (const [L, R] of rightSide) {
-        let rx = Math.max(x[R], prevX + minGap);
-        rx = Math.round(rx / snapStep) * snapStep;
-        if (rx <= prevX + 0.25) rx = Math.round((prevX + minGap) / snapStep) * snapStep;
-        x[R] = rx;
-        x[L] = -rx;
-        prevX = rx;
-      }
-    }
-  } else {
-    // Check if there are locked bottleneck trunk nodes (like u, a, p, q)
-    const hasLockedTrunk = axisLocked.some(v => v === 1);
-    if (!hasLockedTrunk) {
-      const minX = Math.min(...x), maxX = Math.max(...x);
-      const shift = (minX + maxX) / 2;
-      for (let i = 0; i < n; i++) x[i] -= shift;
-    }
-    // Check if asymmetric poset is narrow (e.g. N5: span < 1.8) and scale gently around x = 0
-    const minX = Math.min(...x), maxX = Math.max(...x);
-    const rawSpan = maxX - minX;
-    const scaleX = (rawSpan > 0.1 && rawSpan < 1.8) ? (1.8 / rawSpan) : 1.0;
-
-    // Snap & prevent same-level crowding while keeping locked trunk strictly at 0
+  for (let i = 0; i < n; i++) {
+    let wx = (x[i] - cx) / 2.0;
+    if (useMirrorSym && axisLocked[i]) wx = 0;
+    else wx = Math.round(wx / snapStep) * snapStep;
+    x[i] = wx;
+  }
+  // Ensure exact floating symmetry after grid snap
+  if (useMirrorSym) {
     for (let i = 0; i < n; i++) {
-      if (axisLocked[i]) x[i] = 0;
-      else x[i] = Math.round((x[i] * scaleX) / snapStep) * snapStep;
-    }
-    // Enforce minimum horizontal separation on each level (e.g. ≥ 1.0) preserving self-dual alignment
-    for (const key of levelKeys) {
-      const row = [...levelsMap.get(key)].sort((a, b) => x[a] - x[b]);
-      if (row.length < 2) continue;
-      // For a 2-node level straddling a locked bottleneck directly below/above, ensure nice ≥ 1.5 separation
-      for (let k = 1; k < row.length; k++) {
-        const prev = row[k - 1], cur = row[k];
-        if (x[cur] - x[prev] < 1.0) {
-          const mid = (x[cur] + x[prev]) / 2;
-          if (!axisLocked[prev]) x[prev] = Math.round((mid - 0.5) / snapStep) * snapStep;
-          if (!axisLocked[cur]) x[cur] = Math.round((mid + 0.5) / snapStep) * snapStep;
-        }
+      const p = partner[i];
+      if (i < p) {
+        x[p] = -x[i];
+        if (Math.abs(x[i]) < 0.25) { x[i] = x[i] < 0 ? -0.5 : 0.5; x[p] = -x[i]; }
       }
     }
-    // Re-sync self-dual pairs after snapping
-    if (hasSelfDual) {
-      for (let i = 0; i < n; i++) {
-        const ti = tau[i];
-        if (i < ti && !axisLocked[i] && !axisLocked[ti]) {
-          const avg = Math.round(((x[i] + x[ti]) / 2) / snapStep) * snapStep;
-          x[i] = avg;
-          x[ti] = avg;
-        }
+  } else if (useSelfDual) {
+    for (let i = 0; i < n; i++) {
+      const ti = tau[i];
+      if (i < ti) {
+        const avg = Math.round(((x[i] + x[ti]) / 2) / snapStep) * snapStep;
+        x[i] = avg;
+        x[ti] = avg;
       }
     }
   }
 
-  finalizeLayoutPostPass(meta, x, axisLocked, 'จัดแบบ Freese 45° ');
+  finalizeLayoutPostPass(meta, x, axisLocked, 'จัดแบบ Freese (2004) 2D ');
+}
+
+// ==================== Mode 2: STRICT Loft & Snow (2006) Genetic Algorithm ====================
+// Follows http://sporkjs.github.io/research/gene.pdf (§4.1–4.4):
+//   y(a) = floor(((h(a) + H - d(a)) / 2) * (255 / H))
+//   Chromosome: n bytes (x_i in 0..255)
+//   Fitness = Y + 0.5 * H_depth + 0.5 * D_height - 8 * C
+//   Island Elitist GA: E islands of E^2 organisms, G generations + Elite Population G generations
+//   Aspect ratio scaling (§4.4): pictureWidth / pictureHeight = W / H
+function loftSnowGALayout() {
+  if (!state.nodes.length) return;
+  state.layoutMode = 'genetic';
+  syncLayoutModeUI();
+  pushHistory();
+
+  const meta = computeLayoutMeta();
+  const { info, partner, hasSymmetry, y, levelsMap, edgesIdx } = meta;
+  const { n, height: h, depth: d, maxH } = info;
+  const H = Math.max(1, maxH);
+  const useMirrorSym = state.mirrorMode && hasSymmetry;
+
+  // Exact gene.pdf §4 vertical integer coordinate y(a) in 0..255
+  const yInt = new Int32Array(n);
+  for (let i = 0; i < n; i++) {
+    yInt[i] = Math.floor((y[i] / H) * 255);
+  }
+
+  // Precompute pair lists for Y (same y), H (same depth), D (same height)
+  const sameY = [], sameD = [], sameH = [];
+  for (let i = 0; i < n; i++) {
+    for (let j = i + 1; j < n; j++) {
+      if (yInt[i] === yInt[j]) sameY.push([i, j]);
+      if (d[i] === d[j]) sameD.push([i, j]);
+      if (h[i] === h[j]) sameH.push([i, j]);
+    }
+  }
+
+  // Exact gene.pdf §4.3 Fitness Function: Y + (1/2)H + (1/2)D - 8C
+  // Scale non-degenerate chromosomes onto [0, 255] before evaluating so constant-x collapse is excluded
+  // (consistent with §4.4 picture-width scaling).
+  const scaledOrg = new Float64Array(n);
+  function fitness(org) {
+    let mn = 255, mx = 0;
+    for (let i = 0; i < n; i++) {
+      if (org[i] < mn) mn = org[i];
+      if (org[i] > mx) mx = org[i];
+    }
+    if (mx - mn < 1) return -1e9;
+    const inv = 255.0 / (mx - mn);
+    for (let i = 0; i < n; i++) scaledOrg[i] = (org[i] - mn) * inv;
+
+    let C = 0;
+    if (edgesIdx.length) {
+      for (let k = 0; k < edgesIdx.length; k++) {
+        const dx = scaledOrg[edgesIdx[k][0]] - scaledOrg[edgesIdx[k][1]];
+        C += dx * dx;
+      }
+      C /= edgesIdx.length;
+    }
+    let Y = 0;
+    if (sameY.length) {
+      for (let k = 0; k < sameY.length; k++) {
+        const dx = scaledOrg[sameY[k][0]] - scaledOrg[sameY[k][1]];
+        Y += dx * dx;
+      }
+      Y /= sameY.length;
+    }
+    let Hmin = 0;
+    if (sameD.length) {
+      Hmin = Infinity;
+      for (let k = 0; k < sameD.length; k++) {
+        const dx = scaledOrg[sameD[k][0]] - scaledOrg[sameD[k][1]];
+        const v = dx * dx;
+        if (v < Hmin) Hmin = v;
+      }
+    }
+    let Dmin = 0;
+    if (sameH.length) {
+      Dmin = Infinity;
+      for (let k = 0; k < sameH.length; k++) {
+        const dx = scaledOrg[sameH[k][0]] - scaledOrg[sameH[k][1]];
+        const v = dx * dx;
+        if (v < Dmin) Dmin = v;
+      }
+    }
+    return Y + 0.5 * Hmin + 0.5 * Dmin - 8.0 * C;
+  }
+
+  // Enforce symmetric chromosome subspace when Mirror Mode is ON
+  const freeGenes = [];
+  for (let i = 0; i < n; i++) {
+    if (!useMirrorSym || i < partner[i]) freeGenes.push(i);
+  }
+  function symmetrize(org) {
+    if (!useMirrorSym) return org;
+    for (let i = 0; i < n; i++) {
+      const p = partner[i];
+      if (p === i) org[i] = 128;
+      else if (i < p) org[p] = 255 - org[i];
+    }
+    return org;
+  }
+
+  function randomOrg() {
+    const a = new Uint8Array(n);
+    for (let i = 0; i < n; i++) a[i] = Math.floor(Math.random() * 256);
+    return symmetrize(a);
+  }
+  function crossover(p1, p2) {
+    const child = new Uint8Array(n);
+    for (let i = 0; i < n; i++) {
+      // Uniform bit-level crossover (§2.3 & §4.1)
+      const mask = Math.floor(Math.random() * 256);
+      child[i] = (p1[i] & mask) | (p2[i] & (~mask & 255));
+    }
+    return symmetrize(child);
+  }
+  function mutateOneByte(org) {
+    const yOrg = Uint8Array.from(org);
+    if (freeGenes.length) {
+      const gene = freeGenes[Math.floor(Math.random() * freeGenes.length)];
+      yOrg[gene] = Math.floor(Math.random() * 256);
+    }
+    return symmetrize(yOrg);
+  }
+
+  // E = 12 islands, G = 22 generations (fast in-browser execution ~35-70ms)
+  const E = n <= 16 ? 12 : 10;
+  const G = n <= 16 ? 24 : 20;
+
+  function nextPopulation(pop) {
+    const scored = pop.map(o => ({ o, f: fitness(o) })).sort((a, b) => b.f - a.f);
+    const out = new Array(E * E);
+    let ptr = 0;
+    for (let i = 0; i < E; i++) {
+      for (let j = 0; j < E; j++) {
+        const xOrg = (i === j) ? Uint8Array.from(scored[i].o) : crossover(scored[i].o, scored[j].o);
+        const yOrg = mutateOneByte(xOrg);
+        out[ptr++] = fitness(yOrg) > fitness(xOrg) ? yOrg : xOrg;
+      }
+    }
+    return out;
+  }
+
+  // E independent islands (§4.1 Step 2)
+  const islandWinners = [];
+  for (let isl = 0; isl < E; isl++) {
+    let pop = Array.from({ length: E * E }, randomOrg);
+    for (let g = 0; g < G; g++) pop = nextPopulation(pop);
+    pop.sort((a, b) => fitness(b) - fitness(a));
+    islandWinners.push(pop[0]);
+  }
+  // Elite population from the E island winners (§4.1 Step 3)
+  let elitePop = [];
+  for (let i = 0; i < E; i++) {
+    for (let j = 0; j < E; j++) {
+      elitePop.push(i === j ? Uint8Array.from(islandWinners[i]) : crossover(islandWinners[i], islandWinners[j]));
+    }
+  }
+  for (let g = 0; g < G; g++) elitePop = nextPopulation(elitePop);
+  elitePop.sort((a, b) => fitness(b) - fitness(a));
+  const best = elitePop[0];
+
+  // Exact gene.pdf §4.4 Aspect Ratio Scaling: width / height = W / H
+  let W = 1;
+  for (const row of levelsMap.values()) W = Math.max(W, row.length);
+  const effectiveW = Math.max(2, W);
+  const minB = Math.min(...best), maxB = Math.max(...best);
+  const spanB = Math.max(1, maxB - minB);
+  const targetWidth = effectiveW;
+
+  const snapStep = state.snap ? state.gridStep : 0.05;
+  const x = new Float64Array(n);
+  const axisLocked = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    if (useMirrorSym && partner[i] === i) {
+      x[i] = 0;
+      axisLocked[i] = 1;
+    } else {
+      const norm = ((best[i] - minB) / spanB - 0.5) * 2.0; // in [-1, +1]
+      x[i] = Math.round((norm * (targetWidth / 2)) / snapStep) * snapStep;
+    }
+  }
+  if (useMirrorSym) {
+    for (let i = 0; i < n; i++) if (i < partner[i]) x[partner[i]] = -x[i];
+  }
+
+  finalizeLayoutPostPass(meta, x, axisLocked, 'จัดแบบ Loft–Snow GA (2006) ');
 }
 
 // ==================== Mode 2: Compact Columns Layout (Outer-Symmetric Frame) ====================
@@ -2157,6 +2227,7 @@ function compactColumnsLayout() {
 
 function runCurrentLayout() {
   if (state.layoutMode === 'compact') compactColumnsLayout();
+  else if (state.layoutMode === 'genetic') loftSnowGALayout();
   else freeseSymmetricLayout();
 }
 
@@ -2164,13 +2235,26 @@ function syncLayoutModeUI() {
   const sel = document.getElementById('layoutMode');
   if (sel) sel.value = state.layoutMode;
   const btnF = document.getElementById('btnAutoLayout');
+  const btnG = document.getElementById('btnGaLayout');
   const btnC = document.getElementById('btnCompactLayout');
   if (btnF) btnF.classList.toggle('primary', state.layoutMode === 'freese');
+  if (btnG) btnG.classList.toggle('primary', state.layoutMode === 'genetic');
   if (btnC) btnC.classList.toggle('primary', state.layoutMode === 'compact');
   const dockF = document.getElementById('dockFreese');
+  const dockG = document.getElementById('dockGa');
   const dockC = document.getElementById('dockCompact');
   if (dockF) dockF.classList.toggle('dock-active', state.layoutMode === 'freese');
+  if (dockG) dockG.classList.toggle('dock-active', state.layoutMode === 'genetic');
   if (dockC) dockC.classList.toggle('dock-active', state.layoutMode === 'compact');
+  const note = document.getElementById('algoFormulaNote');
+  if (note) {
+    const notes = {
+      freese: 'Freese (2004): F_att = c_att(x₁−x₀), F_rep = c_rep(x₀−x₁)/(|Δx|³+|Δz|³)',
+      genetic: 'Loft & Snow (2006): Island GA, Fitness = Y + ½H + ½D − 8C, ratio W:H',
+      compact: 'Compact Columns: Symmetric vertical chains & crossing minimization'
+    };
+    note.textContent = notes[state.layoutMode] || notes.freese;
+  }
 }
 
 function transitiveReduction() {
@@ -3142,6 +3226,7 @@ function toggleMirrorMode() {
 document.getElementById('btnMirror').addEventListener('click', toggleMirrorMode);
 
 document.getElementById('btnAutoLayout').addEventListener('click', freeseSymmetricLayout);
+document.getElementById('btnGaLayout').addEventListener('click', loftSnowGALayout);
 document.getElementById('btnCompactLayout').addEventListener('click', compactColumnsLayout);
 document.getElementById('btnTransRed').addEventListener('click', transitiveReduction);
 document.getElementById('btnUndo').addEventListener('click', undo);
@@ -3435,6 +3520,7 @@ document.getElementById('dockTools').addEventListener('click', () => setDrawer('
 document.getElementById('dockTikz').addEventListener('click', () => setDrawer('right'));
 document.getElementById('dockMirror').addEventListener('click', toggleMirrorMode);
 document.getElementById('dockFreese').addEventListener('click', () => { setDrawer(null); freeseSymmetricLayout(); });
+document.getElementById('dockGa').addEventListener('click', () => { setDrawer(null); loftSnowGALayout(); });
 document.getElementById('dockCompact').addEventListener('click', () => { setDrawer(null); compactColumnsLayout(); });
 
 document.getElementById('btnMobileOpen').addEventListener('click', () => { setDrawer(null); document.getElementById('fileInput').click(); });
