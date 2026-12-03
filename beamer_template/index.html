@@ -572,6 +572,43 @@
   .macro-item input[type="text"] { width: 100%; font-size: 11.5px; padding: 4px 6px; }
   .macro-item input[type="color"] { width: 26px; height: 24px; }
 
+  .font-dl-box {
+    margin: 7px 0 8px;
+    padding: 8px 9px;
+    border-radius: 8px;
+    background: #f8fafc;
+    border: 1px solid var(--border);
+  }
+  .font-dl-title {
+    font-size: 11px;
+    font-weight: 700;
+    color: #334155;
+    margin-bottom: 5px;
+  }
+  .font-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .font-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--accent);
+    background: #fff;
+    border: 1px solid #bfdbfe;
+    border-radius: 6px;
+    padding: 3px 7px;
+    text-decoration: none;
+    transition: background 0.12s ease, border-color 0.12s ease;
+  }
+  .font-chip:hover {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+  }
+
   /* ==================== Center Interactive Preview Stage ==================== */
   main.stage-wrap {
     flex: 1;
@@ -1423,16 +1460,64 @@
           </div>
           <div id="thaiFontGroup" style="display:none;">
             <div class="row">
-              <label for="optThaiFont">ฟอนต์ภาษาไทย</label>
-              <select id="optThaiFont" style="width:155px;">
+              <label for="optThaiFont">ฟอนต์ภาษาไทย (<code>\thaifont</code>)</label>
+              <select id="optThaiFont" style="width:152px;">
+                <option value="TH SarabunPSK">TH SarabunPSK</option>
                 <option value="TH Sarabun New">TH Sarabun New</option>
                 <option value="Sarabun">Sarabun (Google)</option>
                 <option value="Noto Sans Thai">Noto Sans Thai</option>
                 <option value="Garuda">Garuda</option>
               </select>
             </div>
+            <div class="row">
+              <label for="optThaiBilingual">แยกฟอนต์อังกฤษ/ไทยอัตโนมัติ (<code>ucharclasses</code>)</label>
+              <input type="checkbox" id="optThaiBilingual">
+            </div>
+            <div id="thaiBilingualControls">
+              <div class="row">
+                <label for="optLatinFontPreset">ฟอนต์อังกฤษ (Main/Sans/Mono)</label>
+                <select id="optLatinFontPreset" style="width:152px;">
+                  <option value="texgyre">TeX Gyre (Termes/Heros/Cursor)</option>
+                  <option value="latinmodern">Latin Modern (TeX Live)</option>
+                  <option value="custom">กำหนดชื่อฟอนต์เอง</option>
+                </select>
+              </div>
+              <div id="customLatinFontsBox" style="display:none; padding:6px 8px; background:#f8fafc; border:1px solid var(--border); border-radius:7px; margin-bottom:8px;">
+                <div class="row-col">
+                  <label>Main Font (<code>\setmainfont</code>)</label>
+                  <input type="text" id="optLatinMain" placeholder="TeX Gyre Termes">
+                </div>
+                <div class="row-col">
+                  <label>Sans Font (<code>\setsansfont</code>)</label>
+                  <input type="text" id="optLatinSans" placeholder="TeX Gyre Heros">
+                </div>
+                <div class="row-col">
+                  <label>Mono Font (<code>\setmonofont</code>)</label>
+                  <input type="text" id="optLatinMono" placeholder="TeX Gyre Cursor">
+                </div>
+              </div>
+              <div class="font-dl-box" id="texGyreLinksBox">
+                <div class="font-dl-title">⬇ ดาวน์โหลดฟอนต์อังกฤษชุด TeX Gyre (ฟรี):</div>
+                <div class="font-links">
+                  <a class="font-chip" href="https://www.fontsquirrel.com/fonts/tex-gyre-termes" target="_blank" rel="noopener noreferrer">⬇ TeX Gyre Termes</a>
+                  <a class="font-chip" href="https://www.fontsquirrel.com/fonts/tex-gyre-heros" target="_blank" rel="noopener noreferrer">⬇ TeX Gyre Heros</a>
+                  <a class="font-chip" href="https://www.fontsquirrel.com/fonts/tex-gyre-cursor" target="_blank" rel="noopener noreferrer">⬇ TeX Gyre Cursor</a>
+                </div>
+                <div class="hint" style="margin-top:5px;">
+                  ดาวน์โหลดและติดตั้งลงเครื่อง (macOS/Windows) เพื่อให้ XeLaTeX เรียกชื่อฟอนต์ได้ทันที (บน Overleaf มีมาให้แล้ว)
+                </div>
+              </div>
+              <div class="row">
+                <label for="optThaiPolyglossia">เพิ่ม <code>polyglossia</code> + <code>\thaialph</code>, <code>\thainum</code></label>
+                <input type="checkbox" id="optThaiPolyglossia">
+              </div>
+              <div class="row">
+                <label for="optThaiOnehalf">ระยะห่าง 1.5 เท่า (<code>setspace</code> / <code>\setstretch{1.25}</code>)</label>
+                <input type="checkbox" id="optThaiOnehalf">
+              </div>
+            </div>
             <div class="hint">
-              สร้าง <code>\usepackage[no-math]{fontspec}</code> + <code>\XeTeXlinebreaklocale "th"</code> อัตโนมัติ (ใช้ <code>[no-math]</code> เพื่อให้ตัวดำเนินการคณิตศาสตร์ เช่น <code>\sin</code>, <code>\log</code>, <code>\operatorname</code> ยังใช้ฟอนต์คณิตมาตรฐาน)
+              ใช้ <code>\usepackage[no-math]{fontspec}</code> + <code>\usefonttheme{professionalfonts}</code> เพื่อให้สมการและ operator เช่น <code>\sin</code>, <code>\log</code>, <code>\operatorname</code> ใช้ฟอนต์คณิตศาสตร์มาตรฐานเสมอ
             </div>
           </div>
           <div id="pdflatexNote" class="hint">
@@ -2192,7 +2277,14 @@ function createDefaultState() {
     marginCm: 1.0,
     handout: false,
     compiler: 'pdflatex',
-    thaiFont: 'TH Sarabun New',
+    thaiFont: 'TH SarabunPSK',
+    thaiBilingual: true,
+    latinFontPreset: 'texgyre',
+    latinMainFont: 'TeX Gyre Termes',
+    latinSansFont: 'TeX Gyre Heros',
+    latinMonoFont: 'TeX Gyre Cursor',
+    thaiPolyglossia: true,
+    thaiOnehalf: false,
     // Colors
     mainColor: '#A73B24',
     minorColor: '#333333',
@@ -2540,7 +2632,11 @@ const PRESETS = {
       theme: 'default',
       aspectRatio: '169',
       compiler: 'xelatex',
-      thaiFont: 'TH Sarabun New',
+      thaiFont: 'TH SarabunPSK',
+      thaiBilingual: true,
+      latinFontPreset: 'texgyre',
+      thaiPolyglossia: true,
+      thaiOnehalf: false,
       fontSize: '12pt',
       mainColor: '#9A3412',
       minorColor: '#292524',
@@ -2841,7 +2937,28 @@ function getEffectiveColors(st) {
 
 function getFontStacks(st) {
   const isSerif = st.fontTheme === 'serif' || st.fontPkg === 'mathpazo';
-  const safeThai = String(st.thaiFont || 'Sarabun').replace(/['"]/g, '');
+  const safeThai = String(st.thaiFont || 'TH SarabunPSK').replace(/['"]/g, '');
+  if (st.compiler === 'xelatex' && st.thaiBilingual) {
+    let latinSerif = "'TeX Gyre Termes', 'Times New Roman', Georgia";
+    let latinSans = "'TeX Gyre Heros', 'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial";
+    if (st.latinFontPreset === 'latinmodern') {
+      latinSerif = "'Latin Modern Roman', 'CMU Serif', Georgia, 'Times New Roman'";
+      latinSans = "'Latin Modern Sans', 'CMU Sans Serif', 'Helvetica Neue', Arial";
+    } else if (st.latinFontPreset === 'custom') {
+      const m = String(st.latinMainFont || '').replace(/['"]/g, '').trim();
+      const s = String(st.latinSansFont || '').replace(/['"]/g, '').trim();
+      if (m) latinSerif = `'${m}', 'Times New Roman', Georgia`;
+      if (s) latinSans = `'${s}', 'Helvetica Neue', Arial`;
+    }
+    const thaiFallback = `'${safeThai}', 'Sarabun', 'Noto Sans Thai'`;
+    const body = isSerif
+      ? `${latinSerif}, ${thaiFallback}, serif`
+      : `${latinSans}, ${thaiFallback}, sans-serif`;
+    const head = st.fontTheme === 'structuresmallcapsserif'
+      ? `${latinSerif}, ${thaiFallback}, serif`
+      : body;
+    return { body, head };
+  }
   const thaiPrefix = st.compiler === 'xelatex' ? `'${safeThai}', 'Sarabun', 'Noto Sans Thai', ` : '';
   const body = isSerif
     ? `${thaiPrefix}'Palatino Linotype', Georgia, 'Times New Roman', serif`
@@ -3358,6 +3475,8 @@ function buildSlideElementHtml(st, slideIdx) {
   const ftSizePx = Math.round(basePt * 1.31 * dim.pxPerPt * 0.90);
   const marginPx = Math.round(st.marginCm * 28.4527559 * dim.pxPerPt);
 
+  const effLineSpread = (st.compiler === 'xelatex' && st.thaiBilingual && st.thaiOnehalf) ? 1.25 : st.lineSpread;
+
   const styleVars = [
     `width:${dim.w}px`,
     `height:${dim.h}px`,
@@ -3378,7 +3497,7 @@ function buildSlideElementHtml(st, slideIdx) {
     `--s-font-head:${fonts.head}`,
     `--s-body-size:${bodySizePx}px`,
     `--s-ft-size:${ftSizePx}px`,
-    `--s-line-height:${(st.lineSpread * 1.28).toFixed(2)}`,
+    `--s-line-height:${(effLineSpread * 1.28).toFixed(2)}`,
     `--s-margin-x:${marginPx}px`,
     `--s-ft-weight:${st.boldFrametitle || st.fontTheme === 'structurebold' ? 700 : 400}`,
     `--s-title-weight:${st.boldTitle || st.fontTheme === 'structurebold' ? 700 : 400}`,
@@ -3475,8 +3594,71 @@ function generateStyleFile(st) {
       b.add('\\usepackage[no-math]{fontspec} % [no-math] กันไม่ให้ฟอนต์ไทยทับ operator คณิตศาสตร์ เช่น \\sin, \\log');
       b.add('\\XeTeXlinebreaklocale "th"');
       b.add('\\XeTeXlinebreakskip = 0pt plus 1pt');
-      b.add(`\\setsansfont[Scale=MatchLowercase]{${st.thaiFont}}`);
-      b.add(`\\setmainfont[Scale=MatchLowercase]{${st.thaiFont}}`);
+      if (st.thaiBilingual) {
+        b.add('');
+        if (st.latinFontPreset === 'latinmodern') {
+          b.add('% ฟอนต์ภาษาอังกฤษใช้ Latin Modern (ค่าเริ่มต้นของ XeLaTeX ไม่ต้องติดตั้งฟอนต์เพิ่ม)');
+        } else {
+          let fMain = 'TeX Gyre Termes', fSans = 'TeX Gyre Heros', fMono = 'TeX Gyre Cursor';
+          if (st.latinFontPreset === 'custom') {
+            fMain = (st.latinMainFont || 'TeX Gyre Termes').trim();
+            fSans = (st.latinSansFont || 'TeX Gyre Heros').trim();
+            fMono = (st.latinMonoFont || 'TeX Gyre Cursor').trim();
+            b.add('% ฟอนต์ภาษาอังกฤษ (กำหนดเอง)');
+          } else {
+            b.add('% ฟอนต์ภาษาอังกฤษชุด TeX Gyre (ดาวน์โหลดฟรีได้ที่ FontSquirrel):');
+            b.add('%   https://www.fontsquirrel.com/fonts/tex-gyre-termes');
+            b.add('%   https://www.fontsquirrel.com/fonts/tex-gyre-heros');
+            b.add('%   https://www.fontsquirrel.com/fonts/tex-gyre-cursor');
+          }
+          b.add(`\\setmainfont{${fMain}}`);
+          b.add(`\\setsansfont{${fSans}}`);
+          b.add(`\\setmonofont{${fMono}}`);
+        }
+        b.add('');
+        b.add('% ฟอนต์ภาษาไทย + สลับภาษาอังกฤษ/ไทยอัตโนมัติด้วย ucharclasses');
+        b.add(`\\newfontfamily{\\thaifont}[Scale=MatchUppercase,Mapping=tex-text,Script=Default]{${st.thaiFont}}`);
+        b.add(`\\newfontfamily{\\thaifontsf}[Scale=MatchUppercase,Mapping=tex-text,Script=Default]{${st.thaiFont}}`);
+        b.add('\\newenvironment{thailang}{\\thaifont}{}');
+        b.add('');
+        b.add('\\usepackage[Latin,Thai]{ucharclasses}');
+        b.add('\\setTransitionTo{Thai}{\\begin{thailang}}');
+        b.add('\\setTransitionFrom{Thai}{\\end{thailang}}');
+        if (st.thaiOnehalf) {
+          b.add('');
+          b.add('\\usepackage{setspace}');
+          b.add('\\setstretch{1.25} % เทียบเท่า 1.5 spacing สำหรับ Beamer (ไม่ใช้ \\onehalfspacing เพราะ Beamer ไม่มี \\@ptsize)');
+        }
+        if (st.thaiPolyglossia) {
+          b.add('');
+          b.add('% ระบบภาษาไทย (polyglossia + คำสั่งลำดับอักษรไทย \\thaialph และเลขไทย \\thainum)');
+          b.add('\\usepackage{polyglossia}');
+          b.add('\\setdefaultlanguage{english}');
+          b.add('\\setotherlanguage{thai}');
+          b.add('\\makeatletter');
+          b.add('\\AtBeginDocument\\captionsthai');
+          b.add('\\def\\thaialph#1{\\expandafter\\thalph\\csname c@#1\\endcsname}');
+          b.add('\\def\\thalph#1{%');
+          b.add('  \\ifcase#1\\or ก\\or ข\\or ค\\or ง\\or จ\\or ฉ\\or ช\\or ซ\\or');
+          b.add('  ฌ\\or ญ\\or ฎ\\or ฏ\\or ฐ\\or ฑ\\or ฒ\\or ณ\\or ด\\or ต\\or ถ\\or ท\\or ธ\\or น\\or');
+          b.add('  บ\\or ป\\or ผ\\or ฝ\\or พ\\or ฟ\\or ภ\\or ม\\or ย\\or ร\\or ฤ\\or ล\\or ฦ\\or ว\\or');
+          b.add('  ศ\\or ษ\\or ส\\or ห\\or ฬ\\or อ\\or ฮ\\else\\xpg@ill@value{#1}{thalph}\\fi}');
+          b.add('\\def\\thainum#1{\\expandafter\\thainumber\\csname c@#1\\endcsname}');
+          b.add('\\def\\thainumber#1{\\thaidigits{\\number#1}}');
+          b.add('\\def\\thaidigits#1{\\expandafter\\thdigits #1@}');
+          b.add('\\def\\thdigits#1{%');
+          b.add('  \\ifx @#1%');
+          b.add('  \\else');
+          b.add('  \\ifx0#1๐\\else\\ifx1#1๑\\else\\ifx2#1๒\\else\\ifx3#1๓\\else\\ifx4#1๔\\else\\ifx5#1๕\\else\\ifx6#1๖\\else\\ifx7#1๗\\else\\ifx8#1๘\\else\\ifx9#1๙\\else#1\\fi\\fi\\fi\\fi\\fi\\fi\\fi\\fi\\fi\\fi');
+          b.add('  \\expandafter\\thdigits');
+          b.add('  \\fi');
+          b.add('}');
+          b.add('\\makeatother');
+        }
+      } else {
+        b.add(`\\setsansfont[Scale=MatchLowercase]{${st.thaiFont}}`);
+        b.add(`\\setmainfont[Scale=MatchLowercase]{${st.thaiFont}}`);
+      }
     } else {
       b.add('\\usepackage[T1]{fontenc}');
       if (st.fontPkg === 'lmodern') b.add('\\usepackage{lmodern}');
@@ -3518,7 +3700,7 @@ function generateStyleFile(st) {
     if (Math.abs(st.marginCm - 1.0) > 0.01) {
       b.add(`\\setbeamersize{text margin left=${st.marginCm.toFixed(1)}cm, text margin right=${st.marginCm.toFixed(1)}cm}`);
     }
-    if (Math.abs(st.lineSpread - 1.0) > 0.01) {
+    if (!(st.compiler === 'xelatex' && st.thaiBilingual && st.thaiOnehalf) && Math.abs(st.lineSpread - 1.0) > 0.01) {
       b.add(`\\linespread{${st.lineSpread.toFixed(2)}}`);
     }
     if (st.boldTitle) {
@@ -4497,6 +4679,16 @@ function syncControlsFromState() {
   document.getElementById('optHandout').checked = state.handout;
   setSegActive('segCompiler', state.compiler);
   document.getElementById('optThaiFont').value = state.thaiFont;
+  document.getElementById('optThaiBilingual').checked = state.thaiBilingual;
+  document.getElementById('thaiBilingualControls').style.display = state.thaiBilingual ? 'block' : 'none';
+  document.getElementById('optLatinFontPreset').value = state.latinFontPreset;
+  document.getElementById('customLatinFontsBox').style.display = state.latinFontPreset === 'custom' ? 'block' : 'none';
+  document.getElementById('texGyreLinksBox').style.display = state.latinFontPreset === 'texgyre' ? 'block' : 'none';
+  document.getElementById('optLatinMain').value = state.latinMainFont;
+  document.getElementById('optLatinSans').value = state.latinSansFont;
+  document.getElementById('optLatinMono').value = state.latinMonoFont;
+  document.getElementById('optThaiPolyglossia').checked = state.thaiPolyglossia;
+  document.getElementById('optThaiOnehalf').checked = state.thaiOnehalf;
   document.getElementById('thaiFontGroup').style.display = state.compiler === 'xelatex' ? 'block' : 'none';
   document.getElementById('pdflatexNote').style.display = state.compiler === 'pdflatex' ? 'block' : 'none';
 
@@ -4839,6 +5031,15 @@ bindRange('optMargin', 'valMargin', 'marginCm', v => `${v.toFixed(1)} cm`);
 bindCheck('optHandout', 'handout');
 bindSeg('segCompiler', 'compiler');
 bindSelect('optThaiFont', 'thaiFont');
+bindCheck('optThaiBilingual', 'thaiBilingual', true);
+bindSelect('optLatinFontPreset', 'latinFontPreset', () => {});
+bindCheck('optThaiPolyglossia', 'thaiPolyglossia');
+bindCheck('optThaiOnehalf', 'thaiOnehalf');
+[['optLatinMain', 'latinMainFont'], ['optLatinSans', 'latinSansFont'], ['optLatinMono', 'latinMonoFont']].forEach(([id, prop]) => {
+  const el = document.getElementById(id);
+  el.addEventListener('input', () => { state[prop] = el.value; renderAll(false); });
+  el.addEventListener('change', () => pushHistory());
+});
 
 bindColor('colMain', 'hexMain', 'mainColor');
 bindColor('colMinor', 'hexMinor', 'minorColor');
@@ -4988,6 +5189,13 @@ function triggerDownloadZip() {
     state.compiler === 'xelatex'
       ? '  xelatex presentation.tex && xelatex presentation.tex'
       : '  pdflatex presentation.tex && pdflatex presentation.tex',
+    ...(state.compiler === 'xelatex' && state.thaiBilingual && state.latinFontPreset === 'texgyre' ? [
+      '',
+      'TeX Gyre English Fonts (free download if not already in TeX Live):',
+      '  - TeX Gyre Termes: https://www.fontsquirrel.com/fonts/tex-gyre-termes',
+      '  - TeX Gyre Heros:  https://www.fontsquirrel.com/fonts/tex-gyre-heros',
+      '  - TeX Gyre Cursor: https://www.fontsquirrel.com/fonts/tex-gyre-cursor'
+    ] : []),
     '',
     '(Run twice so total frame numbers and references resolve cleanly.)'
   ].join('\n');
