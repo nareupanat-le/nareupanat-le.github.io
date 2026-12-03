@@ -1431,80 +1431,90 @@ function computeLayoutMeta() {
   return { info, partner, hasSymmetry, tau, hasSelfDual, isBottleneck, y, levelsMap, levelKeys, edgesIdx };
 }
 
-function finalizeLayoutPostPass(meta, x, axisLocked, labelPrefix) {
-  const { info, partner, hasSymmetry, y, edgesIdx } = meta;
+function resolveAxisOverlapsOnY(meta, axisLocked, xOpt, yArr) {
+  const { info, edgesIdx } = meta;
+  const y = yArr || meta.y;
+  const { n, up, down } = info;
+  const isAxis = (i) => axisLocked[i] || (xOpt && Math.abs(xOpt[i]) < 0.05);
+  const axisNodes = [];
+  for (let i = 0; i < n; i++) if (isAxis(i)) axisNodes.push(i);
+  if (axisNodes.length < 3) return;
+  const maxAllowedY = Math.max(...y) + 0.5;
+
+  function predMaxY(u, excludeSet) {
+    let m = -Infinity;
+    for (const p of down[u]) if (!excludeSet || !excludeSet.has(p)) m = Math.max(m, y[p]);
+    return m;
+  }
+  function succMinY(u, excludeSet) {
+    let m = Infinity;
+    for (const s of up[u]) if (!excludeSet || !excludeSet.has(s)) m = Math.min(m, y[s]);
+    return m;
+  }
+  for (let attempt = 0; attempt < 10; attempt++) {
+    let fixedAny = false;
+    for (const [a, b] of edgesIdx) {
+      if (!isAxis(a) || !isAxis(b) || y[b] - y[a] < 0.1) continue;
+      const chainSet = new Set([a, b]);
+      let expanded = true;
+      while (expanded) {
+        expanded = false;
+        for (const [ea, eb] of edgesIdx) {
+          if (isAxis(ea) && isAxis(eb)) {
+            if (chainSet.has(ea) && !chainSet.has(eb)) { chainSet.add(eb); expanded = true; }
+            if (chainSet.has(eb) && !chainSet.has(ea)) { chainSet.add(ea); expanded = true; }
+          }
+        }
+      }
+      const blocker = axisNodes.find(u => !chainSet.has(u) && isAxis(u) && y[u] >= y[a] - 0.05 && y[u] <= y[b] + 0.05);
+      if (blocker === undefined) continue;
+
+      const chain = [...chainSet].sort((i, j) => y[i] - y[j]);
+      const k = chain.length;
+      const lowU = predMaxY(blocker);
+      const highU = succMinY(blocker);
+      let lowChain = -Infinity, highChain = Infinity;
+      for (const c of chain) {
+        lowChain = Math.max(lowChain, predMaxY(c, chainSet));
+        highChain = Math.min(highChain, succMinY(c, chainSet));
+      }
+
+      const candLowU = Math.max(lowU === -Infinity ? 0 : lowU + 0.5, 0);
+      const snappedLowU = Math.round(candLowU * 4) / 4;
+      const chainStartA = Math.max(snappedLowU, lowChain === -Infinity ? 0 : lowChain);
+      const topBoundA = highChain === Infinity ? Math.min(maxAllowedY, chainStartA + k * 0.75 + 0.5) : highChain;
+      const availA = topBoundA - chainStartA;
+
+      const candHighU = highU === Infinity ? Math.min(maxAllowedY, y[chain[k - 1]] + 0.75) : highU - 0.5;
+      const snappedHighU = Math.round(candHighU * 4) / 4;
+      const chainEndB = Math.min(snappedHighU, highChain === Infinity ? snappedHighU : highChain);
+      const chainBaseB = lowChain === -Infinity ? 0 : lowChain;
+      const availB = chainEndB - chainBaseB;
+
+      if (snappedLowU < highU - 0.25 && availA >= (k + 1) * 0.35) {
+        y[blocker] = snappedLowU;
+        const stepY = availA / (k + 1);
+        for (let idx = 0; idx < k; idx++) y[chain[idx]] = Math.round((chainStartA + stepY * (idx + 1)) * 4) / 4;
+        fixedAny = true;
+        break;
+      } else if (snappedHighU > lowU + 0.25 && availB >= (k + 1) * 0.35) {
+        y[blocker] = snappedHighU;
+        const stepY = availB / (k + 1);
+        for (let idx = 0; idx < k; idx++) y[chain[idx]] = Math.round((chainBaseB + stepY * (idx + 1)) * 4) / 4;
+        fixedAny = true;
+        break;
+      }
+    }
+    if (!fixedAny) break;
+  }
+}
+
+function repairClearance(meta, x, y, axisLocked, useMirror = meta.hasSymmetry) {
+  const { info, partner, edgesIdx } = meta;
   const { n, up, down } = info;
 
   // 1. Auto-resolve Axis-Overlap (prevent vertical axis edge a--b from passing through axis vertex u)
-  const axisNodes = [];
-  for (let i = 0; i < n; i++) if (axisLocked[i] || Math.abs(x[i]) < 0.05) axisNodes.push(i);
-  if (axisNodes.length >= 3) {
-    function predMaxY(u, excludeSet) {
-      let m = -Infinity;
-      for (const p of down[u]) if (!excludeSet || !excludeSet.has(p)) m = Math.max(m, y[p]);
-      return m;
-    }
-    function succMinY(u, excludeSet) {
-      let m = Infinity;
-      for (const s of up[u]) if (!excludeSet || !excludeSet.has(s)) m = Math.min(m, y[s]);
-      return m;
-    }
-    for (let attempt = 0; attempt < 10; attempt++) {
-      let fixedAny = false;
-      for (const [a, b] of edgesIdx) {
-        if (Math.abs(x[a]) > 0.05 || Math.abs(x[b]) > 0.05) continue;
-        const blocker = axisNodes.find(u => u !== a && u !== b && Math.abs(x[u]) < 0.05 && y[u] >= y[a] - 0.05 && y[u] <= y[b] + 0.05);
-        if (blocker === undefined) continue;
-
-        const chainSet = new Set([a, b]);
-        let expanded = true;
-        while (expanded) {
-          expanded = false;
-          for (const [ea, eb] of edgesIdx) {
-            if (Math.abs(x[ea]) < 0.05 && Math.abs(x[eb]) < 0.05) {
-              if (chainSet.has(ea) && !chainSet.has(eb)) { chainSet.add(eb); expanded = true; }
-              if (chainSet.has(eb) && !chainSet.has(ea)) { chainSet.add(ea); expanded = true; }
-            }
-          }
-        }
-        const chain = [...chainSet].sort((i, j) => y[i] - y[j]);
-        const k = chain.length;
-        const lowU = predMaxY(blocker);
-        const highU = succMinY(blocker);
-        let lowChain = -Infinity, highChain = Infinity;
-        for (const c of chain) {
-          lowChain = Math.max(lowChain, predMaxY(c, chainSet));
-          highChain = Math.min(highChain, succMinY(c, chainSet));
-        }
-
-        const candLowU = Math.max(lowU === -Infinity ? 0 : lowU + 0.5, 0);
-        const snappedLowU = Math.round(candLowU * 4) / 4;
-        const chainStartA = Math.max(snappedLowU, lowChain === -Infinity ? 0 : lowChain);
-        const availA = (highChain === Infinity ? chainStartA + k * 0.75 + 0.5 : highChain) - chainStartA;
-
-        const candHighU = highU === Infinity ? y[chain[k - 1]] + 0.75 : highU - 0.5;
-        const snappedHighU = Math.round(candHighU * 4) / 4;
-        const chainEndB = Math.min(snappedHighU, highChain === Infinity ? snappedHighU : highChain);
-        const chainBaseB = lowChain === -Infinity ? 0 : lowChain;
-        const availB = chainEndB - chainBaseB;
-
-        if (snappedLowU < highU - 0.25 && availA >= (k + 1) * 0.35) {
-          y[blocker] = snappedLowU;
-          const stepY = availA / (k + 1);
-          for (let idx = 0; idx < k; idx++) y[chain[idx]] = Math.round((chainStartA + stepY * (idx + 1)) * 4) / 4;
-          fixedAny = true;
-          break;
-        } else if (snappedHighU > lowU + 0.25 && availB >= (k + 1) * 0.35) {
-          y[blocker] = snappedHighU;
-          const stepY = availB / (k + 1);
-          for (let idx = 0; idx < k; idx++) y[chain[idx]] = Math.round((chainBaseB + stepY * (idx + 1)) * 4) / 4;
-          fixedAny = true;
-          break;
-        }
-      }
-      if (!fixedAny) break;
-    }
-  }
+  resolveAxisOverlapsOnY(meta, axisLocked, x, y);
 
   // 2. Post-snap Vertex-on-Edge Clearance Repair
   function countArrayCollisions() {
@@ -1523,7 +1533,7 @@ function finalizeLayoutPostPass(meta, x, axisLocked, labelPrefix) {
     return { cnt, list };
   }
 
-  for (let rep = 0; rep < 20; rep++) {
+  for (let rep = 0; rep < 24; rep++) {
     const col = countArrayCollisions();
     if (col.cnt === 0) break;
     let improved = false;
@@ -1531,7 +1541,7 @@ function finalizeLayoutPostPass(meta, x, axisLocked, labelPrefix) {
     for (const u of col.list) {
       if (tried.has(u)) continue;
       tried.add(u);
-      const p = hasSymmetry ? partner[u] : u;
+      const p = useMirror ? partner[u] : u;
       const ox = x[u], oy = y[u], px = x[p], py = y[p];
       let lowY = -Infinity, highY = Infinity;
       for (const d of down[u]) lowY = Math.max(lowY, y[d]);
@@ -1572,6 +1582,12 @@ function finalizeLayoutPostPass(meta, x, axisLocked, labelPrefix) {
     }
     if (!improved) break;
   }
+}
+
+function finalizeLayoutPostPass(meta, x, axisLocked, labelPrefix, useMirror = meta.hasSymmetry) {
+  const { info, y } = meta;
+  const { n, up, down } = info;
+  repairClearance(meta, x, y, axisLocked, useMirror);
 
   // 3. Write back coordinates & smart label anchors
   const minY = Math.min(...y), maxY = Math.max(...y);
@@ -1840,7 +1856,7 @@ function freeseSymmetricLayout() {
     }
   }
 
-  finalizeLayoutPostPass(meta, x, axisLocked, 'จัดแบบ Freese (2004) 2D ');
+  finalizeLayoutPostPass(meta, x, axisLocked, 'จัดแบบ Freese (2004) 2D ', useMirrorSym);
 }
 
 // ==================== Mode 2: STRICT Loft & Snow (2006) Genetic Algorithm ====================
@@ -1848,7 +1864,8 @@ function freeseSymmetricLayout() {
 //   y(a) = floor(((h(a) + H - d(a)) / 2) * (255 / H))
 //   Chromosome: n bytes (x_i in 0..255)
 //   Fitness = Y + 0.5 * H_depth + 0.5 * D_height - 8 * C
-//   Island Elitist GA: E islands of E^2 organisms, G generations + Elite Population G generations
+//   Island Elitist GA: independent islands of E^2 organisms, G generations + Elite Population G generations
+//   §4.1 Step 6: collect converged island champions + top E elites and choose the 0-overlap, min-crossing winner
 //   Aspect ratio scaling (§4.4): pictureWidth / pictureHeight = W / H
 function loftSnowGALayout() {
   if (!state.nodes.length) return;
@@ -1868,13 +1885,16 @@ function loftSnowGALayout() {
     yInt[i] = Math.floor((y[i] / H) * 255);
   }
 
-  // Precompute pair lists for Y (same y), H (same depth), D (same height)
+  // Precompute pair lists for Y (same y), H (same depth), D (same height).
+  // When Mirror Mode locks multiple fixed points onto x=0 at different y levels,
+  // exclude those constant-dx=0 pairs from sameD/sameH so Hmin & Dmin remain active for movable pairs.
   const sameY = [], sameD = [], sameH = [];
   for (let i = 0; i < n; i++) {
     for (let j = i + 1; j < n; j++) {
+      const bothLocked = useMirrorSym && partner[i] === i && partner[j] === j;
       if (yInt[i] === yInt[j]) sameY.push([i, j]);
-      if (d[i] === d[j]) sameD.push([i, j]);
-      if (h[i] === h[j]) sameH.push([i, j]);
+      if (d[i] === d[j] && !bothLocked) sameD.push([i, j]);
+      if (h[i] === h[j] && !bothLocked) sameH.push([i, j]);
     }
   }
 
@@ -1967,9 +1987,10 @@ function loftSnowGALayout() {
     return symmetrize(yOrg);
   }
 
-  // E = 12 islands, G = 22 generations (fast in-browser execution ~35-70ms)
-  const E = n <= 16 ? 12 : 10;
-  const G = n <= 16 ? 24 : 20;
+  // Island Elitist GA (§4.1): independent islands -> top E feed Elite Population -> Step 6 candidate pool
+  const E = n <= 16 ? 14 : (n <= 30 ? 12 : 10);
+  const numIslands = n <= 16 ? 16 : (n <= 30 ? 20 : 14);
+  const G = n <= 16 ? 24 : (n <= 30 ? 22 : 18);
 
   function nextPopulation(pop) {
     const scored = pop.map(o => ({ o, f: fitness(o) })).sort((a, b) => b.f - a.f);
@@ -1985,50 +2006,181 @@ function loftSnowGALayout() {
     return out;
   }
 
-  // E independent islands (§4.1 Step 2)
+  // Independent islands (§4.1 Step 2)
   const islandWinners = [];
-  for (let isl = 0; isl < E; isl++) {
+  for (let isl = 0; isl < numIslands; isl++) {
     let pop = Array.from({ length: E * E }, randomOrg);
     for (let g = 0; g < G; g++) pop = nextPopulation(pop);
     pop.sort((a, b) => fitness(b) - fitness(a));
     islandWinners.push(pop[0]);
   }
-  // Elite population from the E island winners (§4.1 Step 3)
+  // Elite population bred from the E most fit island winners (§4.1 Step 3–6)
+  const topIslandWinners = [...islandWinners].sort((a, b) => fitness(b) - fitness(a)).slice(0, E);
   let elitePop = [];
   for (let i = 0; i < E; i++) {
     for (let j = 0; j < E; j++) {
-      elitePop.push(i === j ? Uint8Array.from(islandWinners[i]) : crossover(islandWinners[i], islandWinners[j]));
+      elitePop.push(i === j ? Uint8Array.from(topIslandWinners[i]) : crossover(topIslandWinners[i], topIslandWinners[j]));
     }
   }
   for (let g = 0; g < G; g++) elitePop = nextPopulation(elitePop);
   elitePop.sort((a, b) => fitness(b) - fitness(a));
-  const best = elitePop[0];
 
-  // Exact gene.pdf §4.4 Aspect Ratio Scaling: width / height = W / H
+  // Build deduplicated candidate pool from top E distinct elites + converged island winners (§4.1 Step 6)
+  const candPool = [];
+  const seenKey = new Set();
+  function addCandidate(org) {
+    const key = Array.from(org).join(',');
+    if (seenKey.has(key)) return;
+    seenKey.add(key);
+    candPool.push({ org, fit: fitness(org) });
+  }
+  for (let i = 0; i < elitePop.length && candPool.length < E; i++) addCandidate(elitePop[i]);
+  for (const w of islandWinners) addCandidate(w);
+  candPool.sort((a, b) => b.fit - a.fit);
+
+  // Exact gene.pdf §4.4 Aspect Ratio Scaling helper: width / height = W / H
   let W = 1;
   for (const row of levelsMap.values()) W = Math.max(W, row.length);
-  const effectiveW = Math.max(2, W);
-  const minB = Math.min(...best), maxB = Math.max(...best);
-  const spanB = Math.max(1, maxB - minB);
-  const targetWidth = effectiveW;
-
+  const targetWidth = Math.max(2, W);
   const snapStep = state.snap ? state.gridStep : 0.05;
-  const x = new Float64Array(n);
+
   const axisLocked = new Uint8Array(n);
   for (let i = 0; i < n; i++) {
-    if (useMirrorSym && partner[i] === i) {
-      x[i] = 0;
-      axisLocked[i] = 1;
-    } else {
-      const norm = ((best[i] - minB) / spanB - 0.5) * 2.0; // in [-1, +1]
-      x[i] = Math.round((norm * (targetWidth / 2)) / snapStep) * snapStep;
-    }
+    if (useMirrorSym && partner[i] === i) axisLocked[i] = 1;
   }
-  if (useMirrorSym) {
-    for (let i = 0; i < n; i++) if (i < partner[i]) x[partner[i]] = -x[i];
+  const baseY = Float64Array.from(y);
+  resolveAxisOverlapsOnY(meta, axisLocked, null, baseY);
+
+  function orgToWorldX(org, yRef) {
+    const minB = Math.min(...org), maxB = Math.max(...org);
+    const spanB = Math.max(1, maxB - minB);
+    const wx = new Float64Array(n);
+    for (let i = 0; i < n; i++) {
+      if (axisLocked[i]) {
+        wx[i] = 0;
+      } else {
+        const norm = ((org[i] - minB) / spanB - 0.5) * 2.0; // [-1, +1]
+        wx[i] = Math.round((norm * (targetWidth / 2)) / snapStep) * snapStep;
+      }
+    }
+    // Order-preserving minimum same-level separation (prevents coarse grid quantization from merging distinct bytes)
+    const minSep = Math.max(0.5, snapStep * 2);
+    const byY = new Map();
+    for (let i = 0; i < n; i++) {
+      const k = Math.round(yRef[i] * 100);
+      if (!byY.has(k)) byY.set(k, []);
+      byY.get(k).push(i);
+    }
+    for (const row of byY.values()) {
+      if (useMirrorSym) {
+        const hasAxis = row.some(i => axisLocked[i]);
+        const posSide = [];
+        const seen = new Set();
+        for (const i of row) {
+          if (axisLocked[i] || seen.has(i)) continue;
+          const p = partner[i];
+          seen.add(i); seen.add(p);
+          posSide.push((org[i] > org[p] || (org[i] === org[p] && i > p)) ? i : p);
+        }
+        posSide.sort((a, b) => (org[a] - org[b]) || (a - b));
+        let curMin = hasAxis ? minSep : Math.max(0.5, Math.ceil((minSep / 2) / snapStep) * snapStep);
+        for (const r of posSide) {
+          let v = Math.max(curMin, Math.abs(wx[r]));
+          v = Math.round(v / snapStep) * snapStep;
+          wx[r] = v;
+          wx[partner[r]] = -v;
+          curMin = v + minSep;
+        }
+      } else if (row.length > 1) {
+        row.sort((a, b) => (org[a] - org[b]) || (a - b));
+        let origMean = 0;
+        for (const i of row) origMean += wx[i];
+        origMean /= row.length;
+        let shifted = false;
+        for (let k = 1; k < row.length; k++) {
+          if (wx[row[k]] - wx[row[k - 1]] < minSep - 1e-6) {
+            wx[row[k]] = Math.round((wx[row[k - 1]] + minSep) / snapStep) * snapStep;
+            shifted = true;
+          }
+        }
+        if (shifted) {
+          let newMean = 0;
+          for (const i of row) newMean += wx[i];
+          newMean /= row.length;
+          const delta = Math.round((origMean - newMean) / snapStep) * snapStep;
+          for (const i of row) wx[i] = Math.round((wx[i] + delta) / snapStep) * snapStep;
+        }
+      }
+    }
+    return wx;
   }
 
-  finalizeLayoutPostPass(meta, x, axisLocked, 'จัดแบบ Loft–Snow GA (2006) ');
+  function evalFinalQuality(wx, wy) {
+    let cross = 0;
+    const ccw = (ax, ay, bx, by, cx, cy) => (cy - ay) * (bx - ax) - (by - ay) * (cx - ax);
+    for (let i = 0; i < edgesIdx.length; i++) {
+      const a = edgesIdx[i][0], b = edgesIdx[i][1];
+      for (let j = i + 1; j < edgesIdx.length; j++) {
+        const c = edgesIdx[j][0], d = edgesIdx[j][1];
+        if (a === c || a === d || b === c || b === d) continue;
+        const d1 = ccw(wx[a], wy[a], wx[b], wy[b], wx[c], wy[c]);
+        const d2 = ccw(wx[a], wy[a], wx[b], wy[b], wx[d], wy[d]);
+        const d3 = ccw(wx[c], wy[c], wx[d], wy[d], wx[a], wy[a]);
+        const d4 = ccw(wx[c], wy[c], wx[d], wy[d], wx[b], wy[b]);
+        if (((d1 > 1e-6 && d2 < -1e-6) || (d1 < -1e-6 && d2 > 1e-6)) &&
+            ((d3 > 1e-6 && d4 < -1e-6) || (d3 < -1e-6 && d4 > 1e-6))) {
+          cross++;
+        }
+      }
+    }
+    let ov = 0;
+    for (let i = 0; i < n; i++) {
+      for (let j = i + 1; j < n; j++) {
+        if (Math.hypot(wx[i] - wx[j], wy[i] - wy[j]) < 0.35) ov += 2;
+      }
+    }
+    for (let i = 0; i < edgesIdx.length; i++) {
+      const a = edgesIdx[i][0], b = edgesIdx[i][1];
+      for (let u = 0; u < n; u++) {
+        if (u === a || u === b) continue;
+        const { dist, t } = pointToSegmentDist(wx[u], wy[u], wx[a], wy[a], wx[b], wy[b]);
+        if (t > 0.02 && t < 0.98 && dist < 0.14) ov++;
+      }
+    }
+    return { cross, ov };
+  }
+
+  // Evaluate converged Loft-Snow elites AFTER clearance repair so we pick the true
+  // 0-overlap, minimum-crossing, highest-fitness champion on a single click!
+  const bestFit = candPool[0].fit;
+  const fitFloor = bestFit - 0.5 * Math.max(2000, Math.abs(bestFit));
+  let chosenX = null, chosenY = null, chosenScore = null;
+  let comparedCount = 0;
+
+  for (let idx = 0; idx < candPool.length; idx++) {
+    const cand = candPool[idx];
+    if (idx >= Math.min(candPool.length, E) && cand.fit < fitFloor) continue;
+    comparedCount++;
+    const wy = Float64Array.from(baseY);
+    const wx = orgToWorldX(cand.org, wy);
+    repairClearance(meta, wx, wy, axisLocked, useMirrorSym);
+    const q = evalFinalQuality(wx, wy);
+    const better = !chosenScore ||
+      q.ov < chosenScore.ov ||
+      (q.ov === chosenScore.ov && q.cross < chosenScore.cross) ||
+      (q.ov === chosenScore.ov && q.cross === chosenScore.cross && cand.fit > chosenScore.fit);
+    if (better) {
+      chosenX = wx;
+      chosenY = wy;
+      chosenScore = { ov: q.ov, cross: q.cross, fit: cand.fit };
+    }
+  }
+
+  const x = chosenX || orgToWorldX(candPool[0].org, baseY);
+  if (chosenY) {
+    for (let i = 0; i < n; i++) meta.y[i] = chosenY[i];
+  }
+  finalizeLayoutPostPass(meta, x, axisLocked, `จัดแบบ Loft–Snow GA (คัดดีสุดจาก ${comparedCount} Elites) `, useMirrorSym);
 }
 
 // ==================== Mode 2: Compact Columns Layout (Outer-Symmetric Frame) ====================
@@ -3306,256 +3458,4 @@ document.getElementById('nodeStyle').addEventListener('change', e => { state.nod
 document.getElementById('tikzScale').addEventListener('input', e => { state.tikzScale = parseFloat(e.target.value) || 1; updateTikzOutput(); });
 document.getElementById('tikzInnerSep').addEventListener('input', e => { state.tikzInnerSep = parseFloat(e.target.value) || 1.5; updateTikzOutput(); });
 
-document.getElementById('btnMathAllOn').addEventListener('click', () => {
-  pushHistory();
-  for (const n of state.nodes) n.math = true;
-  render();
-  toast('ครอบ $...$ ให้ทุกจุดแล้ว');
-});
-document.getElementById('btnMathAllOff').addEventListener('click', () => {
-  pushHistory();
-  for (const n of state.nodes) n.math = false;
-  render();
-  toast('เอา $...$ ออกจากทุกจุดแล้ว');
-});
-
-// Selected Node Controls
-document.getElementById('selLabel').addEventListener('input', e => {
-  const n = state.nodes.find(x => x.id === state.selectedId);
-  if (!n) return;
-  const val = e.target.value;
-  if (val.length >= 2 && val.startsWith('$') && val.endsWith('$')) {
-    n.label = val.slice(1, -1);
-    n.math = true;
-    document.getElementById('selMath').checked = true;
-  } else {
-    n.label = val;
-  }
-  render();
-});
-document.getElementById('selMath').addEventListener('change', e => {
-  const n = state.nodes.find(x => x.id === state.selectedId);
-  if (!n) return;
-  pushHistory();
-  n.math = e.target.checked;
-  render();
-});
-document.getElementById('selX').addEventListener('change', e => {
-  const n = state.nodes.find(x => x.id === state.selectedId);
-  if (!n) return;
-  pushHistory();
-  const val = parseFloat(e.target.value) || 0;
-  const pid = state.mirrorMap[n.id];
-  if (state.mirrorMode && pid === n.id) {
-    n.x = 0;
-  } else {
-    n.x = val;
-    if (state.mirrorMode && pid && pid !== n.id) {
-      const p = state.nodes.find(m => m.id === pid);
-      if (p) p.x = -val;
-    }
-  }
-  render();
-});
-document.getElementById('selY').addEventListener('change', e => {
-  const n = state.nodes.find(x => x.id === state.selectedId);
-  if (!n) return;
-  pushHistory();
-  const val = parseFloat(e.target.value) || 0;
-  n.y = val;
-  const pid = state.mirrorMap[n.id];
-  if (state.mirrorMode && pid && pid !== n.id) {
-    const p = state.nodes.find(m => m.id === pid);
-    if (p) p.y = val;
-  }
-  render();
-});
-document.getElementById('selPartner').addEventListener('change', e => {
-  const id = state.selectedId;
-  const newPid = e.target.value;
-  if (!id) return;
-  pushHistory();
-  const oldPid = state.mirrorMap[id];
-  if (oldPid && oldPid !== id) state.mirrorMap[oldPid] = oldPid;
-  const oldOfNew = state.mirrorMap[newPid];
-  if (oldOfNew && oldOfNew !== newPid) state.mirrorMap[oldOfNew] = oldOfNew;
-  state.mirrorMap[id] = newPid;
-  state.mirrorMap[newPid] = id;
-  render();
-});
-document.querySelectorAll('#anchorGrid button').forEach(btn => {
-  btn.addEventListener('click', () => {
-    const n = state.nodes.find(x => x.id === state.selectedId);
-    if (!n) return;
-    pushHistory();
-    n.anchor = btn.dataset.pos;
-    const pid = state.mirrorMap[n.id];
-    if (state.mirrorMode && pid && pid !== n.id) {
-      const p = state.nodes.find(m => m.id === pid);
-      if (p) p.anchor = mirrorAnchor(btn.dataset.pos);
-    }
-    render();
-  });
-});
-document.getElementById('btnDeleteNode').addEventListener('click', deleteSelectedNode);
-
-// Copy & Export (with Safari file:// fallback + visual button feedback)
-document.getElementById('btnCopyTikz').addEventListener('click', () => {
-  const btn = document.getElementById('btnCopyTikz');
-  const ta = document.getElementById('tikzOutput');
-  const code = generateTikz();
-  ta.value = code;
-  const onSuccess = () => {
-    toast('คัดลอกโค้ด LaTeX (TikZ) ลงคลิปบอร์ดแล้ว!');
-    btn.textContent = '✓ Copied!';
-    setTimeout(() => { btn.textContent = '📋 Copy'; }, 1500);
-  };
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(code).then(onSuccess).catch(() => {
-      ta.focus();
-      ta.select();
-      document.execCommand('copy');
-      onSuccess();
-    });
-  } else {
-    ta.focus();
-    ta.select();
-    document.execCommand('copy');
-    onSuccess();
-  }
-});
-document.getElementById('btnDownloadTex').addEventListener('click', () => {
-  const code = generateTikz();
-  downloadBlob(new Blob([code], { type: 'text/plain;charset=utf-8' }), 'poset_diagram.tex');
-});
-document.getElementById('btnExportSvg').addEventListener('click', () => {
-  const { svgStr } = buildCleanSvgString();
-  downloadBlob(new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' }), 'poset_diagram.svg');
-  toast('บันทึกไฟล์ SVG แล้ว');
-});
-document.getElementById('btnExportPng').addEventListener('click', () => {
-  const { svgStr, width, height } = buildCleanSvgString();
-  const img = new Image();
-  const blob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  img.onload = () => {
-    const c = document.createElement('canvas');
-    c.width = width * 2; c.height = height * 2;
-    const ctx = c.getContext('2d');
-    ctx.scale(2, 2);
-    ctx.drawImage(img, 0, 0);
-    URL.revokeObjectURL(url);
-    c.toBlob(b => {
-      downloadBlob(b, 'poset_diagram.png');
-      toast('บันทึกไฟล์ PNG (2x) แล้ว');
-    });
-  };
-  img.src = url;
-});
-
-// Save / Open / Import
-document.getElementById('btnSaveJson').addEventListener('click', () => {
-  const payload = JSON.stringify({
-    nodes: state.nodes,
-    edges: state.edges,
-    mirrorMap: state.mirrorMap
-  }, null, 2);
-  downloadBlob(new Blob([payload], { type: 'application/json' }), 'poset_layout.json');
-  toast('บันทึกไฟล์ JSON แล้ว');
-});
-
-document.getElementById('btnOpenFile').addEventListener('click', () => {
-  document.getElementById('fileInput').click();
-});
-document.getElementById('fileInput').addEventListener('change', (ev) => {
-  const f = ev.target.files[0];
-  if (!f) return;
-  const reader = new FileReader();
-  reader.onload = () => {
-    try {
-      const parsed = parseInputText(reader.result);
-      loadGraph(parsed, !!parsed.needsLayout);
-      toast(`เปิดไฟล์ ${f.name} เรียบร้อยแล้ว`);
-    } catch (err) {
-      alert('ไม่สามารถอ่านไฟล์ได้: ' + err.message);
-    }
-  };
-  reader.readAsText(f);
-  ev.target.value = '';
-});
-
-const modal = document.getElementById('importModal');
-document.getElementById('btnImport').addEventListener('click', () => modal.classList.add('open'));
-document.getElementById('btnCancelImport').addEventListener('click', () => modal.classList.remove('open'));
-document.getElementById('btnConfirmImport').addEventListener('click', () => {
-  try {
-    const parsed = parseInputText(document.getElementById('importText').value);
-    loadGraph(parsed, !!parsed.needsLayout);
-    modal.classList.remove('open');
-    toast('นำเข้าและจัดตำแหน่งแบบ Freese สมมาตรแล้ว');
-  } catch (err) {
-    alert('รูปแบบข้อมูลไม่ถูกต้อง: ' + err.message);
-  }
-});
-
-// Responsive Drawers, Bottom Dock, Zoom Controls & Edge Delete
-let activeDrawer = null; // 'left' | 'right' | null
-function setDrawer(side) {
-  activeDrawer = (activeDrawer === side) ? null : side;
-  const left = document.getElementById('leftDrawer');
-  const right = document.getElementById('rightDrawer');
-  const scrim = document.getElementById('drawerScrim');
-  if (left) left.classList.toggle('drawer-open', activeDrawer === 'left');
-  if (right) right.classList.toggle('drawer-open', activeDrawer === 'right');
-  if (scrim) scrim.classList.toggle('open', activeDrawer !== null);
-  const dTools = document.getElementById('dockTools');
-  const dTikz = document.getElementById('dockTikz');
-  if (dTools) dTools.classList.toggle('dock-active', activeDrawer === 'left');
-  if (dTikz) dTikz.classList.toggle('dock-active', activeDrawer === 'right');
-}
-document.getElementById('drawerScrim').addEventListener('click', () => setDrawer(null));
-document.getElementById('btnCloseLeft').addEventListener('click', () => setDrawer(null));
-document.getElementById('btnCloseRight').addEventListener('click', () => setDrawer(null));
-document.getElementById('dockTools').addEventListener('click', () => setDrawer('left'));
-document.getElementById('dockTikz').addEventListener('click', () => setDrawer('right'));
-document.getElementById('dockMirror').addEventListener('click', toggleMirrorMode);
-document.getElementById('dockFreese').addEventListener('click', () => { setDrawer(null); freeseSymmetricLayout(); });
-document.getElementById('dockGa').addEventListener('click', () => { setDrawer(null); loftSnowGALayout(); });
-document.getElementById('dockCompact').addEventListener('click', () => { setDrawer(null); compactColumnsLayout(); });
-
-document.getElementById('btnMobileOpen').addEventListener('click', () => { setDrawer(null); document.getElementById('fileInput').click(); });
-document.getElementById('btnMobileSave').addEventListener('click', () => { document.getElementById('btnSaveJson').click(); });
-document.getElementById('btnMobileSvg').addEventListener('click', () => { document.getElementById('btnExportSvg').click(); });
-document.getElementById('btnMobilePng').addEventListener('click', () => { document.getElementById('btnExportPng').click(); });
-document.getElementById('btnMobileHasse').addEventListener('click', () => { setDrawer(null); transitiveReduction(); });
-
-document.getElementById('btnZoomIn').addEventListener('click', () => {
-  state.view.zoom = Math.min(260, state.view.zoom * 1.2);
-  render();
-});
-document.getElementById('btnZoomOut').addEventListener('click', () => {
-  state.view.zoom = Math.max(20, state.view.zoom / 1.2);
-  render();
-});
-document.getElementById('btnZoomFit').addEventListener('click', () => {
-  fitView();
-  render();
-});
-document.getElementById('btnDeleteEdge').addEventListener('click', deleteSelectedEdge);
-
-// Show "← Research" link when hosted on web (http/https)
-if (typeof location !== 'undefined' && /^https?:/.test(location.protocol)) {
-  const backLink = document.getElementById('backResearchLink');
-  if (backLink) backLink.classList.add('visible');
-}
-
-// Init
-window.addEventListener('resize', () => {
-  if (window.innerWidth > 1080 && activeDrawer) setDrawer(null);
-  render();
-});
-syncLayoutModeUI();
-loadGraph(getPresetF4(), false);
-</script>
-</body>
-</html>
+document.getElementById('btnMathAllOn').addEventListener(
