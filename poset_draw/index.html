@@ -3458,4 +3458,256 @@ document.getElementById('nodeStyle').addEventListener('change', e => { state.nod
 document.getElementById('tikzScale').addEventListener('input', e => { state.tikzScale = parseFloat(e.target.value) || 1; updateTikzOutput(); });
 document.getElementById('tikzInnerSep').addEventListener('input', e => { state.tikzInnerSep = parseFloat(e.target.value) || 1.5; updateTikzOutput(); });
 
-document.getElementById('btnMathAllOn').addEventListener(
+document.getElementById('btnMathAllOn').addEventListener('click', () => {
+  pushHistory();
+  for (const n of state.nodes) n.math = true;
+  render();
+  toast('ครอบ $...$ ให้ทุกจุดแล้ว');
+});
+document.getElementById('btnMathAllOff').addEventListener('click', () => {
+  pushHistory();
+  for (const n of state.nodes) n.math = false;
+  render();
+  toast('เอา $...$ ออกจากทุกจุดแล้ว');
+});
+
+// Selected Node Controls
+document.getElementById('selLabel').addEventListener('input', e => {
+  const n = state.nodes.find(x => x.id === state.selectedId);
+  if (!n) return;
+  const val = e.target.value;
+  if (val.length >= 2 && val.startsWith('$') && val.endsWith('$')) {
+    n.label = val.slice(1, -1);
+    n.math = true;
+    document.getElementById('selMath').checked = true;
+  } else {
+    n.label = val;
+  }
+  render();
+});
+document.getElementById('selMath').addEventListener('change', e => {
+  const n = state.nodes.find(x => x.id === state.selectedId);
+  if (!n) return;
+  pushHistory();
+  n.math = e.target.checked;
+  render();
+});
+document.getElementById('selX').addEventListener('change', e => {
+  const n = state.nodes.find(x => x.id === state.selectedId);
+  if (!n) return;
+  pushHistory();
+  const val = parseFloat(e.target.value) || 0;
+  const pid = state.mirrorMap[n.id];
+  if (state.mirrorMode && pid === n.id) {
+    n.x = 0;
+  } else {
+    n.x = val;
+    if (state.mirrorMode && pid && pid !== n.id) {
+      const p = state.nodes.find(m => m.id === pid);
+      if (p) p.x = -val;
+    }
+  }
+  render();
+});
+document.getElementById('selY').addEventListener('change', e => {
+  const n = state.nodes.find(x => x.id === state.selectedId);
+  if (!n) return;
+  pushHistory();
+  const val = parseFloat(e.target.value) || 0;
+  n.y = val;
+  const pid = state.mirrorMap[n.id];
+  if (state.mirrorMode && pid && pid !== n.id) {
+    const p = state.nodes.find(m => m.id === pid);
+    if (p) p.y = val;
+  }
+  render();
+});
+document.getElementById('selPartner').addEventListener('change', e => {
+  const id = state.selectedId;
+  const newPid = e.target.value;
+  if (!id) return;
+  pushHistory();
+  const oldPid = state.mirrorMap[id];
+  if (oldPid && oldPid !== id) state.mirrorMap[oldPid] = oldPid;
+  const oldOfNew = state.mirrorMap[newPid];
+  if (oldOfNew && oldOfNew !== newPid) state.mirrorMap[oldOfNew] = oldOfNew;
+  state.mirrorMap[id] = newPid;
+  state.mirrorMap[newPid] = id;
+  render();
+});
+document.querySelectorAll('#anchorGrid button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const n = state.nodes.find(x => x.id === state.selectedId);
+    if (!n) return;
+    pushHistory();
+    n.anchor = btn.dataset.pos;
+    const pid = state.mirrorMap[n.id];
+    if (state.mirrorMode && pid && pid !== n.id) {
+      const p = state.nodes.find(m => m.id === pid);
+      if (p) p.anchor = mirrorAnchor(btn.dataset.pos);
+    }
+    render();
+  });
+});
+document.getElementById('btnDeleteNode').addEventListener('click', deleteSelectedNode);
+
+// Copy & Export (with Safari file:// fallback + visual button feedback)
+document.getElementById('btnCopyTikz').addEventListener('click', () => {
+  const btn = document.getElementById('btnCopyTikz');
+  const ta = document.getElementById('tikzOutput');
+  const code = generateTikz();
+  ta.value = code;
+  const onSuccess = () => {
+    toast('คัดลอกโค้ด LaTeX (TikZ) ลงคลิปบอร์ดแล้ว!');
+    btn.textContent = '✓ Copied!';
+    setTimeout(() => { btn.textContent = '📋 Copy'; }, 1500);
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(code).then(onSuccess).catch(() => {
+      ta.focus();
+      ta.select();
+      document.execCommand('copy');
+      onSuccess();
+    });
+  } else {
+    ta.focus();
+    ta.select();
+    document.execCommand('copy');
+    onSuccess();
+  }
+});
+document.getElementById('btnDownloadTex').addEventListener('click', () => {
+  const code = generateTikz();
+  downloadBlob(new Blob([code], { type: 'text/plain;charset=utf-8' }), 'poset_diagram.tex');
+});
+document.getElementById('btnExportSvg').addEventListener('click', () => {
+  const { svgStr } = buildCleanSvgString();
+  downloadBlob(new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' }), 'poset_diagram.svg');
+  toast('บันทึกไฟล์ SVG แล้ว');
+});
+document.getElementById('btnExportPng').addEventListener('click', () => {
+  const { svgStr, width, height } = buildCleanSvgString();
+  const img = new Image();
+  const blob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  img.onload = () => {
+    const c = document.createElement('canvas');
+    c.width = width * 2; c.height = height * 2;
+    const ctx = c.getContext('2d');
+    ctx.scale(2, 2);
+    ctx.drawImage(img, 0, 0);
+    URL.revokeObjectURL(url);
+    c.toBlob(b => {
+      downloadBlob(b, 'poset_diagram.png');
+      toast('บันทึกไฟล์ PNG (2x) แล้ว');
+    });
+  };
+  img.src = url;
+});
+
+// Save / Open / Import
+document.getElementById('btnSaveJson').addEventListener('click', () => {
+  const payload = JSON.stringify({
+    nodes: state.nodes,
+    edges: state.edges,
+    mirrorMap: state.mirrorMap
+  }, null, 2);
+  downloadBlob(new Blob([payload], { type: 'application/json' }), 'poset_layout.json');
+  toast('บันทึกไฟล์ JSON แล้ว');
+});
+
+document.getElementById('btnOpenFile').addEventListener('click', () => {
+  document.getElementById('fileInput').click();
+});
+document.getElementById('fileInput').addEventListener('change', (ev) => {
+  const f = ev.target.files[0];
+  if (!f) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const parsed = parseInputText(reader.result);
+      loadGraph(parsed, !!parsed.needsLayout);
+      toast(`เปิดไฟล์ ${f.name} เรียบร้อยแล้ว`);
+    } catch (err) {
+      alert('ไม่สามารถอ่านไฟล์ได้: ' + err.message);
+    }
+  };
+  reader.readAsText(f);
+  ev.target.value = '';
+});
+
+const modal = document.getElementById('importModal');
+document.getElementById('btnImport').addEventListener('click', () => modal.classList.add('open'));
+document.getElementById('btnCancelImport').addEventListener('click', () => modal.classList.remove('open'));
+document.getElementById('btnConfirmImport').addEventListener('click', () => {
+  try {
+    const parsed = parseInputText(document.getElementById('importText').value);
+    loadGraph(parsed, !!parsed.needsLayout);
+    modal.classList.remove('open');
+    toast('นำเข้าและจัดตำแหน่งแบบ Freese สมมาตรแล้ว');
+  } catch (err) {
+    alert('รูปแบบข้อมูลไม่ถูกต้อง: ' + err.message);
+  }
+});
+
+// Responsive Drawers, Bottom Dock, Zoom Controls & Edge Delete
+let activeDrawer = null; // 'left' | 'right' | null
+function setDrawer(side) {
+  activeDrawer = (activeDrawer === side) ? null : side;
+  const left = document.getElementById('leftDrawer');
+  const right = document.getElementById('rightDrawer');
+  const scrim = document.getElementById('drawerScrim');
+  if (left) left.classList.toggle('drawer-open', activeDrawer === 'left');
+  if (right) right.classList.toggle('drawer-open', activeDrawer === 'right');
+  if (scrim) scrim.classList.toggle('open', activeDrawer !== null);
+  const dTools = document.getElementById('dockTools');
+  const dTikz = document.getElementById('dockTikz');
+  if (dTools) dTools.classList.toggle('dock-active', activeDrawer === 'left');
+  if (dTikz) dTikz.classList.toggle('dock-active', activeDrawer === 'right');
+}
+document.getElementById('drawerScrim').addEventListener('click', () => setDrawer(null));
+document.getElementById('btnCloseLeft').addEventListener('click', () => setDrawer(null));
+document.getElementById('btnCloseRight').addEventListener('click', () => setDrawer(null));
+document.getElementById('dockTools').addEventListener('click', () => setDrawer('left'));
+document.getElementById('dockTikz').addEventListener('click', () => setDrawer('right'));
+document.getElementById('dockMirror').addEventListener('click', toggleMirrorMode);
+document.getElementById('dockFreese').addEventListener('click', () => { setDrawer(null); freeseSymmetricLayout(); });
+document.getElementById('dockGa').addEventListener('click', () => { setDrawer(null); loftSnowGALayout(); });
+document.getElementById('dockCompact').addEventListener('click', () => { setDrawer(null); compactColumnsLayout(); });
+
+document.getElementById('btnMobileOpen').addEventListener('click', () => { setDrawer(null); document.getElementById('fileInput').click(); });
+document.getElementById('btnMobileSave').addEventListener('click', () => { document.getElementById('btnSaveJson').click(); });
+document.getElementById('btnMobileSvg').addEventListener('click', () => { document.getElementById('btnExportSvg').click(); });
+document.getElementById('btnMobilePng').addEventListener('click', () => { document.getElementById('btnExportPng').click(); });
+document.getElementById('btnMobileHasse').addEventListener('click', () => { setDrawer(null); transitiveReduction(); });
+
+document.getElementById('btnZoomIn').addEventListener('click', () => {
+  state.view.zoom = Math.min(260, state.view.zoom * 1.2);
+  render();
+});
+document.getElementById('btnZoomOut').addEventListener('click', () => {
+  state.view.zoom = Math.max(20, state.view.zoom / 1.2);
+  render();
+});
+document.getElementById('btnZoomFit').addEventListener('click', () => {
+  fitView();
+  render();
+});
+document.getElementById('btnDeleteEdge').addEventListener('click', deleteSelectedEdge);
+
+// Show "← Research" link when hosted on web (http/https)
+if (typeof location !== 'undefined' && /^https?:/.test(location.protocol)) {
+  const backLink = document.getElementById('backResearchLink');
+  if (backLink) backLink.classList.add('visible');
+}
+
+// Init
+window.addEventListener('resize', () => {
+  if (window.innerWidth > 1080 && activeDrawer) setDrawer(null);
+  render();
+});
+syncLayoutModeUI();
+loadGraph(getPresetF4(), false);
+</script>
+</body>
+</html>
