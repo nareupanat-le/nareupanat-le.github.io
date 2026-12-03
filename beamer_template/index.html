@@ -990,7 +990,7 @@
 
   /* Beamer Standard Blocks & tcolorbox */
   .s-block {
-    margin: 6px 0;
+    margin: 5px 0;
     overflow: hidden;
   }
   .s-block.rounded { border-radius: 6px; }
@@ -998,25 +998,25 @@
   .s-block-title {
     padding: 5px 10px;
     font-family: var(--s-font-head);
-    font-size: 0.96em;
+    font-size: 1.08em;
     font-weight: var(--s-block-title-weight, 700);
   }
   .s-block-body {
-    padding: 7px 10px;
-    font-size: 0.92em;
+    padding: 6px 10px;
+    font-size: 0.98em;
   }
 
   .s-tcb {
-    margin: 6px 0;
+    margin: 5px 0;
     position: relative;
   }
   .s-tcb-title {
     font-family: var(--s-font-head);
-    font-weight: 700;
-    font-size: 0.95em;
+    font-weight: var(--s-block-title-weight, 700);
+    font-size: 1.04em;
   }
   .s-tcb-body {
-    font-size: 0.91em;
+    font-size: 0.98em;
   }
 
   /* Math & Academic Elements */
@@ -1049,21 +1049,28 @@
     align-items: center;
   }
   .s-caption {
-    font-size: 0.78em;
+    font-size: 0.88em;
     text-align: center;
-    margin-top: 4px;
-    opacity: 0.88;
+    margin-top: 6px;
+    opacity: 0.9;
   }
   .s-caption .cap-label { color: var(--s-structure); font-weight: 600; }
   .s-footnote {
     margin-top: auto;
     padding-top: 6px;
-    font-size: 0.66em;
-    opacity: 0.82;
-    line-height: 1.3;
+    font-size: 0.72em;
+    opacity: 0.85;
+    line-height: 1.32;
+    position: relative;
   }
-  .s-footnote.with-rule {
-    border-top: 1px solid rgba(128,128,128,0.35);
+  .s-footnote.with-rule::before {
+    content: "";
+    display: block;
+    width: 40%;
+    height: 1px;
+    background: currentColor;
+    opacity: 0.45;
+    margin-bottom: 5px;
   }
 
   /* Navigation Symbols */
@@ -2824,14 +2831,15 @@ function getEffectiveColors(st) {
 
 function getFontStacks(st) {
   const isSerif = st.fontTheme === 'serif' || st.fontPkg === 'mathpazo';
-  const thaiPrefix = st.compiler === 'xelatex' ? `"${st.thaiFont}", "Sarabun", "Noto Sans Thai", ` : '';
+  const safeThai = String(st.thaiFont || 'Sarabun').replace(/['"]/g, '');
+  const thaiPrefix = st.compiler === 'xelatex' ? `'${safeThai}', 'Sarabun', 'Noto Sans Thai', ` : '';
   const body = isSerif
-    ? `${thaiPrefix}"Palatino Linotype", Georgia, "Times New Roman", serif`
+    ? `${thaiPrefix}'Palatino Linotype', Georgia, 'Times New Roman', serif`
     : st.fontPkg === 'fira'
-      ? `${thaiPrefix}"Fira Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`
-      : `${thaiPrefix}"Helvetica Neue", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif`;
+      ? `${thaiPrefix}'Fira Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif`
+      : `${thaiPrefix}'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif`;
   const head = st.fontTheme === 'structuresmallcapsserif'
-    ? `${thaiPrefix}Georgia, "Times New Roman", serif`
+    ? `${thaiPrefix}Georgia, 'Times New Roman', serif`
     : body;
   return { body, head };
 }
@@ -3151,37 +3159,37 @@ function renderSlideContent(st, col, slideIdx) {
     ).join(', ');
 
     const bodyHtml = `
-      <div class="s-body valign-${st.valign}">
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:6px;">
+      <div class="s-body valign-${st.valign}" style="padding-top:12px; padding-bottom:10px;">
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:4px;">
           <ul class="s-list" data-inspect="bullets">
             <li>${bul}<span>semigroups &amp; <span data-inspect="macros">${macroChips || 'ordered semigroups'}</span></span></li>
-            <li>${bul}<span>เน้นคำสำคัญด้วย <span class="s-alert-txt" data-inspect="alertblock">\\alert{keyword}</span></span></li>
+            <li>${bul}<span>เน้นคำด้วย <span class="s-alert-txt" data-inspect="alertblock">\\alert{keyword}</span></span></li>
           </ul>
           <ul class="s-list" data-inspect="bullets">
-            <li>${renderEnumBadge(st, 1)}<span>รายการลำดับขั้น (<code>enumerate</code>)</span></li>
-            <li>${renderEnumBadge(st, 2)}<span>ปรับรูปทรงเป็นวงกลม/เหลี่ยม/บอลได้</span></li>
+            <li>${renderEnumBadge(st, 1)}<span>รายการลำดับ (<code>enumerate</code>)</span></li>
+            <li>${renderEnumBadge(st, 2)}<span>ปรับทรง วงกลม/เหลี่ยม/บอล</span></li>
           </ul>
         </div>
 
         ${st.useTcb
           ? renderTcbBoxHtml(st, col,
-              'Investigation\'s tools (tcolorbox: myblock)',
+              'Investigation\'s tools (myblock)',
               `<div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
                 <ul class="s-list"><li>${bul}<span>ideals &amp; bi-ideals</span></li></ul>
                 <ul class="s-list"><li>${bul}<span>hyperideals</span></li></ul>
               </div>`)
           : renderBeamerBlockHtml(st, col, 'normal',
               'Standard Block (\\begin{block})',
-              `เปิดใช้ <code>tcolorbox</code> ในแท็บ บล็อก เพื่อสลับมาใช้กล่อง <code>myblock</code> แบบ AMM 2026`)}
+              `เปิดใช้ <code>tcolorbox</code> ในแท็บ บล็อก เพื่อสลับมาใช้ <code>myblock</code>`)}
 
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:4px;">
-          ${renderBeamerBlockHtml(st, col, 'normal', 'Standard Block', 'โครงสร้างหลักจาก <code>block title/body</code>')}
-          ${renderBeamerBlockHtml(st, col, 'alert', 'Alert Block', 'เน้นข้อควรระวังหรือสมมติฐานสำคัญ')}
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:2px;">
+          ${renderBeamerBlockHtml(st, col, 'normal', 'Standard Block', 'จาก <code>block title/body</code>')}
+          ${renderBeamerBlockHtml(st, col, 'alert', 'Alert Block', 'เน้นข้อควรระวังสำคัญ')}
         </div>
 
-        <div class="s-uncover-dim" data-inspect="overlay" style="opacity:${dimOpacity}; margin-top:4px;">
+        <div class="s-uncover-dim" data-inspect="overlay" style="opacity:${dimOpacity}; margin-top:2px;">
           ${renderBeamerBlockHtml(st, col, 'example', `Example Block — \\uncover&lt;2-&gt; [${dimTag}]`,
-            'จำลองเอฟเฟกต์ก่อนคลิกเปิดสไลด์ (ปรับที่ ฟอนต์ → Overlay)')}
+            'จำลองเอฟเฟกต์ก่อนเปิดสไลด์ (ฟอนต์ → Overlay)')}
         </div>
       </div>`;
     return renderFrametitleHtml(st, 'Motivation &amp; Block Gallery', 'เปรียบเทียบ List, tcolorbox และ Beamer Blocks') + bodyHtml;
@@ -3208,19 +3216,19 @@ function renderSlideContent(st, col, slideIdx) {
                 <line x1="110" y1="122" x2="110" y2="178"/>
                 <line x1="174" y1="122" x2="110" y2="178"/>
               </g>
-              <g font-size="12" font-family="inherit" text-anchor="middle" fill="${nodeTxt}">
-                <rect x="92" y="10" width="36" height="20" rx="3" fill="${col.bg}"/>
-                <text x="110" y="24" font-weight="600" fill="${col.example}">bi</text>
-                <rect x="86" y="58" width="48" height="20" rx="3" fill="${col.bg}"/>
-                <text x="110" y="72">quasi</text>
-                <rect x="24" y="111" width="44" height="20" rx="3" fill="${col.bg}"/>
-                <text x="46" y="125" fill="${col.alert}">right</text>
-                <rect x="83" y="111" width="54" height="20" rx="3" fill="${col.bg}"/>
-                <text x="110" y="125" fill="${col.inst}">interior</text>
-                <rect x="155" y="111" width="38" height="20" rx="3" fill="${col.bg}"/>
-                <text x="174" y="125" fill="${col.main}">left</text>
-                <rect x="74" y="168" width="72" height="20" rx="3" fill="${col.bg}"/>
-                <text x="110" y="182">two-sided</text>
+              <g font-size="14" font-family="inherit" text-anchor="middle" fill="${nodeTxt}">
+                <rect x="90" y="9" width="40" height="22" rx="3" fill="${col.bg}"/>
+                <text x="110" y="25" font-weight="600" fill="${col.example}">bi</text>
+                <rect x="83" y="57" width="54" height="22" rx="3" fill="${col.bg}"/>
+                <text x="110" y="73">quasi</text>
+                <rect x="20" y="110" width="52" height="22" rx="3" fill="${col.bg}"/>
+                <text x="46" y="126" fill="${col.alert}">right</text>
+                <rect x="78" y="110" width="64" height="22" rx="3" fill="${col.bg}"/>
+                <text x="110" y="126" fill="${col.inst}">interior</text>
+                <rect x="152" y="110" width="44" height="22" rx="3" fill="${col.bg}"/>
+                <text x="174" y="126" fill="${col.main}">left</text>
+                <rect x="68" y="167" width="84" height="22" rx="3" fill="${col.bg}"/>
+                <text x="110" y="183">two-sided</text>
               </g>
             </svg>
             <div class="s-caption" data-inspect="caption">
@@ -3331,8 +3339,9 @@ function buildSlideElementHtml(st, slideIdx) {
   const fonts = getFontStacks(st);
   const hasLeftSidebar = st.theme === 'Berkeley' || st.theme === 'PaloAlto';
   const basePt = parseFloat(st.fontSize) || 11;
-  const bodySizePx = Number((basePt * dim.pxPerPt * 0.72).toFixed(1));
-  const ftSizePx = Math.round(basePt * 1.24 * dim.pxPerPt * 0.88);
+  // Calibrated to optical Beamer font scale (~0.85x matches Computer Modern Sans visual density)
+  const bodySizePx = Number((basePt * dim.pxPerPt * 0.85).toFixed(1));
+  const ftSizePx = Math.round(basePt * 1.31 * dim.pxPerPt * 0.90);
   const marginPx = Math.round(st.marginCm * 28.4527559 * dim.pxPerPt);
 
   const styleVars = [
@@ -3360,7 +3369,7 @@ function buildSlideElementHtml(st, slideIdx) {
     `--s-ft-weight:${st.boldFrametitle || st.fontTheme === 'structurebold' ? 700 : 400}`,
     `--s-title-weight:${st.boldTitle || st.fontTheme === 'structurebold' ? 700 : 400}`,
     `--s-block-title-weight:${st.boldBlockTitle ? 700 : 400}`
-  ].join(';');
+  ].join(';').replace(/"/g, "'");
 
   const innerContent = `
     ${renderHeadlineHtml(st, slideIdx)}
@@ -3663,13 +3672,13 @@ function generateStyleFile(st) {
       if (st.tcbPreset === 'leftbar') {
         b.add('    coltitle=maincolor,');
         b.add(`    colbacktitle=maincolor!${st.tcbTint}!slidebg,`);
-        b.add('    fonttitle=\\bfseries,');
+        if (st.boldBlockTitle) b.add('    fonttitle=\\bfseries,');
         b.add(`    boxrule=${ruleVal},`);
         b.add(`    leftrule=${leftRuleVal},`);
       } else if (st.tcbPreset === 'tab') {
         b.add('    coltitle=onmaincolor,');
         b.add('    colbacktitle=maincolor,');
-        b.add('    fonttitle=\\bfseries,');
+        if (st.boldBlockTitle) b.add('    fonttitle=\\bfseries,');
         b.add(`    boxrule=${Math.max(0.8, st.tcbRule).toFixed(1)}pt,`);
         if (st.tcbLeftRule > st.tcbRule) b.add(`    leftrule=${leftRuleVal},`);
         b.add('    attach boxed title to top left={yshift=-2mm, xshift=4mm},');
@@ -3677,7 +3686,7 @@ function generateStyleFile(st) {
       } else {
         b.add('    coltitle=onmaincolor,');
         b.add('    colbacktitle=maincolor,');
-        b.add('    fonttitle=\\bfseries,');
+        if (st.boldBlockTitle) b.add('    fonttitle=\\bfseries,');
         b.add(`    boxrule=${ruleVal},`);
         if (st.tcbLeftRule > st.tcbRule) b.add(`    leftrule=${leftRuleVal},`);
       }
@@ -3900,7 +3909,7 @@ function generatePresentationFile(st, inlineStyleCode = null) {
     if (st.titleLayout === 'standard') {
       b.add('  \\titlepage');
     } else if (st.titleLayout === 'metropolis') {
-      b.add('  \\noindent{\\usebeamerfont{title}\\Large\\bfseries\\color{maincolor}\\inserttitle\\par}');
+      b.add('  \\noindent{\\usebeamerfont{title}\\color{maincolor}\\inserttitle\\par}');
       b.add('  \\vspace{0.35cm}');
       b.add('  {\\color{inst-color}\\rule{\\textwidth}{1.6pt}\\par}');
       b.add('  \\vspace{0.55cm}');
@@ -3914,7 +3923,7 @@ function generatePresentationFile(st, inlineStyleCode = null) {
       b.add('  \\vspace*{-0.6em}');
       b.add('  \\makebox[\\textwidth][c]{%');
       b.add('    \\begin{beamercolorbox}[wd=\\paperwidth, sep=1.2em, leftskip=0.6cm, rightskip=0.6cm]{title}');
-      b.add('      {\\usebeamerfont{title}\\Large\\bfseries\\inserttitle\\par}');
+      b.add('      {\\usebeamerfont{title}\\inserttitle\\par}');
       b.add('      \\vspace{0.25cm}{\\small\\insertshorttitle\\par}');
       b.add('    \\end{beamercolorbox}%');
       b.add('  }\\par');
