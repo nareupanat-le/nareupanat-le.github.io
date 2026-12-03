@@ -3602,14 +3602,17 @@ function generateStyleFile(st) {
   b.section('SEC_FRAMETITLE', () => {
     if (st.frametitleStyle === 'rule') {
       b.add('\\setbeamercolor{frametitle}{fg=maincolor, bg=slidebg}');
+      b.add('\\makeatletter');
       b.add('\\setbeamertemplate{frametitle}{%');
-      b.add('  \\nointerlineskip%');
-      b.add(`  \\begin{beamercolorbox}[wd=\\textwidth, sep=0.45em, ${st.frametitleAlign === 'center' ? 'center' : 'left'}]{frametitle}`);
+      b.add('  \\vspace*{0.45em}%');
+      b.add(`  \\begin{beamercolorbox}[wd=\\textwidth, sep=0pt, ${st.frametitleAlign === 'center' ? 'center' : 'left'}]{frametitle}`);
       b.add('    \\usebeamerfont{frametitle}\\insertframetitle%');
-      b.add('    \\ifx\\insertframesubtitle\\@empty\\else\\\\{\\usebeamerfont{framesubtitle}\\usebeamercolor[fg]{framesubtitle}\\insertframesubtitle}\\fi%');
+      b.add('    \\ifx\\insertframesubtitle\\@empty\\else\\\\[0.15em]{\\usebeamerfont{framesubtitle}\\usebeamercolor[fg]{framesubtitle}\\insertframesubtitle}\\fi%');
       b.add('  \\end{beamercolorbox}%');
-      b.add('  \\vspace{-0.35em}{\\color{maincolor}\\rule{\\textwidth}{1.2pt}}%');
+      b.add('  \\par\\vspace{0.25em}%');
+      b.add('  {\\color{maincolor}\\hrule height 1.2pt}%');
       b.add('}');
+      b.add('\\makeatother');
     } else if (st.frametitleStyle === 'gradient') {
       b.add('\\setbeamercolor{frametitle}{fg=onmaincolor, bg=maincolor}');
       b.add('\\makeatletter');
