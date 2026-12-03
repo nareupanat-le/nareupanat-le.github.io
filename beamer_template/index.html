@@ -1601,6 +1601,10 @@
             </div>
           </div>
           <div class="row">
+            <label for="optShowTitleSubtitle">แสดงชื่อเรื่องรองหน้าปก (<code>\subtitle</code>)</label>
+            <input type="checkbox" id="optShowTitleSubtitle">
+          </div>
+          <div class="row">
             <label for="optTitlePlain">ซ่อน Header/Footline หน้าปก (<code>[plain]</code>)</label>
             <input type="checkbox" id="optTitlePlain">
           </div>
@@ -1618,6 +1622,10 @@
           <div class="row-col">
             <label>ชื่อเรื่องเต็ม (<code>\title</code>)</label>
             <input type="text" id="metaTitle">
+          </div>
+          <div class="row-col" id="rowMetaSubtitle">
+            <label>ชื่อเรื่องรองหน้าปก (<code>\subtitle</code>)</label>
+            <input type="text" id="metaSubtitle" placeholder="ใส่ชื่อเรื่องรอง (ไม่บังคับ)">
           </div>
           <div class="row-col">
             <label>ชื่อเรื่องสั้นใน Footline (<code>\title[...]</code>)</label>
@@ -2155,6 +2163,7 @@
 // ==============================================================================
 const BASE_META = {
   title: 'On the reduction relation on the set of all full words',
+  subtitle: 'Applications to ideal elements in ordered semigroups',
   shortTitle: 'On the reduction relation of full words',
   author: 'Nareupanat Lekkoksung',
   shortAuthor: 'NL (RMUTI KKC)',
@@ -2201,6 +2210,7 @@ function createDefaultState() {
     // Title slide
     titleLayout: 'custom_box',
     boldTitle: true,
+    showTitleSubtitle: false,
     titleRounded: true,
     titleShadow: true,
     titleWidth: 0.85,
@@ -3081,6 +3091,8 @@ function renderSlideContent(st, col, slideIdx) {
     const logoHtml = st.showLogo
       ? `<div class="s-logo-box" data-inspect="logo" style="padding:${Math.round(pt2px(5.5))}px ${Math.round(pt2px(10))}px; font-size:${Math.round(pt2px(basePt * 0.66))}px; border-radius:${Math.round(pt2px(4))}px; font-weight:500;"><span>Logo Placeholder</span></div>`
       : '';
+    const hasTitleSub = st.showTitleSubtitle && String(st.meta.subtitle || '').trim().length > 0;
+    const subFontPx = Math.round(pt2px(basePt * 0.94) * 0.88);
 
     if (st.titleLayout === 'metropolis') {
       return `
@@ -3089,6 +3101,7 @@ function renderSlideContent(st, col, slideIdx) {
             <div style="font-family:var(--s-font-head); font-size:${titleFontPx}px; font-weight:var(--s-title-weight); color:${col.main}; line-height:1.25;">
               ${formatMetaPreview(st.meta.title)}
             </div>
+            ${hasTitleSub ? `<div style="margin-top:${Math.round(cm2px(0.2))}px; font-size:${subFontPx}px; font-weight:400; color:${col.text}; opacity:0.78;">${formatMetaPreview(st.meta.subtitle)}</div>` : ''}
             <div class="s-title-metropolis-bar" style="margin:${Math.round(cm2px(0.35))}px 0 ${Math.round(cm2px(0.55))}px;"></div>
           </div>
           <div data-inspect="metadata" style="display:flex; flex-direction:column;">
@@ -3107,7 +3120,7 @@ function renderSlideContent(st, col, slideIdx) {
             <div style="font-family:var(--s-font-head); font-size:${titleFontPx}px; font-weight:var(--s-title-weight); line-height:1.25;">
               ${formatMetaPreview(st.meta.title)}
             </div>
-            <div style="margin-top:${Math.round(cm2px(0.25))}px; font-size:${instFontPx}px; opacity:0.9;">${formatMetaPreview(st.meta.shortTitle)}</div>
+            ${hasTitleSub ? `<div style="margin-top:${Math.round(cm2px(0.25))}px; font-size:${subFontPx}px; font-weight:400; opacity:0.9;">${formatMetaPreview(st.meta.subtitle)}</div>` : ''}
           </div>
           <div class="s-title-banner-bottom" style="padding:${Math.round(cm2px(0.6))}px ${marginPx}px; flex-direction:column; gap:0;">
             <div data-inspect="metadata" style="display:flex; flex-direction:column;">
@@ -3141,7 +3154,8 @@ function renderSlideContent(st, col, slideIdx) {
     return `
       <div class="s-title-wrap" style="gap:0;">
         <div class="${boxCls}" data-inspect="titlebox" style="width:${widthPx}px; max-width:${dim.w}px; padding:${padV}px ${padH}px; font-size:${titleFontPx}px; line-height:1.28;">
-          ${formatMetaPreview(st.meta.title)}
+          <div>${formatMetaPreview(st.meta.title)}</div>
+          ${hasTitleSub ? `<div style="margin-top:${Math.round(pt2px(basePt * 0.3))}px; font-size:${subFontPx}px; font-weight:400; opacity:0.9;">${formatMetaPreview(st.meta.subtitle)}</div>` : ''}
         </div>
         <div data-inspect="metadata" style="display:flex; flex-direction:column; align-items:center; padding:0 ${marginPx}px; margin-top:${gapTitleAuthor}px;">
           <div class="s-author" style="font-size:${authorFontPx}px;">${formatMetaPreview(st.meta.author)}</div>
@@ -3884,8 +3898,13 @@ function generatePresentationFile(st, inlineStyleCode = null) {
   }
   b.add('');
 
+  const hasTitleSub = st.showTitleSubtitle && String(st.meta.subtitle || '').trim().length > 0;
+
   b.section('SEC_META', () => {
     b.add(`\\title[${st.meta.shortTitle}]{${st.meta.title}}`);
+    if (hasTitleSub) {
+      b.add(`\\subtitle{${st.meta.subtitle}}`);
+    }
     b.add(`\\author[${st.meta.shortAuthor}]{${st.meta.author}}`);
     b.add(`\\institute[${st.meta.shortInstitute}]{${st.meta.institute}}`);
     b.add(`\\date[${st.meta.shortDate}]{${st.meta.date}}`);
@@ -3913,6 +3932,10 @@ function generatePresentationFile(st, inlineStyleCode = null) {
       b.add('  \\titlepage');
     } else if (st.titleLayout === 'metropolis') {
       b.add('  \\noindent{\\usebeamerfont{title}\\color{maincolor}\\inserttitle\\par}');
+      if (hasTitleSub) {
+        b.add('  \\vspace{0.2cm}');
+        b.add('  \\noindent{\\usebeamerfont{subtitle}\\color{textcolor!75!slidebg}\\insertsubtitle\\par}');
+      }
       b.add('  \\vspace{0.35cm}');
       b.add('  {\\color{inst-color}\\rule{\\textwidth}{1.6pt}\\par}');
       b.add('  \\vspace{0.55cm}');
@@ -3927,7 +3950,9 @@ function generatePresentationFile(st, inlineStyleCode = null) {
       b.add('  \\makebox[\\textwidth][c]{%');
       b.add('    \\begin{beamercolorbox}[wd=\\paperwidth, sep=1.2em, leftskip=0.6cm, rightskip=0.6cm]{title}');
       b.add('      {\\usebeamerfont{title}\\inserttitle\\par}');
-      b.add('      \\vspace{0.25cm}{\\small\\insertshorttitle\\par}');
+      if (hasTitleSub) {
+        b.add('      \\vspace{0.25cm}{\\usebeamerfont{subtitle}\\insertsubtitle\\par}');
+      }
       b.add('    \\end{beamercolorbox}%');
       b.add('  }\\par');
       b.add('  \\vspace{0.6cm}');
@@ -3947,6 +3972,9 @@ function generatePresentationFile(st, inlineStyleCode = null) {
       b.add('    \\makebox[\\textwidth][c]{%');
       b.add(`      \\begin{beamercolorbox}[${boxOpts}]{title}`);
       b.add('        \\usebeamerfont{title}\\inserttitle');
+      if (hasTitleSub) {
+        b.add('        \\par\\vspace{0.25em}{\\usebeamerfont{subtitle}\\insertsubtitle}');
+      }
       b.add('      \\end{beamercolorbox}%');
       b.add('    }\\par');
       b.add('    \\vspace{0.55cm}');
@@ -4480,10 +4508,13 @@ function syncControlsFromState() {
   document.getElementById('valTitleWidth').textContent = state.titleWidth.toFixed(2);
   document.getElementById('optTitleSep').value = state.titleSep;
   document.getElementById('valTitleSep').textContent = `${state.titleSep.toFixed(1)} em`;
+  document.getElementById('optShowTitleSubtitle').checked = state.showTitleSubtitle;
   document.getElementById('optTitlePlain').checked = state.titlePlain;
   document.getElementById('optShowLogo').checked = state.showLogo;
 
   document.getElementById('metaTitle').value = state.meta.title;
+  document.getElementById('metaSubtitle').value = state.meta.subtitle || '';
+  document.getElementById('rowMetaSubtitle').style.opacity = state.showTitleSubtitle ? '1' : '0.52';
   document.getElementById('metaShortTitle').value = state.meta.shortTitle;
   document.getElementById('metaAuthor').value = state.meta.author;
   document.getElementById('metaShortAuthor').value = state.meta.shortAuthor;
@@ -4809,11 +4840,12 @@ bindCheck('optTitleRounded', 'titleRounded');
 bindCheck('optTitleShadow', 'titleShadow');
 bindRange('optTitleWidth', 'valTitleWidth', 'titleWidth', v => v.toFixed(2));
 bindRange('optTitleSep', 'valTitleSep', 'titleSep', v => `${v.toFixed(1)} em`);
+bindCheck('optShowTitleSubtitle', 'showTitleSubtitle', true);
 bindCheck('optTitlePlain', 'titlePlain');
 bindCheck('optShowLogo', 'showLogo');
 
 [
-  ['metaTitle', 'title'], ['metaShortTitle', 'shortTitle'],
+  ['metaTitle', 'title'], ['metaSubtitle', 'subtitle'], ['metaShortTitle', 'shortTitle'],
   ['metaAuthor', 'author'], ['metaShortAuthor', 'shortAuthor'],
   ['metaInstitute', 'institute'], ['metaDate', 'date'], ['metaEndBadge', 'endBadge']
 ].forEach(([id, key]) => {
