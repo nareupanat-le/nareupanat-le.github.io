@@ -1433,6 +1433,117 @@ function computeLayoutMeta() {
   return { info, partner, hasSymmetry, tau, hasSelfDual, isBottleneck, y, levelsMap, levelKeys, edgesIdx };
 }
 
+// Determine which mirror-fixed vertices genuinely belong on the central symmetry axis x=0:
+// 1. Must be the UNIQUE fixed vertex on its level y (never stack 2+ fixed points like B4/Pi4 onto x=0!)
+// 2. Must either be a bottleneck, bridge a mirror-swapped pair, or be comparable to every other fixed candidate
+//    (never force two parallel asymmetric branches like AsymTree or disconnected components onto the same vertical line!)
+function computeAxisLocked(meta, useMirrorSym) {
+  const { info, partner, isBottleneck, levelsMap } = meta;
+  const { n, up, down, leq } = info;
+  const axisLocked = new Uint8Array(n);
+  if (!useMirrorSym) return axisLocked;
+
+  const uniqueFixedOnLevel = new Uint8Array(n);
+  for (const row of levelsMap.values()) {
+    const fixed = row.filter(i => partner[i] === i);
+    if (fixed.length === 1) uniqueFixedOnLevel[fixed[0]] = 1;
+  }
+
+  const hasMirrorNeighbor = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    if (!uniqueFixedOnLevel[i]) continue;
+    if (up[i].some(v => partner[v] !== v) || down[i].some(v => partner[v] !== v)) {
+      hasMirrorNeighbor[i] = 1;
+    }
+  }
+
+  const candidates = [];
+  for (let i = 0; i < n; i++) if (uniqueFixedOnLevel[i]) candidates.push(i);
+
+  for (const u of candidates) {
+    if (isBottleneck[u] || hasMirrorNeighbor[u]) {
+      axisLocked[u] = 1;
+    } else {
+      // Lock only if comparable to every other candidate fixed vertex (forms a single vertical trunk)
+      let allComp = true;
+      for (const v of candidates) {
+        if (u !== v && !leq[u][v] && !leq[v][u]) { allComp = false; break; }
+      }
+      if (allComp) axisLocked[u] = 1;
+    }
+  }
+  return axisLocked;
+}
+
+// Determine whether a self-dual anti-automorphism tau is geometrically:
+//   +1: Top-bottom vertical reflection  (x, y) -> (+x, H - y)  [e.g. N5, User10]
+//   -1: 180-degree central inversion    (x, y) -> (-x, H - y)  [e.g. D12 = C3xC2, D24 = C4xC2, Fence Z6]
+function computeSelfDualSign(meta) {
+  const { info, tau, hasSelfDual, y, levelsMap, levelKeys, edgesIdx } = meta;
+  if (!hasSelfDual) return 1;
+  const { n } = info;
+
+  // If 2+ tau-fixed points share the same level y (e.g. g, d in User10), s=-1 would force both to x=0 -> must use +1
+  for (const row of levelsMap.values()) {
+    let fixedCnt = 0;
+    for (const u of row) if (tau[u] === u) fixedCnt++;
+    if (fixedCnt >= 2) return 1;
+  }
+
+  // Test canonical column assignments for s = +1 vs s = -1 and pick fewer crossings / shorter span
+  function scoreSign(s) {
+    const orders = new Map();
+    const visited = new Set();
+    for (const key of levelKeys) {
+      if (visited.has(key)) continue;
+      const row = [...levelsMap.get(key)].sort((a, b) => a - b);
+      orders.set(key, row);
+      visited.add(key);
+      if (row.length >= 1) {
+        const dKey = Math.round(y[tau[row[0]]] * 1000);
+        if (dKey !== key && levelsMap.has(dKey) && row.every(u => Math.round(y[tau[u]] * 1000) === dKey)) {
+          const mapped = row.map(u => tau[u]);
+          orders.set(dKey, s === 1 ? mapped : mapped.reverse());
+          visited.add(dKey);
+        }
+      }
+    }
+    const tx = new Float64Array(n);
+    for (const [key, row] of orders.entries()) {
+      const m = row.length;
+      for (let k = 0; k < m; k++) tx[row[k]] = m === 1 ? 0 : (k - (m - 1) / 2);
+    }
+    // Check basic cross count + span across edges (allow best permutation of each non-dual middle level)
+    let cross = 0, span = 0;
+    const ccw = (ax, ay, bx, by, cx, cy) => (cy - ay) * (bx - ax) - (by - ay) * (cx - ax);
+    for (let i = 0; i < edgesIdx.length; i++) {
+      const a = edgesIdx[i][0], b = edgesIdx[i][1];
+      span += Math.abs(tx[a] - tx[b]);
+      for (let j = i + 1; j < edgesIdx.length; j++) {
+        const c = edgesIdx[j][0], d = edgesIdx[j][1];
+        if (a === c || a === d || b === c || b === d) continue;
+        const d1 = ccw(tx[a], y[a], tx[b], y[b], tx[c], y[c]);
+        const d2 = ccw(tx[a], y[a], tx[b], y[b], tx[d], y[d]);
+        const d3 = ccw(tx[c], y[c], tx[d], y[d], tx[a], y[a]);
+        const d4 = ccw(tx[c], y[c], tx[d], y[d], tx[b], y[b]);
+        if (((d1 > 1e-6 && d2 < -1e-6) || (d1 < -1e-6 && d2 > 1e-6)) &&
+            ((d3 > 1e-6 && d4 < -1e-6) || (d3 < -1e-6 && d4 > 1e-6))) cross++;
+      }
+    }
+    // Also count incomparable dual pairs (i, tau[i]) that s=+1 would force into the same column
+    let incompSameCol = 0;
+    if (s === 1) {
+      for (let i = 0; i < n; i++) {
+        const ti = tau[i];
+        if (i < ti && Math.abs(y[i] - y[ti]) > 0.1 && !info.leq[i][ti] && !info.leq[ti][i]) incompSameCol++;
+      }
+    }
+    return cross * 20 + incompSameCol * 10 + span;
+  }
+
+  return scoreSign(-1) + 0.5 < scoreSign(1) ? -1 : 1;
+}
+
 function resolveAxisOverlapsOnY(meta, axisLocked, xOpt, yArr) {
   const { info, edgesIdx } = meta;
   const y = yArr || meta.y;
@@ -1512,16 +1623,24 @@ function resolveAxisOverlapsOnY(meta, axisLocked, xOpt, yArr) {
 }
 
 function repairClearance(meta, x, y, axisLocked, useMirror = meta.hasSymmetry) {
-  const { info, partner, edgesIdx } = meta;
+  const { info, partner, isBottleneck, edgesIdx } = meta;
   const { n, up, down } = info;
 
   // 1. Auto-resolve Axis-Overlap (prevent vertical axis edge a--b from passing through axis vertex u)
   resolveAxisOverlapsOnY(meta, axisLocked, x, y);
 
-  // 2. Post-snap Vertex-on-Edge Clearance Repair
+  // 2. Post-snap Vertex-on-Edge AND Close-Node Clearance Repair
   function countArrayCollisions() {
     let cnt = 0;
     const list = [];
+    for (let i = 0; i < n; i++) {
+      for (let j = i + 1; j < n; j++) {
+        if (Math.hypot(x[i] - x[j], y[i] - y[j]) < 0.35) {
+          cnt += 2;
+          list.push(i, j);
+        }
+      }
+    }
     for (const [a, b] of edgesIdx) {
       for (let u = 0; u < n; u++) {
         if (u === a || u === b) continue;
@@ -1535,52 +1654,58 @@ function repairClearance(meta, x, y, axisLocked, useMirror = meta.hasSymmetry) {
     return { cnt, list };
   }
 
-  for (let rep = 0; rep < 24; rep++) {
+  const allMoves = [
+    [0.25, 0], [-0.25, 0], [0.5, 0], [-0.5, 0], [0.75, 0], [-0.75, 0], [1.0, 0], [-1.0, 0],
+    [1.25, 0], [-1.25, 0], [1.5, 0], [-1.5, 0], [2.0, 0], [-2.0, 0], [2.5, 0], [-2.5, 0],
+    [0, 0.25], [0, -0.25], [0, 0.5], [0, -0.5],
+    [0.25, 0.25], [-0.25, 0.25], [0.25, -0.25], [-0.25, -0.25]
+  ];
+  const axisOnlyMoves = [[0, 0.25], [0, -0.25], [0, 0.5], [0, -0.5], [0, 0.75], [0, -0.75]];
+
+  for (let rep = 0; rep < 30; rep++) {
     const col = countArrayCollisions();
     if (col.cnt === 0) break;
     let improved = false;
-    const tried = new Set();
-    for (const u of col.list) {
-      if (tried.has(u)) continue;
-      tried.add(u);
-      const p = useMirror ? partner[u] : u;
-      const ox = x[u], oy = y[u], px = x[p], py = y[p];
-      let lowY = -Infinity, highY = Infinity;
-      for (const d of down[u]) lowY = Math.max(lowY, y[d]);
-      for (const s of up[u]) highY = Math.min(highY, y[s]);
-      if (p !== u) {
-        for (const d of down[p]) lowY = Math.max(lowY, y[d]);
-        for (const s of up[p]) highY = Math.min(highY, y[s]);
-      }
-
-      const moves = axisLocked[u]
-        ? [[0, 0.25], [0, -0.25], [0, 0.5], [0, -0.5], [0, 0.75], [0, -0.75]]
-        : [
-            [0.25, 0], [-0.25, 0], [0.5, 0], [-0.5, 0], [0.75, 0], [-0.75, 0], [1.0, 0], [-1.0, 0],
-            [0, 0.25], [0, -0.25], [0.25, 0.25], [-0.25, 0.25], [0.25, -0.25], [-0.25, -0.25]
-          ];
-
-      for (const [dx, dy] of moves) {
-        const ny = Math.round((oy + dy) * 4) / 4;
-        if (ny <= lowY + 0.2 || ny >= highY - 0.2) continue;
-        const nx = axisLocked[u] ? 0 : Math.round((ox + dx) * 4) / 4;
-        if (p !== u && Math.abs(nx) < 0.45) continue;
-        let dup = false;
-        for (let k = 0; k < n; k++) {
-          if (k === u || k === p) continue;
-          if (Math.hypot(x[k] - nx, y[k] - ny) < 0.35) { dup = true; break; }
-          if (p !== u && Math.hypot(x[k] + nx, y[k] - ny) < 0.35) { dup = true; break; }
+    // Pass A: respect axisLocked strictly; Pass B (fallback): allow moving non-bottleneck colliding fixed vertex off x=0
+    for (let relax = 0; relax < 2 && !improved; relax++) {
+      const tried = new Set();
+      for (const u of col.list) {
+        if (tried.has(u)) continue;
+        tried.add(u);
+        const p = useMirror ? partner[u] : u;
+        const locked = axisLocked[u] && (relax === 0 || isBottleneck[u]);
+        const ox = x[u], oy = y[u], px = x[p], py = y[p];
+        let lowY = -Infinity, highY = Infinity;
+        for (const d of down[u]) lowY = Math.max(lowY, y[d]);
+        for (const s of up[u]) highY = Math.min(highY, y[s]);
+        if (p !== u) {
+          for (const d of down[p]) lowY = Math.max(lowY, y[d]);
+          for (const s of up[p]) highY = Math.min(highY, y[s]);
         }
-        if (dup) continue;
-        x[u] = nx; y[u] = ny;
-        if (p !== u) { x[p] = -nx; y[p] = ny; }
-        if (countArrayCollisions().cnt < col.cnt) {
-          improved = true;
-          break;
+
+        const moves = locked ? axisOnlyMoves : allMoves;
+        for (const [dx, dy] of moves) {
+          const ny = Math.round((oy + dy) * 4) / 4;
+          if (ny <= lowY + 0.2 || ny >= highY - 0.2) continue;
+          const nx = locked ? 0 : Math.round((ox + dx) * 4) / 4;
+          if (p !== u && Math.abs(nx) < 0.45) continue;
+          let dup = false;
+          for (let k = 0; k < n; k++) {
+            if (k === u || k === p) continue;
+            if (Math.hypot(x[k] - nx, y[k] - ny) < 0.35) { dup = true; break; }
+            if (p !== u && Math.hypot(x[k] + nx, y[k] - ny) < 0.35) { dup = true; break; }
+          }
+          if (dup) continue;
+          x[u] = nx; y[u] = ny;
+          if (p !== u) { x[p] = -nx; y[p] = ny; }
+          if (countArrayCollisions().cnt < col.cnt) {
+            improved = true;
+            break;
+          }
+          x[u] = ox; y[u] = oy; x[p] = px; y[p] = py;
         }
-        x[u] = ox; y[u] = oy; x[p] = px; y[p] = py;
+        if (improved) break;
       }
-      if (improved) break;
     }
     if (!improved) break;
   }
@@ -1642,9 +1767,10 @@ function freeseSymmetricLayout() {
 
   const useMirrorSym = state.mirrorMode && hasSymmetry;
   const useSelfDual = state.mirrorMode && !hasSymmetry && hasSelfDual;
+  const selfDualSign = useSelfDual ? computeSelfDualSign(meta) : 1;
 
   const x = new Float64Array(n);
-  const axisLocked = new Uint8Array(n);
+  const axisLocked = computeAxisLocked(meta, useMirrorSym);
   const pairList = [];
   const pairsByLevel = [];
 
@@ -1671,9 +1797,11 @@ function freeseSymmetricLayout() {
         }
       }
       pairsByLevel.push(rowPairs);
-      if (fixed.length === 1) {
-        axisLocked[fixed[0]] = 1;
+      if (fixed.length === 1 && axisLocked[fixed[0]]) {
         x[fixed[0]] = 0;
+      } else if (fixed.length === 1) {
+        // Unlocked fixed vertex (e.g. asymmetric side-branch or disconnected chain): slight offset avoids colliding with axis trunk
+        x[fixed[0]] = 1.5;
       } else {
         fixed.forEach((fi, idx) => { x[fi] = (idx - (fixed.length - 1) / 2) * 2.0; });
       }
@@ -1693,14 +1821,20 @@ function freeseSymmetricLayout() {
     }
   }
 
-  // If self-dual & Mirror Mode on, start self-dual pairs at matching x
+  // If self-dual & Mirror Mode on, start cross-level self-dual pairs at matching (s=+1) or inverted (s=-1) x
   if (useSelfDual) {
     for (let i = 0; i < n; i++) {
       const ti = tau[i];
-      if (i < ti) {
-        const avg = 0.5 * (x[i] + x[ti]);
-        x[i] = avg;
-        x[ti] = avg;
+      if (i < ti && Math.abs(y[i] - y[ti]) > 0.1) {
+        if (selfDualSign === 1) {
+          const avg = 0.5 * (x[i] + x[ti]);
+          x[i] = avg; x[ti] = avg;
+        } else {
+          const avg = 0.5 * (x[i] - x[ti]);
+          x[i] = avg; x[ti] = -avg;
+        }
+      } else if (selfDualSign === -1 && ti === i) {
+        x[i] = 0;
       }
     }
   }
@@ -1852,13 +1986,16 @@ function freeseSymmetricLayout() {
             visited[i] = 1;
             visited[p] = 1;
           }
-        } else if (useSelfDual && tau[i] !== i) {
+        } else if (useSelfDual && tau[i] !== i && Math.abs(y[i] - y[tau[i]]) > 0.1) {
           const ti = tau[i];
-          const dualF = Math.max(-1.0, Math.min(1.0, 0.5 * (fx[i] + fx[ti])));
+          const dualF = Math.max(-1.0, Math.min(1.0, 0.5 * (fx[i] + selfDualSign * fx[ti])));
           x[i] += dualF;
-          x[ti] = x[i];
+          x[ti] = selfDualSign * x[i];
           visited[i] = 1;
           visited[ti] = 1;
+        } else if (useSelfDual && selfDualSign === -1 && tau[i] === i) {
+          x[i] = 0;
+          visited[i] = 1;
         } else {
           x[i] += Math.max(-1.0, Math.min(1.0, fx[i]));
           visited[i] = 1;
@@ -1869,7 +2006,7 @@ function freeseSymmetricLayout() {
 
   // Uniformly scale (x, z) by 1/2 so display coordinates preserve Freese's exact geometric ratio!
   let cx = 0;
-  if (!useMirrorSym) {
+  if (!useMirrorSym && !(useSelfDual && selfDualSign === -1)) {
     for (let i = 0; i < n; i++) cx += x[i];
     cx /= n;
   }
@@ -1877,6 +2014,7 @@ function freeseSymmetricLayout() {
   for (let i = 0; i < n; i++) {
     let wx = (x[i] - cx) / 2.0;
     if (useMirrorSym && axisLocked[i]) wx = 0;
+    else if (useSelfDual && selfDualSign === -1 && tau[i] === i) wx = 0;
     else wx = Math.round(wx / snapStep) * snapStep;
     x[i] = wx;
   }
@@ -1892,10 +2030,10 @@ function freeseSymmetricLayout() {
   } else if (useSelfDual) {
     for (let i = 0; i < n; i++) {
       const ti = tau[i];
-      if (i < ti) {
-        const avg = Math.round(((x[i] + x[ti]) / 2) / snapStep) * snapStep;
+      if (i < ti && Math.abs(y[i] - y[ti]) > 0.1) {
+        const avg = Math.round(((x[i] + selfDualSign * x[ti]) / 2) / snapStep) * snapStep;
         x[i] = avg;
-        x[ti] = avg;
+        x[ti] = selfDualSign * avg;
       }
     }
   }
@@ -1918,10 +2056,13 @@ function loftSnowGALayout() {
   pushHistory();
 
   const meta = computeLayoutMeta();
-  const { info, partner, hasSymmetry, y, levelsMap, edgesIdx } = meta;
+  const { info, partner, hasSymmetry, tau, hasSelfDual, y, levelsMap, edgesIdx } = meta;
   const { n, height: h, depth: d, maxH } = info;
   const H = Math.max(1, maxH);
   const useMirrorSym = state.mirrorMode && hasSymmetry;
+  const useSelfDual = state.mirrorMode && !useMirrorSym && hasSelfDual;
+  const selfDualSign = useSelfDual ? computeSelfDualSign(meta) : 1;
+  const axisLocked = computeAxisLocked(meta, useMirrorSym);
 
   // Exact gene.pdf §4 vertical integer coordinate y(a) in 0..255
   const yInt = new Int32Array(n);
@@ -1935,7 +2076,7 @@ function loftSnowGALayout() {
   const sameY = [], sameD = [], sameH = [];
   for (let i = 0; i < n; i++) {
     for (let j = i + 1; j < n; j++) {
-      const bothLocked = useMirrorSym && partner[i] === i && partner[j] === j;
+      const bothLocked = axisLocked[i] && axisLocked[j];
       if (yInt[i] === yInt[j]) sameY.push([i, j]);
       if (d[i] === d[j] && !bothLocked) sameD.push([i, j]);
       if (h[i] === h[j] && !bothLocked) sameH.push([i, j]);
@@ -1993,17 +2134,35 @@ function loftSnowGALayout() {
     return Y + 0.5 * Hmin + 0.5 * Dmin - 8.0 * C;
   }
 
-  // Enforce symmetric chromosome subspace when Mirror Mode is ON
+  // Enforce symmetric (left-right mirror or top-bottom/180-deg self-dual) chromosome subspace when Mirror Mode is ON
+  // (consistent with gene.pdf §4.3: equal H and D weights preserve vertical symmetry when it exists)
   const freeGenes = [];
   for (let i = 0; i < n; i++) {
-    if (!useMirrorSym || i < partner[i]) freeGenes.push(i);
+    if (useMirrorSym) {
+      if (i < partner[i] || (partner[i] === i && !axisLocked[i])) freeGenes.push(i);
+    } else if (useSelfDual) {
+      const ti = tau[i];
+      if (ti === i && selfDualSign === -1) continue; // fixed at center 128 under 180-deg inversion
+      if (i <= ti || Math.abs(y[i] - y[ti]) <= 0.1) freeGenes.push(i);
+    } else {
+      freeGenes.push(i);
+    }
   }
   function symmetrize(org) {
-    if (!useMirrorSym) return org;
-    for (let i = 0; i < n; i++) {
-      const p = partner[i];
-      if (p === i) org[i] = 128;
-      else if (i < p) org[p] = 255 - org[i];
+    if (useMirrorSym) {
+      for (let i = 0; i < n; i++) {
+        const p = partner[i];
+        if (axisLocked[i]) org[i] = 128;
+        else if (i < p) org[p] = 255 - org[i];
+      }
+    } else if (useSelfDual) {
+      for (let i = 0; i < n; i++) {
+        const ti = tau[i];
+        if (ti === i && selfDualSign === -1) org[i] = 128;
+        else if (i < ti && Math.abs(y[i] - y[ti]) > 0.1) {
+          org[ti] = selfDualSign === 1 ? org[i] : (255 - org[i]);
+        }
+      }
     }
     return org;
   }
@@ -2088,10 +2247,6 @@ function loftSnowGALayout() {
   const targetWidth = Math.max(2, W);
   const snapStep = state.snap ? state.gridStep : 0.05;
 
-  const axisLocked = new Uint8Array(n);
-  for (let i = 0; i < n; i++) {
-    if (useMirrorSym && partner[i] === i) axisLocked[i] = 1;
-  }
   const baseY = Float64Array.from(y);
   resolveAxisOverlapsOnY(meta, axisLocked, null, baseY);
 
@@ -2100,7 +2255,7 @@ function loftSnowGALayout() {
     const spanB = Math.max(1, maxB - minB);
     const wx = new Float64Array(n);
     for (let i = 0; i < n; i++) {
-      if (axisLocked[i]) {
+      if (axisLocked[i] || (useSelfDual && selfDualSign === -1 && tau[i] === i)) {
         wx[i] = 0;
       } else {
         const norm = ((org[i] - minB) / spanB - 0.5) * 2.0; // [-1, +1]
@@ -2118,16 +2273,40 @@ function loftSnowGALayout() {
     for (const row of byY.values()) {
       if (useMirrorSym) {
         const hasAxis = row.some(i => axisLocked[i]);
+        const freeFixed = [];
         const posSide = [];
         const seen = new Set();
         for (const i of row) {
           if (axisLocked[i] || seen.has(i)) continue;
           const p = partner[i];
-          seen.add(i); seen.add(p);
-          posSide.push((org[i] > org[p] || (org[i] === org[p] && i > p)) ? i : p);
+          if (p === i) {
+            freeFixed.push(i);
+            seen.add(i);
+          } else {
+            seen.add(i); seen.add(p);
+            posSide.push((org[i] > org[p] || (org[i] === org[p] && i > p)) ? i : p);
+          }
+        }
+        let maxCenterAbs = 0;
+        if (freeFixed.length > 0) {
+          freeFixed.sort((a, b) => (org[a] - org[b]) || (a - b));
+          if (freeFixed.length === 1 && !hasAxis && posSide.length === 0) {
+            // Single unlocked fixed vertex on its own level (e.g. side-branch in AsymTree or disconnected chain): keep its evolved x!
+            maxCenterAbs = Math.abs(wx[freeFixed[0]]);
+          } else {
+            // Multiple same-level fixed points (e.g. B4, Pi4): spread cleanly around center
+            const span = (freeFixed.length - 1) * minSep;
+            freeFixed.forEach((fi, idx) => {
+              const v = Math.round((-span / 2 + idx * minSep) / snapStep) * snapStep;
+              wx[fi] = v;
+              maxCenterAbs = Math.max(maxCenterAbs, Math.abs(v));
+            });
+          }
         }
         posSide.sort((a, b) => (org[a] - org[b]) || (a - b));
-        let curMin = hasAxis ? minSep : Math.max(0.5, Math.ceil((minSep / 2) / snapStep) * snapStep);
+        let curMin = (hasAxis || freeFixed.length > 0)
+          ? Math.max(minSep, Math.round((maxCenterAbs + minSep) / snapStep) * snapStep)
+          : Math.max(0.5, Math.ceil((minSep / 2) / snapStep) * snapStep);
         for (const r of posSide) {
           let v = Math.max(curMin, Math.abs(wx[r]));
           v = Math.round(v / snapStep) * snapStep;
@@ -2154,6 +2333,12 @@ function loftSnowGALayout() {
           const delta = Math.round((origMean - newMean) / snapStep) * snapStep;
           for (const i of row) wx[i] = Math.round((wx[i] + delta) / snapStep) * snapStep;
         }
+      }
+    }
+    if (useSelfDual) {
+      for (let i = 0; i < n; i++) {
+        const ti = tau[i];
+        if (i < ti && Math.abs(yRef[i] - yRef[ti]) > 0.1) wx[ti] = selfDualSign * wx[i];
       }
     }
     return wx;
@@ -2239,9 +2424,10 @@ function compactColumnsLayout() {
   const { n, up, down, adjMat, leq, maxH } = info;
   const useMirrorSym = state.mirrorMode && hasSymmetry;
   const useSelfDual = state.mirrorMode && !useMirrorSym && hasSelfDual;
+  const selfDualSign = useSelfDual ? computeSelfDualSign(meta) : 1;
 
   const x = new Float64Array(n);
-  const axisLocked = new Uint8Array(n);
+  const axisLocked = computeAxisLocked(meta, useMirrorSym);
 
   // Check if poset has cross-level incomparable pairs (for B3 isometric width 1.25 vs M3 width 1.0)
   let hasCrossLevelIncomp = false;
@@ -2319,7 +2505,7 @@ function compactColumnsLayout() {
     }
   }
 
-  // Align self-dual upper levels to match lower dual partner order via tau
+  // Align self-dual upper levels to match (s=+1) or invert (s=-1) lower dual partner order via tau
   if (useSelfDual) {
     const alignedKeys = new Set();
     for (const key of levelKeys) {
@@ -2330,7 +2516,8 @@ function compactColumnsLayout() {
       if (dualKey !== key && row.every(u => Math.round(y[tau[u]] * 1000) === dualKey)) {
         const dualRow = levelOrders.get(dualKey);
         if (dualRow && dualRow.length === row.length) {
-          levelOrders.set(dualKey, row.map(u => tau[u]));
+          const mapped = row.map(u => tau[u]);
+          levelOrders.set(dualKey, selfDualSign === 1 ? mapped : mapped.reverse());
           alignedKeys.add(key);
           alignedKeys.add(dualKey);
         }
@@ -2346,12 +2533,12 @@ function compactColumnsLayout() {
       const m = row.length;
       if (m === 1) {
         const u = row[0];
-        if (isBottleneck[u] || (useMirrorSym && partner[u] === u)) {
+        if (isBottleneck[u] || axisLocked[u]) {
           axisLocked[u] = 1;
           x[u] = 0;
         } else {
-          // Non-bottleneck singleton (e.g. a, b, c in N5): keep separated from other levels
-          const nbs = [...up[u], ...down[u]].filter(nb => !isBottleneck[nb]);
+          // Non-bottleneck singleton (e.g. a, b, c in N5 or side-branch in AsymTree): keep separated from axis trunk
+          const nbs = [...up[u], ...down[u]].filter(nb => !isBottleneck[nb] && !axisLocked[nb]);
           if (nbs.length && Math.abs(x[nbs[0]]) > 0.1) {
             x[u] = x[nbs[0]];
           } else {
@@ -2366,7 +2553,6 @@ function compactColumnsLayout() {
         for (let k = 0; k < m; k++) {
           const u = row[k];
           x[u] = Math.round(((k - (m - 1) / 2) * step) * 100) / 100;
-          if (useMirrorSym && partner[u] === u && Math.abs(x[u]) < 0.05) axisLocked[u] = 1;
         }
       }
     }
