@@ -1,0 +1,3475 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Poset Studio — Symmetric Freese Hasse Diagram &amp; TikZ Exporter</title>
+<style>
+  :root {
+    --bg: #f8fafc;
+    --panel: #ffffff;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --muted: #64748b;
+    --accent: #2563eb;
+    --accent-hover: #1d4ed8;
+    --accent-soft: #eff6ff;
+    --mirror: #7c3aed;
+    --danger: #dc2626;
+    --success: #16a34a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
+  /* Header Toolbar */
+  header {
+    height: 54px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 14px;
+    gap: 10px;
+    flex-shrink: 0;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  header::-webkit-scrollbar { display: none; }
+  .back-link {
+    display: none;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+    text-decoration: none;
+    padding: 4px 8px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: #f8fafc;
+  }
+  .back-link:hover { color: var(--accent); border-color: #93c5fd; background: var(--accent-soft); }
+  .back-link.visible { display: inline-flex; align-items: center; }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 700;
+    font-size: 15px;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+  }
+  .brand .badge {
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 999px;
+  }
+  .toolbar-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .divider {
+    width: 1px;
+    height: 22px;
+    background: var(--border);
+    margin: 0 3px;
+  }
+
+  button, select {
+    font-family: inherit;
+    font-size: 12.5px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: #fff;
+    color: var(--text);
+    padding: 6px 10px;
+    cursor: pointer;
+    transition: all 0.12s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+  }
+  button:hover, select:hover {
+    background: #f1f5f9;
+    border-color: #cbd5e1;
+  }
+  button.primary {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+    font-weight: 500;
+  }
+  button.primary:hover {
+    background: var(--accent-hover);
+    border-color: var(--accent-hover);
+  }
+  button.active {
+    background: var(--accent-soft);
+    color: var(--accent);
+    border-color: #93c5fd;
+    font-weight: 600;
+  }
+  button.mirror-active {
+    background: #f5f3ff;
+    color: var(--mirror);
+    border-color: #c4b5fd;
+    font-weight: 600;
+  }
+  button.danger {
+    color: var(--danger);
+  }
+  button.danger:hover {
+    background: #fef2f2;
+    border-color: #fecaca;
+  }
+  button.sm {
+    padding: 4px 8px;
+    font-size: 12px;
+  }
+
+  /* Main Workspace */
+  .workspace {
+    flex: 1;
+    display: flex;
+    min-height: 0;
+  }
+
+  /* Left Sidebar */
+  aside.left {
+    width: 292px;
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    padding: 13px;
+    gap: 13px;
+    flex-shrink: 0;
+  }
+
+  /* Right Sidebar (TikZ preview) */
+  aside.right {
+    width: 345px;
+    background: var(--panel);
+    border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    padding: 13px;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+
+  .section-title {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .card {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 11px;
+    background: #fcfdff;
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 7px;
+  }
+  .row:last-child { margin-bottom: 0; }
+  .row label {
+    font-size: 12.5px;
+    color: #334155;
+  }
+  input[type="number"], input[type="text"] {
+    font-family: inherit;
+    font-size: 12.5px;
+    padding: 4px 7px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    width: 84px;
+    color: var(--text);
+  }
+  input[type="checkbox"] {
+    accent-color: var(--accent);
+    width: 15px;
+    height: 15px;
+    cursor: pointer;
+  }
+
+  .math-preview-pill {
+    font-family: "SF Mono", Menlo, Monaco, Consolas, monospace;
+    font-size: 11px;
+    background: #f1f5f9;
+    color: #334155;
+    padding: 4px 8px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    margin-top: 4px;
+    margin-bottom: 8px;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+
+  textarea.code {
+    width: 100%;
+    font-family: "SF Mono", Menlo, Monaco, Consolas, monospace;
+    font-size: 11.5px;
+    line-height: 1.45;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px;
+    resize: none;
+    background: #0f172a;
+    color: #e2e8f0;
+    flex: 1;
+    min-height: 160px;
+  }
+  textarea.input-area {
+    width: 100%;
+    font-family: "SF Mono", Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+    line-height: 1.45;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 9px;
+    resize: vertical;
+    min-height: 150px;
+    background: #fff;
+    color: var(--text);
+  }
+
+  /* Canvas area */
+  main.canvas-wrap {
+    flex: 1;
+    position: relative;
+    background: #ffffff;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  svg#canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    touch-action: none;
+    cursor: default;
+  }
+  .zoom-controls {
+    position: absolute;
+    bottom: 12px;
+    right: 12px;
+    display: flex;
+    gap: 4px;
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(6px);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 4px;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+    z-index: 10;
+  }
+  .zoom-controls button {
+    padding: 4px 9px;
+    font-size: 13px;
+    font-weight: 600;
+    border: none;
+    background: transparent;
+  }
+  .zoom-controls button:hover { background: #f1f5f9; }
+  .edge-action-bar {
+    position: absolute;
+    top: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(15, 23, 42, 0.92);
+    color: #fff;
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    display: none;
+    align-items: center;
+    gap: 10px;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.22);
+    z-index: 15;
+  }
+  .edge-action-bar.visible { display: flex; }
+  .edge-action-bar button {
+    padding: 3px 9px;
+    font-size: 12px;
+    border-radius: 999px;
+    border: none;
+    background: #ef4444;
+    color: #fff;
+    font-weight: 600;
+  }
+  .edge-action-bar button:hover { background: #dc2626; }
+
+  .drawer-close-btn { display: none; }
+  .drawer-scrim {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.36);
+    z-index: 35;
+    display: none;
+  }
+  .drawer-scrim.open { display: block; }
+
+  .mobile-dock {
+    display: none;
+    background: var(--panel);
+    border-top: 1px solid var(--border);
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+    gap: 6px;
+    justify-content: space-around;
+    align-items: center;
+    flex-shrink: 0;
+    z-index: 45;
+  }
+  .mobile-dock button {
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    padding: 6px 4px;
+    font-size: 11px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: #334155;
+  }
+  .mobile-dock button .ico { font-size: 16px; line-height: 1; }
+  .mobile-dock button.dock-active {
+    background: var(--accent-soft);
+    color: var(--accent);
+    border-color: #bfdbfe;
+    font-weight: 600;
+  }
+  .mobile-dock button.dock-mirror {
+    background: #f5f3ff;
+    color: var(--mirror);
+    border-color: #ddd6fe;
+    font-weight: 600;
+  }
+
+  /* Responsive: iPad & Tablet (<= 1080px) */
+  @media (max-width: 1080px) {
+    .workspace { position: relative; }
+    aside.left, aside.right {
+      position: fixed;
+      top: 54px;
+      bottom: calc(58px + env(safe-area-inset-bottom));
+      z-index: 40;
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.22);
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      -webkit-overflow-scrolling: touch;
+    }
+    aside.left {
+      left: 0;
+      width: min(320px, 88vw);
+      transform: translateX(-105%);
+    }
+    aside.left.drawer-open { transform: translateX(0); }
+    aside.right {
+      right: 0;
+      width: min(390px, 92vw);
+      transform: translateX(105%);
+    }
+    aside.right.drawer-open { transform: translateX(0); }
+    .drawer-close-btn { display: inline-flex; }
+    .mobile-dock { display: flex; }
+    .desktop-only { display: none !important; }
+    .toast {
+      bottom: calc(74px + env(safe-area-inset-bottom));
+      right: 12px;
+      left: 12px;
+      text-align: center;
+    }
+    .status-bar {
+      bottom: 10px;
+      left: 10px;
+      padding: 5px 9px;
+      gap: 8px;
+      font-size: 11.5px;
+      max-width: calc(100vw - 138px);
+      flex-wrap: wrap;
+    }
+  }
+
+  /* Responsive: Mobile Phone (<= 640px) */
+  @media (max-width: 640px) {
+    header {
+      height: 50px;
+      padding: 0 10px;
+      gap: 6px;
+    }
+    aside.left, aside.right { top: 50px; }
+    .brand .badge { display: none; }
+    .brand { font-size: 14px; }
+    .hide-mobile { display: none !important; }
+    button, select { padding: 6px 8px; font-size: 12px; }
+    input[type="text"], input[type="number"], textarea.input-area {
+      font-size: 16px; /* Prevents iOS Safari auto-zoom on focus */
+    }
+    .status-bar #statCoord { display: none; }
+    .zoom-controls { bottom: 10px; right: 10px; }
+    .modal { padding: 14px; max-height: 88dvh; overflow-y: auto; }
+  }
+  .status-bar {
+    position: absolute;
+    bottom: 12px;
+    left: 12px;
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(6px);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-size: 12px;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+  }
+  .status-bar strong { color: var(--text); }
+
+  .add-node-box {
+    margin-top: 8px;
+    padding: 9px;
+    border-radius: 8px;
+    background: var(--accent-soft);
+    border: 1px solid #bfdbfe;
+    display: none;
+  }
+  .add-node-box.visible { display: block; }
+
+  .toast {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    background: #0f172a;
+    color: #fff;
+    padding: 10px 16px;
+    border-radius: 8px;
+    font-size: 13px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+    opacity: 0;
+    transform: translateY(8px);
+    pointer-events: none;
+    transition: all 0.2s ease;
+    z-index: 100;
+  }
+  .toast.show {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  .anchor-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    margin-top: 6px;
+  }
+  .anchor-grid button {
+    justify-content: center;
+    padding: 4px;
+    font-size: 11px;
+  }
+
+  .hint {
+    font-size: 11.5px;
+    color: var(--muted);
+    line-height: 1.45;
+  }
+
+  /* Modal */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.4);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 50;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: #fff;
+    border-radius: 12px;
+    width: 560px;
+    max-width: 92vw;
+    padding: 18px;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.2);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .modal h3 {
+    margin: 0;
+    font-size: 15px;
+  }
+  code {
+    background: #f1f5f9;
+    padding: 1px 4px;
+    border-radius: 4px;
+    font-family: "SF Mono", Menlo, Monaco, Consolas, monospace;
+    font-size: 11px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <a id="backResearchLink" class="back-link" href="/research.html" title="กลับหน้า Research">← Research</a>
+    <span>Poset Studio</span>
+    <span class="badge">Freese + TikZ</span>
+  </div>
+
+  <div class="toolbar-group">
+    <select id="presetSelect" title="โหลดตัวอย่างโพเซต">
+      <option value="F4">F_≤4 (Figure 1 — 22 จุด)</option>
+      <option value="F3">F_≤3 (8 จุด)</option>
+      <option value="M3">M3 (Diamond)</option>
+      <option value="N5">N5 (Pentagon)</option>
+      <option value="B3">B3 (Boolean Cube)</option>
+    </select>
+    <button id="btnImport">นำเข้าข้อความ</button>
+    <input type="file" id="fileInput" accept=".lat,.json,.txt" style="display:none">
+    <button id="btnOpenFile" class="hide-mobile">เปิดไฟล์</button>
+    <button id="btnSaveJson" class="hide-mobile">บันทึก</button>
+
+    <div class="divider desktop-only"></div>
+
+    <button id="btnMirror" class="mirror-active desktop-only" title="ลากโหนดฝั่งหนึ่ง คู่สมมาตรจะขยับตามอัตโนมัติ">⇄ สมมาตร</button>
+    <button id="btnAutoLayout" class="primary desktop-only" title="จัดเรียงแบบ Freese 45° (เน้นโครงสร้างแลตทิซและสี่เหลี่ยม 45°)">✨ Freese 45°</button>
+    <button id="btnCompactLayout" class="desktop-only" title="จัดเรียงแบบแถวตั้งขนาน กรอบนอกสมมาตร (Compact Columns)">📐 Compact</button>
+    <button id="btnTransRed" class="hide-mobile" title="ตัดเส้นเชื่อมที่ซ้ำซ้อน (Transitive Reduction)">✂️ Hasse</button>
+
+    <div class="divider"></div>
+
+    <button id="btnUndo" title="ย้อนกลับ (Cmd+Z)">↶</button>
+    <button id="btnRedo" title="ทำซ้ำ (Cmd+Shift+Z)">↷</button>
+  </div>
+
+  <div class="toolbar-group hide-mobile">
+    <button id="btnExportSvg">SVG</button>
+    <button id="btnExportPng">PNG</button>
+  </div>
+</header>
+
+<div class="drawer-scrim" id="drawerScrim"></div>
+
+<div class="workspace">
+  <!-- Left Sidebar -->
+  <aside class="left" id="leftDrawer">
+    <div>
+      <div class="section-title">
+        <span>โหมดการทำงาน</span>
+        <button class="sm drawer-close-btn" id="btnCloseLeft">✕ ปิด</button>
+      </div>
+      <div class="toolbar-group" style="flex-wrap:wrap;">
+        <button id="modeSelect" class="active sm">👆 เลือก / ลาก</button>
+        <button id="modeAddNode" class="sm">➕ เพิ่มจุด</button>
+        <button id="modeAddEdge" class="sm">🔗 เชื่อมเส้น</button>
+      </div>
+      <div class="hint" id="modeHint" style="margin-top:6px;">
+        คลิกแล้วลากจุดเพื่อจัดตำแหน่ง (กด Shift เพื่อขยับทีละจุด, ดับเบิลคลิกที่เส้นเพื่อลบเส้น)
+      </div>
+
+      <!-- Add-node quick options -->
+      <div class="add-node-box" id="addNodeBox">
+        <div class="row">
+          <label for="newNodeLabel">ชื่อจุดใหม่</label>
+          <input type="text" id="newNodeLabel" placeholder="เช่น 01 หรือ $a_1$" style="width:140px;">
+        </div>
+        <div class="row">
+          <label for="newNodeMath">ครอบด้วย <code>$...$</code> (Math)</label>
+          <input type="checkbox" id="newNodeMath">
+        </div>
+        <div class="hint" style="margin-top:4px;">
+          คลิกที่ว่างบนแผนภาพเพื่อวางจุด (พิมพ์ <code>$...$</code> ตรงๆ หรือติ๊กช่องก็ได้)
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-title">อัลกอริทึมจัดวาง &amp; ความสมมาตร</div>
+      <div class="row">
+        <label for="layoutMode">โหมดจัดวาง</label>
+        <select id="layoutMode" style="width:146px;">
+          <option value="freese" selected>Freese 45° (โครงสร้าง)</option>
+          <option value="compact">Compact (แถวตั้งสมมาตร)</option>
+        </select>
+      </div>
+      <div class="row">
+        <label for="rankMode">แกนตั้ง (Rank)</label>
+        <select id="rankMode" style="width:146px;">
+          <option value="freese" selected>Freese Balanced</option>
+          <option value="height">Height (ชิดล่าง)</option>
+          <option value="depth">Depth (ชิดบน)</option>
+        </select>
+      </div>
+      <div class="row">
+        <label for="chkSnap">Snap เข้ากริด</label>
+        <input type="checkbox" id="chkSnap" checked>
+      </div>
+      <div class="row">
+        <label for="gridStep">ระยะกริด</label>
+        <select id="gridStep">
+          <option value="0.25" selected>0.25</option>
+          <option value="0.5">0.50</option>
+          <option value="1">1.00</option>
+          <option value="0.1">0.10</option>
+        </select>
+      </div>
+      <div class="row">
+        <label for="chkShowAxis">แสดงแกนสมมาตร (x=0)</label>
+        <input type="checkbox" id="chkShowAxis" checked>
+      </div>
+      <div class="row">
+        <label for="chkShowGrid">แสดงเส้นกริด</label>
+        <input type="checkbox" id="chkShowGrid" checked>
+      </div>
+      <div class="row" style="margin-top:8px; gap:5px;">
+        <button id="btnWider" class="sm" style="flex:1; justify-content:center;" title="ขยายระยะห่างแนวนอน (X) ทั้งรูป">↔ กว้างขึ้น</button>
+        <button id="btnNarrower" class="sm" style="flex:1; justify-content:center;" title="บีบระยะห่างแนวนอน (X) ทั้งรูป">→← แคบลง</button>
+      </div>
+      <div class="row" style="margin-top:4px; gap:5px;">
+        <button id="btnTaller" class="sm" style="flex:1; justify-content:center;" title="ยืดระยะห่างแนวตั้ง (Y) ทั้งรูป">↕ สูงขึ้น</button>
+        <button id="btnShorter" class="sm" style="flex:1; justify-content:center;" title="บีบระยะห่างแนวตั้ง (Y) ทั้งรูป">↓↑ เตี้ยลง</button>
+      </div>
+      <div class="row" style="margin-top:8px;">
+        <button id="btnRedetectSym" class="sm" style="width:100%; justify-content:center;">🔍 หา Automorphism สมมาตรใหม่</button>
+      </div>
+    </div>
+
+    <div class="card" id="selectedPanel">
+      <div class="section-title">
+        <span>จุดที่เลือก</span>
+        <span id="selBadge" style="color:var(--accent); font-weight:700;">—</span>
+      </div>
+      <div id="selEmpty" class="hint">คลิกเลือกจุดบนแผนภาพเพื่อแก้ไขชื่อ กำกับ <code>$...$</code> พิกัด หรือคู่สมมาตร</div>
+      <div id="selControls" style="display:none;">
+        <div class="row">
+          <label>ชื่อ (Label)</label>
+          <input type="text" id="selLabel" style="width:138px;">
+        </div>
+        <div class="row">
+          <label for="selMath">ครอบด้วย <code>$...$</code> (Math)</label>
+          <input type="checkbox" id="selMath">
+        </div>
+        <div class="math-preview-pill" id="selTikzPreview">TikZ: {01}</div>
+        <div class="row">
+          <label>พิกัด X</label>
+          <input type="number" id="selX" step="0.25">
+        </div>
+        <div class="row">
+          <label>พิกัด Y</label>
+          <input type="number" id="selY" step="0.25">
+        </div>
+        <div class="row">
+          <label>คู่สมมาตร</label>
+          <select id="selPartner" style="width:138px;"></select>
+        </div>
+        <div style="margin-top:8px;">
+          <label style="font-size:12px; color:#334155;">ตำแหน่งป้ายชื่อ (Label Position)</label>
+          <div class="anchor-grid" id="anchorGrid">
+            <button data-pos="above left">↖</button>
+            <button data-pos="above">↑</button>
+            <button data-pos="above right">↗</button>
+            <button data-pos="left">←</button>
+            <button data-pos="auto">Auto</button>
+            <button data-pos="right">→</button>
+            <button data-pos="below left">↙</button>
+            <button data-pos="below">↓</button>
+            <button data-pos="below right">↘</button>
+          </div>
+        </div>
+        <div class="row" style="margin-top:10px;">
+          <button id="btnDeleteNode" class="danger sm" style="width:100%; justify-content:center;">ลบจุดนี้</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-title">สไตล์แผนภาพ &amp; TikZ</div>
+      <div class="row">
+        <label for="nodeStyle">รูปแบบจุด</label>
+        <select id="nodeStyle">
+          <option value="open" selected>วงกลมโปร่ง ○ (แบบ Figure 1)</option>
+          <option value="filled">จุดทึบ ●</option>
+        </select>
+      </div>
+      <div class="row">
+        <label for="tikzScale">TikZ scale</label>
+        <input type="number" id="tikzScale" value="1" step="0.1" min="0.05" max="5">
+      </div>
+      <div class="row">
+        <label for="tikzInnerSep">ขนาดจุด (inner sep pt)</label>
+        <input type="number" id="tikzInnerSep" value="1.5" step="0.1" min="0.5" max="5">
+      </div>
+      <div class="row">
+        <label for="chkShowLabels">แสดงชื่อกำกับจุด</label>
+        <input type="checkbox" id="chkShowLabels" checked>
+      </div>
+      <div class="row" style="margin-top:8px; gap:6px;">
+        <button id="btnMathAllOn" class="sm" style="flex:1; justify-content:center;">ใส่ $ ทุกจุด</button>
+        <button id="btnMathAllOff" class="sm" style="flex:1; justify-content:center;">เอา $ ออกหมด</button>
+      </div>
+      <div class="row" style="margin-top:8px; gap:6px;">
+        <button id="btnMobileOpen" class="sm drawer-close-btn" style="flex:1; justify-content:center;">📂 เปิดไฟล์</button>
+        <button id="btnMobileSave" class="sm drawer-close-btn" style="flex:1; justify-content:center;">💾 บันทึก JSON</button>
+      </div>
+      <div class="row" style="margin-top:4px; gap:6px;">
+        <button id="btnMobileSvg" class="sm drawer-close-btn" style="flex:1; justify-content:center;">⬇ SVG</button>
+        <button id="btnMobilePng" class="sm drawer-close-btn" style="flex:1; justify-content:center;">⬇ PNG</button>
+        <button id="btnMobileHasse" class="sm drawer-close-btn" style="flex:1; justify-content:center;">✂️ Hasse</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main SVG Canvas -->
+  <main class="canvas-wrap">
+    <div class="edge-action-bar" id="edgeActionBar">
+      <span id="edgeActionLabel">เส้นเชื่อม</span>
+      <button id="btnDeleteEdge">🗑 ลบเส้น</button>
+    </div>
+    <svg id="canvas" xmlns="http://www.w3.org/2000/svg"></svg>
+    <div class="status-bar">
+      <span>จุด: <strong id="statNodes">0</strong></span>
+      <span>เส้น: <strong id="statEdges">0</strong></span>
+      <span>สมมาตร: <strong id="statPairs">0</strong></span>
+      <span>ตัดกัน: <strong id="statCrossings">0</strong></span>
+      <span>ทับจุด: <strong id="statOverlaps">0</strong></span>
+      <span id="statCoord">x: 0.00, y: 0.00</span>
+    </div>
+    <div class="zoom-controls">
+      <button id="btnZoomOut" title="ซูมออก">−</button>
+      <button id="btnZoomFit" title="พอดีจอ">⊡</button>
+      <button id="btnZoomIn" title="ซูมเข้า">+</button>
+    </div>
+  </main>
+
+  <!-- Right Sidebar: Live TikZ Code -->
+  <aside class="right" id="rightDrawer">
+    <div class="section-title">
+      <span>โค้ด LaTeX (TikZ)</span>
+      <div class="toolbar-group">
+        <button id="btnCopyTikz" class="primary sm">📋 Copy</button>
+        <button id="btnDownloadTex" class="sm">⬇ .tex</button>
+        <button class="sm drawer-close-btn" id="btnCloseRight">✕</button>
+      </div>
+    </div>
+    <textarea id="tikzOutput" class="code" readonly></textarea>
+    <div class="hint">
+      กด <strong>📋 Copy</strong> เพื่อคัดลอกไปวางในเอกสาร LaTeX ได้ทันที (ใช้ <code>\usepackage{tikz}</code>)
+    </div>
+  </aside>
+</div>
+
+<!-- Mobile & iPad Bottom Dock -->
+<nav class="mobile-dock" aria-label="Mobile toolbar">
+  <button id="dockTools"><span class="ico">⚙️</span><span>เครื่องมือ</span></button>
+  <button id="dockMirror" class="dock-mirror"><span class="ico">⇄</span><span>สมมาตร</span></button>
+  <button id="dockFreese"><span class="ico">✨</span><span>Freese</span></button>
+  <button id="dockCompact"><span class="ico">📐</span><span>Compact</span></button>
+  <button id="dockTikz"><span class="ico">{ }</span><span>TikZ</span></button>
+</nav>
+
+<!-- Import Modal -->
+<div class="modal-backdrop" id="importModal">
+  <div class="modal">
+    <h3>นำเข้าโพเซต (รูปแบบ .lat หรือรายการ Cover Relation)</h3>
+    <div class="hint">
+      วางเนื้อหาไฟล์ <code>.lat</code> ของ LatDraw หรือพิมพ์ทีละบรรทัดแบบ <code>u: v1, v2</code><br>
+      <strong>การกำกับ <code>$...$</code> รายจุด:</strong> ใส่ <code>$</code> ครอบเฉพาะจุดที่ต้องการเป็น Math mode ได้เลย เช่น <code>0: $a$, $b$, $c$</code> หรือ <code>$a_1$: $a \vee b$</code> (ถ้าไม่ใส่ <code>$</code> จะเป็นข้อความธรรมดา)
+    </div>
+    <textarea id="importText" class="input-area" placeholder='ตัวอย่าง (ผสมจุดธรรมดาและจุด Math mode ได้):
+0: $a$, $b$, $c$
+$a$: $a \vee b$, $a \vee c$
+$b$: $a \vee b$, $b \vee c$
+$c$: $a \vee c$, $b \vee c$
+$a \vee b$: 1
+$a \vee c$: 1
+$b \vee c$: 1
+1:'></textarea>
+    <div class="row" style="justify-content:flex-end; margin-top:4px;">
+      <button id="btnCancelImport">ยกเลิก</button>
+      <button id="btnConfirmImport" class="primary">นำเข้าและจัดแบบ Freese (สมมาตร)</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ==================== State ====================
+const state = {
+  nodes: [], // { id, label, math, x, y, anchor }
+  edges: [], // { from, to } (from < to)
+  mirrorMap: {}, // id -> partnerId (self if on axis)
+  mirrorMode: true,
+  layoutMode: 'freese', // 'freese' | 'compact'
+  rankMode: 'freese', // 'freese' | 'height' | 'depth'
+  snap: true,
+  gridStep: 0.25,
+  showAxis: true,
+  showGrid: true,
+  showLabels: true,
+  nodeStyle: 'open',
+  tikzScale: 1,
+  tikzInnerSep: 1.5,
+  mode: 'select', // 'select' | 'addNode' | 'addEdge'
+  selectedId: null,
+  selectedEdge: null,
+  edgeStartId: null,
+  view: { cx: 0, cy: 3.1, zoom: 74 },
+  history: [],
+  historyIdx: -1
+};
+
+const svg = document.getElementById('canvas');
+
+// ==================== Label & Math Helpers ====================
+function parseRawLabel(raw, fallbackMath = false) {
+  const s = String(raw).trim();
+  if (s.length >= 2 && s.startsWith('$') && s.endsWith('$')) {
+    return { label: s.slice(1, -1).trim(), math: true };
+  }
+  return { label: s, math: fallbackMath };
+}
+
+function formatTikzLabel(node) {
+  const raw = String(node.label || '');
+  if (!node.math) return raw;
+  // Avoid accidental double $$...$$ if user manually typed $...$
+  if (raw.startsWith('$') && raw.endsWith('$') && raw.length >= 2) return raw;
+  return `$${raw}$`;
+}
+
+// Lightweight preview of common LaTeX math symbols for canvas display only
+function formatCanvasLabel(node) {
+  let s = String(node.label || '');
+  if (!node.math) return s;
+  if (s.startsWith('$') && s.endsWith('$') && s.length >= 2) s = s.slice(1, -1);
+  const symMap = [
+    [/\\vee\b/g, '∨'], [/\\wedge\b/g, '∧'], [/\\leq\b|\\le\b/g, '≤'], [/\\geq\b|\\ge\b/g, '≥'],
+    [/\\top\b/g, '⊤'], [/\\bot\b/g, '⊥'], [/\\alpha\b/g, 'α'], [/\\beta\b/g, 'β'],
+    [/\\gamma\b/g, 'γ'], [/\\delta\b/g, 'δ'], [/\\varepsilon\b|\\epsilon\b/g, 'ε'],
+    [/\\theta\b/g, 'θ'], [/\\lambda\b/g, 'λ'], [/\\sigma\b/g, 'σ'], [/\\omega\b/g, 'ω'],
+    [/\\emptyset\b|\\varnothing\b/g, '∅'], [/\\infty\b/g, '∞'], [/\\cdot\b/g, '·'],
+    [/\\times\b/g, '×'], [/\\circ\b/g, '∘'], [/\\bar\{([^}]+)\}/g, '$1̄'],
+    [/\\overline\{([^}]+)\}/g, '$1̄'], [/\\mathsf\{([^}]+)\}/g, '$1'], [/\\mathbf\{([^}]+)\}/g, '$1'],
+    [/\\mathcal\{([^}]+)\}/g, '$1']
+  ];
+  for (const [re, rep] of symMap) s = s.replace(re, rep);
+  const subDigits = { '0':'₀','1':'₁','2':'₂','3':'₃','4':'₄','5':'₅','6':'₆','7':'₇','8':'₈','9':'₉','i':'ᵢ','j':'ⱼ','n':'ₙ','k':'ₖ' };
+  const supDigits = { '0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹','+':'⁺','-':'⁻','n':'ⁿ' };
+  s = s.replace(/_\{([0-9ijnk]+)\}/g, (_, g) => [...g].map(c => subDigits[c] || c).join(''));
+  s = s.replace(/_([0-9ijnk])/g, (_, c) => subDigits[c] || '_' + c);
+  s = s.replace(/\^\{([0-9+\-n]+)\}/g, (_, g) => [...g].map(c => supDigits[c] || c).join(''));
+  s = s.replace(/\^([0-9+\-n])/g, (_, c) => supDigits[c] || '^' + c);
+  return s;
+}
+
+// ==================== Presets ====================
+function getPresetF4() {
+  const nodes = [
+    { id: '01',   label: '01',   math: false, x: -2.5,  y: 0.0,  anchor: 'below' },
+    { id: '010',  label: '010',  math: false, x:  0.0,  y: 0.0,  anchor: 'below' },
+    { id: '10',   label: '10',   math: false, x:  2.5,  y: 0.0,  anchor: 'below' },
+    { id: '001',  label: '001',  math: false, x: -3.5,  y: 1.25, anchor: 'left' },
+    { id: '0010', label: '0010', math: false, x: -1.25, y: 1.25, anchor: 'left' },
+    { id: '0100', label: '0100', math: false, x:  1.25, y: 1.25, anchor: 'right' },
+    { id: '100',  label: '100',  math: false, x:  3.5,  y: 1.25, anchor: 'right' },
+    { id: '0001', label: '0001', math: false, x: -3.75, y: 2.5,  anchor: 'left' },
+    { id: '011',  label: '011',  math: false, x: -1.25, y: 2.5,  anchor: 'left' },
+    { id: '0110', label: '0110', math: false, x:  0.0,  y: 2.5,  anchor: 'above' },
+    { id: '110',  label: '110',  math: false, x:  1.25, y: 2.5,  anchor: 'right' },
+    { id: '1000', label: '1000', math: false, x:  3.75, y: 2.5,  anchor: 'right' },
+    { id: '0011', label: '0011', math: false, x: -3.75, y: 3.75, anchor: 'left' },
+    { id: '0101', label: '0101', math: false, x: -2.5,  y: 3.75, anchor: 'left' },
+    { id: '101',  label: '101',  math: false, x:  0.0,  y: 3.75, anchor: 'below' },
+    { id: '1010', label: '1010', math: false, x:  2.5,  y: 3.75, anchor: 'right' },
+    { id: '1100', label: '1100', math: false, x:  3.75, y: 3.75, anchor: 'right' },
+    { id: '0111', label: '0111', math: false, x: -3.0,  y: 5.0,  anchor: 'above left' },
+    { id: '1001', label: '1001', math: false, x:  0.0,  y: 5.0,  anchor: 'below' },
+    { id: '1110', label: '1110', math: false, x:  3.0,  y: 5.0,  anchor: 'above right' },
+    { id: '1011', label: '1011', math: false, x: -1.0,  y: 6.25, anchor: 'above' },
+    { id: '1101', label: '1101', math: false, x:  1.0,  y: 6.25, anchor: 'above' }
+  ];
+  const covers = {
+    '01': ['001'], '10': ['100'],
+    '010': ['0010', '0100', '011', '110'],
+    '001': ['0001', '011', '101'], '100': ['1000', '101', '110'],
+    '011': ['0011'], '101': ['1001'], '110': ['1100'],
+    '0001': ['0011', '0101', '1001'], '0010': ['0011', '0110', '1010'],
+    '0100': ['0101', '0110', '1100'], '1000': ['1001', '1010', '1100'],
+    '0011': ['0111', '1011'], '0101': ['0111', '1101'],
+    '0110': ['0111', '1110'], '1001': ['1011', '1101'],
+    '1010': ['1011', '1110'], '1100': ['1101', '1110']
+  };
+  const edges = [];
+  for (const [u, vs] of Object.entries(covers)) {
+    for (const v of vs) edges.push({ from: u, to: v });
+  }
+  return { nodes, edges };
+}
+
+function getPresetF3() {
+  return {
+    nodes: [
+      { id: '01',  label: '01',  math: false, x: -1.5, y: 0.0, anchor: 'below' },
+      { id: '010', label: '010', math: false, x:  0.0, y: 0.0, anchor: 'below' },
+      { id: '10',  label: '10',  math: false, x:  1.5, y: 0.0, anchor: 'below' },
+      { id: '001', label: '001', math: false, x: -1.5, y: 1.5, anchor: 'left' },
+      { id: '100', label: '100', math: false, x:  1.5, y: 1.5, anchor: 'right' },
+      { id: '011', label: '011', math: false, x: -1.25, y: 3.0, anchor: 'above' },
+      { id: '101', label: '101', math: false, x:  0.0, y: 3.0, anchor: 'above' },
+      { id: '110', label: '110', math: false, x:  1.25, y: 3.0, anchor: 'above' }
+    ],
+    edges: [
+      { from: '01', to: '001' }, { from: '10', to: '100' },
+      { from: '001', to: '011' }, { from: '001', to: '101' },
+      { from: '010', to: '011' }, { from: '010', to: '110' },
+      { from: '100', to: '101' }, { from: '100', to: '110' }
+    ]
+  };
+}
+
+function getPresetM3() {
+  return {
+    nodes: [
+      { id: '0', label: '0', math: true, x: 0, y: 0, anchor: 'below' },
+      { id: 'a', label: 'a', math: true, x: -1, y: 1, anchor: 'left' },
+      { id: 'b', label: 'b', math: true, x: 0, y: 1, anchor: 'right' },
+      { id: 'c', label: 'c', math: true, x: 1, y: 1, anchor: 'right' },
+      { id: '1', label: '1', math: true, x: 0, y: 2, anchor: 'above' }
+    ],
+    edges: [
+      { from: '0', to: 'a' }, { from: '0', to: 'b' }, { from: '0', to: 'c' },
+      { from: 'a', to: '1' }, { from: 'b', to: '1' }, { from: 'c', to: '1' }
+    ]
+  };
+}
+
+function getPresetN5() {
+  return {
+    nodes: [
+      { id: '0', label: '0', math: true, x: 0, y: 0, anchor: 'below' },
+      { id: 'a', label: 'a', math: true, x: -1, y: 1, anchor: 'left' },
+      { id: 'b', label: 'b', math: true, x: -1, y: 2, anchor: 'left' },
+      { id: 'c', label: 'c', math: true, x: 1, y: 1.5, anchor: 'right' },
+      { id: '1', label: '1', math: true, x: 0, y: 3, anchor: 'above' }
+    ],
+    edges: [
+      { from: '0', to: 'a' }, { from: 'a', to: 'b' }, { from: 'b', to: '1' },
+      { from: '0', to: 'c' }, { from: 'c', to: '1' }
+    ]
+  };
+}
+
+function getPresetB3() {
+  return {
+    nodes: [
+      { id: '000', label: '000', math: false, x: 0, y: 0, anchor: 'below' },
+      { id: '100', label: '100', math: false, x: -1.25, y: 1, anchor: 'left' },
+      { id: '010', label: '010', math: false, x: 0, y: 1, anchor: 'right' },
+      { id: '001', label: '001', math: false, x: 1.25, y: 1, anchor: 'right' },
+      { id: '110', label: '110', math: false, x: -1.25, y: 2, anchor: 'left' },
+      { id: '101', label: '101', math: false, x: 0, y: 2, anchor: 'right' },
+      { id: '011', label: '011', math: false, x: 1.25, y: 2, anchor: 'right' },
+      { id: '111', label: '111', math: false, x: 0, y: 3, anchor: 'above' }
+    ],
+    edges: [
+      { from: '000', to: '100' }, { from: '000', to: '010' }, { from: '000', to: '001' },
+      { from: '100', to: '110' }, { from: '100', to: '101' },
+      { from: '010', to: '110' }, { from: '010', to: '011' },
+      { from: '001', to: '101' }, { from: '001', to: '011' },
+      { from: '110', to: '111' }, { from: '101', to: '111' }, { from: '011', to: '111' }
+    ]
+  };
+}
+
+// ==================== Graph Analysis (Height, Depth, Comparability) ====================
+function analyzePoset() {
+  const n = state.nodes.length;
+  const idxOf = {};
+  state.nodes.forEach((node, i) => idxOf[node.id] = i);
+
+  const up = Array.from({ length: n }, () => []);
+  const down = Array.from({ length: n }, () => []);
+  const adjMat = Array.from({ length: n }, () => new Uint8Array(n));
+
+  for (const e of state.edges) {
+    const u = idxOf[e.from], v = idxOf[e.to];
+    if (u === undefined || v === undefined || u === v) continue;
+    if (!adjMat[u][v]) {
+      adjMat[u][v] = 1;
+      up[u].push(v);
+      down[v].push(u);
+    }
+  }
+
+  // Height (longest chain down to minimal)
+  const height = new Int32Array(n).fill(-1);
+  const visH = new Uint8Array(n);
+  function getH(u) {
+    if (height[u] !== -1) return height[u];
+    if (visH[u]) return 0;
+    visH[u] = 1;
+    let h = 0;
+    for (const p of down[u]) h = Math.max(h, getH(p) + 1);
+    visH[u] = 0;
+    height[u] = h;
+    return h;
+  }
+  for (let i = 0; i < n; i++) getH(i);
+
+  // Depth (longest chain up to maximal)
+  const depth = new Int32Array(n).fill(-1);
+  const visD = new Uint8Array(n);
+  function getD(u) {
+    if (depth[u] !== -1) return depth[u];
+    if (visD[u]) return 0;
+    visD[u] = 1;
+    let d = 0;
+    for (const c of up[u]) d = Math.max(d, getD(c) + 1);
+    visD[u] = 0;
+    depth[u] = d;
+    return d;
+  }
+  for (let i = 0; i < n; i++) getD(i);
+
+  // Reachability (leq[u][v] = 1 iff u < v)
+  const leq = Array.from({ length: n }, () => new Uint8Array(n));
+  const filterSize = new Int32Array(n);
+  const idealSize = new Int32Array(n);
+  for (let i = 0; i < n; i++) {
+    const stack = [...up[i]];
+    while (stack.length) {
+      const cur = stack.pop();
+      if (leq[i][cur]) continue;
+      leq[i][cur] = 1;
+      filterSize[i]++;
+      idealSize[cur]++;
+      for (const nxt of up[cur]) if (!leq[i][nxt]) stack.push(nxt);
+    }
+  }
+
+  const maxH = n ? Math.max(...height) : 0;
+  return { n, idxOf, up, down, adjMat, leq, height, depth, filterSize, idealSize, maxH };
+}
+
+// ==================== Exact Involutive Symmetry Detection ====================
+function detectSymmetry() {
+  const n = state.nodes.length;
+  if (n === 0) { state.mirrorMap = {}; return; }
+  const info = analyzePoset();
+  const { adjMat, height, depth, up, down, filterSize, idealSize } = info;
+
+  // Fast Path 1: String reversal (exact match for binary-word posets like F_<=4, B_3)
+  let revValid = true;
+  const revMap = {};
+  for (const node of state.nodes) {
+    const rev = node.label.split('').reverse().join('');
+    const match = state.nodes.find(m => m.label === rev);
+    if (!match) { revValid = false; break; }
+    revMap[node.id] = match.id;
+  }
+  if (revValid) {
+    let ok = true;
+    for (let u = 0; u < n && ok; u++) {
+      const su = info.idxOf[revMap[state.nodes[u].id]];
+      for (const v of up[u]) {
+        const sv = info.idxOf[revMap[state.nodes[v].id]];
+        if (!adjMat[su][sv]) { ok = false; break; }
+      }
+    }
+    const swapped = Object.entries(revMap).some(([a, b]) => a !== b);
+    if (ok && swapped) {
+      state.mirrorMap = revMap;
+      return;
+    }
+  }
+
+  // Path 2: Exact Backtracking Involutive Order-Automorphism Solver (sigma^2 = id)
+  // Compute structural invariant signature (refined via 2 rounds of neighbor multisets)
+  let sig = Array.from({ length: n }, (_, i) =>
+    `${height[i]}|${depth[i]}|${up[i].length}|${down[i].length}|${filterSize[i]}|${idealSize[i]}`
+  );
+  for (let iter = 0; iter < 2; iter++) {
+    const nextSig = new Array(n);
+    for (let i = 0; i < n; i++) {
+      const upS = up[i].map(j => sig[j]).sort().join(',');
+      const dnS = down[i].map(j => sig[j]).sort().join(',');
+      nextSig[i] = `${sig[i]}#[${upS}]#[${dnS}]`;
+    }
+    sig = nextSig;
+  }
+
+  const buckets = {};
+  for (let i = 0; i < n; i++) {
+    (buckets[sig[i]] = buckets[sig[i]] || []).push(i);
+  }
+  // Order vertices: smallest multi-element buckets first for fast pruning
+  const order = Array.from({ length: n }, (_, i) => i).sort((a, b) => {
+    const sa = buckets[sig[a]].length, sb = buckets[sig[b]].length;
+    if (sa !== sb) return sa - sb;
+    return (up[b].length + down[b].length) - (up[a].length + down[a].length);
+  });
+
+  const sigma = new Int32Array(n).fill(-1);
+  let bestSigma = null;
+  let bestSwapped = 0;
+  let steps = 0;
+  const MAX_STEPS = 60000;
+
+  function isConsistent(u, v) {
+    // Check edges between u/v and all already assigned vertices
+    for (let w = 0; w < n; w++) {
+      const sw = sigma[w];
+      if (sw === -1) continue;
+      if (adjMat[u][w] !== adjMat[v][sw]) return false;
+      if (adjMat[w][u] !== adjMat[sw][v]) return false;
+      if (adjMat[v][w] !== adjMat[u][sw]) return false;
+      if (adjMat[w][v] !== adjMat[sw][u]) return false;
+    }
+    // Check edge between u and v themselves (in a poset, u and v cannot be comparable if swapped)
+    if (u !== v && (adjMat[u][v] || adjMat[v][u] || info.leq[u][v] || info.leq[v][u])) return false;
+    return true;
+  }
+
+  function search(pos, swappedCount) {
+    if (++steps > MAX_STEPS) return;
+    // Upper bound pruning
+    let unassigned = 0;
+    for (let k = pos; k < n; k++) if (sigma[order[k]] === -1) unassigned++;
+    if (swappedCount + unassigned <= bestSwapped) return;
+
+    // Advance to next unassigned vertex
+    while (pos < n && sigma[order[pos]] !== -1) pos++;
+    if (pos === n) {
+      if (swappedCount > bestSwapped) {
+        bestSwapped = swappedCount;
+        bestSigma = Int32Array.from(sigma);
+      }
+      return;
+    }
+
+    const u = order[pos];
+    const cands = buckets[sig[u]];
+
+    // Try swapping u with another unassigned candidate v != u first (to find maximum symmetry!)
+    for (const v of cands) {
+      if (v === u || sigma[v] !== -1) continue;
+      if (isConsistent(u, v)) {
+        sigma[u] = v;
+        sigma[v] = u;
+        search(pos + 1, swappedCount + 2);
+        sigma[u] = -1;
+        sigma[v] = -1;
+        if (steps > MAX_STEPS) return;
+      }
+    }
+    // Try fixing u on the symmetry axis (sigma(u) = u)
+    if (isConsistent(u, u)) {
+      sigma[u] = u;
+      search(pos + 1, swappedCount);
+      sigma[u] = -1;
+    }
+  }
+
+  if (n <= 48) search(0, 0);
+
+  state.mirrorMap = {};
+  if (bestSigma) {
+    for (let i = 0; i < n; i++) {
+      state.mirrorMap[state.nodes[i].id] = state.nodes[bestSigma[i]].id;
+    }
+  } else {
+    for (const node of state.nodes) state.mirrorMap[node.id] = node.id;
+  }
+}
+
+function mirrorAnchor(anchor) {
+  const map = {
+    'left': 'right', 'right': 'left',
+    'above left': 'above right', 'above right': 'above left',
+    'below left': 'below right', 'below right': 'below left'
+  };
+  return map[anchor] || anchor;
+}
+
+// ==================== Crossing & Vertex-on-Edge Detection ====================
+function pointToSegmentDist(px, py, ax, ay, bx, by) {
+  const vx = bx - ax, vy = by - ay;
+  const len2 = vx * vx + vy * vy;
+  if (len2 < 1e-9) return { dist: Math.hypot(px - ax, py - ay), t: 0 };
+  const t = ((px - ax) * vx + (py - ay) * vy) / len2;
+  const cx = ax + Math.max(0, Math.min(1, t)) * vx;
+  const cy = ay + Math.max(0, Math.min(1, t)) * vy;
+  return { dist: Math.hypot(px - cx, py - cy), t };
+}
+
+function findVertexOnEdgeCollisions(threshold = 0.14) {
+  const nodeById = Object.fromEntries(state.nodes.map(n => [n.id, n]));
+  const badNodeIds = new Set();
+  const badEdgeKeys = new Set();
+  let count = 0;
+  for (const e of state.edges) {
+    const a = nodeById[e.from], b = nodeById[e.to];
+    if (!a || !b) continue;
+    for (const u of state.nodes) {
+      if (u.id === a.id || u.id === b.id) continue;
+      const { dist, t } = pointToSegmentDist(u.x, u.y, a.x, a.y, b.x, b.y);
+      if (t > 0.02 && t < 0.98 && dist < threshold) {
+        count++;
+        badNodeIds.add(u.id);
+        badEdgeKeys.add(`${e.from}=>${e.to}`);
+      }
+    }
+  }
+  return { count, badNodeIds, badEdgeKeys };
+}
+
+function countCrossings() {
+  const nodeById = Object.fromEntries(state.nodes.map(n => [n.id, n]));
+  const segs = [];
+  for (const e of state.edges) {
+    const u = nodeById[e.from], v = nodeById[e.to];
+    if (u && v) segs.push([u, v]);
+  }
+  let count = 0;
+  function ccw(A, B, C) {
+    return (C.y - A.y) * (B.x - A.x) - (B.y - A.y) * (C.x - A.x);
+  }
+  for (let i = 0; i < segs.length; i++) {
+    const [a, b] = segs[i];
+    for (let j = i + 1; j < segs.length; j++) {
+      const [c, d] = segs[j];
+      if (a.id === c.id || a.id === d.id || b.id === c.id || b.id === d.id) continue;
+      const d1 = ccw(a, b, c), d2 = ccw(a, b, d);
+      const d3 = ccw(c, d, a), d4 = ccw(c, d, b);
+      if (((d1 > 1e-6 && d2 < -1e-6) || (d1 < -1e-6 && d2 > 1e-6)) &&
+          ((d3 > 1e-6 && d4 < -1e-6) || (d3 < -1e-6 && d4 > 1e-6))) {
+        count++;
+      }
+    }
+  }
+  return count;
+}
+
+// ==================== Exact Self-Dual (Top-Bottom) Anti-Automorphism ====================
+function detectSelfDual(info) {
+  const { n, adjMat, up, down, height, depth, filterSize, idealSize } = info;
+  if (n === 0 || n > 48) return null;
+
+  // An anti-automorphism tau satisfies tau(tau(u)) = u and adjMat[u][v] === adjMat[tau(v)][tau(u)]
+  // Invariant pair: (height, depth, upDeg, downDeg, filterSize, idealSize) <-> swapped
+  const sigF = Array.from({ length: n }, (_, i) =>
+    `${height[i]}|${depth[i]}|${up[i].length}|${down[i].length}|${filterSize[i]}|${idealSize[i]}`
+  );
+  const sigD = Array.from({ length: n }, (_, i) =>
+    `${depth[i]}|${height[i]}|${down[i].length}|${up[i].length}|${idealSize[i]}|${filterSize[i]}`
+  );
+  // Precompute valid dual candidates for each vertex
+  const cands = Array.from({ length: n }, (_, u) => {
+    const list = [];
+    for (let v = 0; v < n; v++) {
+      if (sigF[u] === sigD[v]) list.push(v);
+    }
+    return list;
+  });
+  if (cands.some(c => c.length === 0)) return null;
+
+  const order = Array.from({ length: n }, (_, i) => i).sort((a, b) => cands[a].length - cands[b].length);
+  const tau = new Int32Array(n).fill(-1);
+  let bestTau = null;
+  let bestSwapped = -1;
+  let steps = 0;
+  const MAX_STEPS = 40000;
+
+  function isDualConsistent(u, v) {
+    // Edge between u and v must reverse onto itself: adjMat[u][v] === adjMat[u][v] (always true),
+    // and adjMat[u][u] = 0. Check edges against all already-assigned vertices w:
+    for (let w = 0; w < n; w++) {
+      const tw = tau[w];
+      if (tw === -1) continue;
+      if (adjMat[u][w] !== adjMat[tw][v]) return false;
+      if (adjMat[w][u] !== adjMat[v][tw]) return false;
+      if (adjMat[v][w] !== adjMat[tw][u]) return false;
+      if (adjMat[w][v] !== adjMat[u][tw]) return false;
+    }
+    return true;
+  }
+
+  function search(pos, swapped) {
+    if (++steps > MAX_STEPS) return;
+    while (pos < n && tau[order[pos]] !== -1) pos++;
+    if (pos === n) {
+      if (swapped > bestSwapped) {
+        bestSwapped = swapped;
+        bestTau = Int32Array.from(tau);
+      }
+      return;
+    }
+    const u = order[pos];
+    for (const v of cands[u]) {
+      if (tau[v] !== -1) continue;
+      if (u === v) {
+        if (isDualConsistent(u, u)) {
+          tau[u] = u;
+          search(pos + 1, swapped);
+          tau[u] = -1;
+        }
+      } else if (isDualConsistent(u, v)) {
+        tau[u] = v;
+        tau[v] = u;
+        search(pos + 1, swapped + 2);
+        tau[u] = -1;
+        tau[v] = -1;
+      }
+      if (steps > MAX_STEPS || bestTau) return;
+    }
+  }
+  search(0, 0);
+  return bestTau;
+}
+
+// ==================== Shared Layout Helpers ====================
+function computeLayoutMeta() {
+  const idSet = new Set(state.nodes.map(n => n.id));
+  const validMap = state.nodes.every(n => idSet.has(state.mirrorMap[n.id]));
+  if (!validMap) detectSymmetry();
+
+  const info = analyzePoset();
+  const { n, idxOf, up, down, adjMat, leq, height, depth, filterSize, idealSize, maxH } = info;
+  const partner = new Int32Array(n);
+  let swappedPairCount = 0;
+  for (let i = 0; i < n; i++) {
+    const pid = state.mirrorMap[state.nodes[i].id];
+    partner[i] = (pid && idxOf[pid] !== undefined) ? idxOf[pid] : i;
+    if (i < partner[i] && partner[partner[i]] === i) swappedPairCount++;
+  }
+  const hasSymmetry = swappedPairCount > 0;
+  const tau = detectSelfDual(info);
+  const hasSelfDual = !!tau;
+
+  // Bottleneck trunk vertices: comparable to EVERY other element (|↑x| + |↓x| = n - 1)
+  const isBottleneck = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    if (n > 1 && filterSize[i] + idealSize[i] === n - 1) isBottleneck[i] = 1;
+  }
+
+  // Vertical coordinates (y)
+  const ySpacing = 1.0;
+  const y = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    let r;
+    if (state.rankMode === 'freese') r = (height[i] - depth[i] + maxH) / 2.0;
+    else if (state.rankMode === 'depth') r = maxH - depth[i];
+    else r = height[i];
+    y[i] = Math.round(r * ySpacing * 1000) / 1000;
+  }
+  for (let i = 0; i < n; i++) {
+    const p = partner[i];
+    if (p !== i) {
+      const avgY = Math.round(((y[i] + y[p]) / 2.0) * 1000) / 1000;
+      y[i] = avgY;
+      y[p] = avgY;
+    }
+  }
+
+  const levelsMap = new Map();
+  for (let i = 0; i < n; i++) {
+    const key = Math.round(y[i] * 1000);
+    if (!levelsMap.has(key)) levelsMap.set(key, []);
+    levelsMap.get(key).push(i);
+  }
+  const levelKeys = [...levelsMap.keys()].sort((a, b) => a - b);
+
+  const edgesIdx = [];
+  for (let u = 0; u < n; u++) {
+    for (const v of up[u]) edgesIdx.push([u, v]);
+  }
+
+  return { info, partner, hasSymmetry, tau, hasSelfDual, isBottleneck, y, levelsMap, levelKeys, edgesIdx };
+}
+
+function finalizeLayoutPostPass(meta, x, axisLocked, labelPrefix) {
+  const { info, partner, hasSymmetry, y, edgesIdx } = meta;
+  const { n, up, down } = info;
+
+  // 1. Auto-resolve Axis-Overlap (prevent vertical axis edge a--b from passing through axis vertex u)
+  const axisNodes = [];
+  for (let i = 0; i < n; i++) if (axisLocked[i] || Math.abs(x[i]) < 0.05) axisNodes.push(i);
+  if (axisNodes.length >= 3) {
+    function predMaxY(u, excludeSet) {
+      let m = -Infinity;
+      for (const p of down[u]) if (!excludeSet || !excludeSet.has(p)) m = Math.max(m, y[p]);
+      return m;
+    }
+    function succMinY(u, excludeSet) {
+      let m = Infinity;
+      for (const s of up[u]) if (!excludeSet || !excludeSet.has(s)) m = Math.min(m, y[s]);
+      return m;
+    }
+    for (let attempt = 0; attempt < 10; attempt++) {
+      let fixedAny = false;
+      for (const [a, b] of edgesIdx) {
+        if (Math.abs(x[a]) > 0.05 || Math.abs(x[b]) > 0.05) continue;
+        const blocker = axisNodes.find(u => u !== a && u !== b && Math.abs(x[u]) < 0.05 && y[u] >= y[a] - 0.05 && y[u] <= y[b] + 0.05);
+        if (blocker === undefined) continue;
+
+        const chainSet = new Set([a, b]);
+        let expanded = true;
+        while (expanded) {
+          expanded = false;
+          for (const [ea, eb] of edgesIdx) {
+            if (Math.abs(x[ea]) < 0.05 && Math.abs(x[eb]) < 0.05) {
+              if (chainSet.has(ea) && !chainSet.has(eb)) { chainSet.add(eb); expanded = true; }
+              if (chainSet.has(eb) && !chainSet.has(ea)) { chainSet.add(ea); expanded = true; }
+            }
+          }
+        }
+        const chain = [...chainSet].sort((i, j) => y[i] - y[j]);
+        const k = chain.length;
+        const lowU = predMaxY(blocker);
+        const highU = succMinY(blocker);
+        let lowChain = -Infinity, highChain = Infinity;
+        for (const c of chain) {
+          lowChain = Math.max(lowChain, predMaxY(c, chainSet));
+          highChain = Math.min(highChain, succMinY(c, chainSet));
+        }
+
+        const candLowU = Math.max(lowU === -Infinity ? 0 : lowU + 0.5, 0);
+        const snappedLowU = Math.round(candLowU * 4) / 4;
+        const chainStartA = Math.max(snappedLowU, lowChain === -Infinity ? 0 : lowChain);
+        const availA = (highChain === Infinity ? chainStartA + k * 0.75 + 0.5 : highChain) - chainStartA;
+
+        const candHighU = highU === Infinity ? y[chain[k - 1]] + 0.75 : highU - 0.5;
+        const snappedHighU = Math.round(candHighU * 4) / 4;
+        const chainEndB = Math.min(snappedHighU, highChain === Infinity ? snappedHighU : highChain);
+        const chainBaseB = lowChain === -Infinity ? 0 : lowChain;
+        const availB = chainEndB - chainBaseB;
+
+        if (snappedLowU < highU - 0.25 && availA >= (k + 1) * 0.35) {
+          y[blocker] = snappedLowU;
+          const stepY = availA / (k + 1);
+          for (let idx = 0; idx < k; idx++) y[chain[idx]] = Math.round((chainStartA + stepY * (idx + 1)) * 4) / 4;
+          fixedAny = true;
+          break;
+        } else if (snappedHighU > lowU + 0.25 && availB >= (k + 1) * 0.35) {
+          y[blocker] = snappedHighU;
+          const stepY = availB / (k + 1);
+          for (let idx = 0; idx < k; idx++) y[chain[idx]] = Math.round((chainBaseB + stepY * (idx + 1)) * 4) / 4;
+          fixedAny = true;
+          break;
+        }
+      }
+      if (!fixedAny) break;
+    }
+  }
+
+  // 2. Post-snap Vertex-on-Edge Clearance Repair
+  function countArrayCollisions() {
+    let cnt = 0;
+    const list = [];
+    for (const [a, b] of edgesIdx) {
+      for (let u = 0; u < n; u++) {
+        if (u === a || u === b) continue;
+        const { dist, t } = pointToSegmentDist(x[u], y[u], x[a], y[a], x[b], y[b]);
+        if (t > 0.02 && t < 0.98 && dist < 0.14) {
+          cnt++;
+          list.push(u, a, b);
+        }
+      }
+    }
+    return { cnt, list };
+  }
+
+  for (let rep = 0; rep < 20; rep++) {
+    const col = countArrayCollisions();
+    if (col.cnt === 0) break;
+    let improved = false;
+    const tried = new Set();
+    for (const u of col.list) {
+      if (tried.has(u)) continue;
+      tried.add(u);
+      const p = hasSymmetry ? partner[u] : u;
+      const ox = x[u], oy = y[u], px = x[p], py = y[p];
+      let lowY = -Infinity, highY = Infinity;
+      for (const d of down[u]) lowY = Math.max(lowY, y[d]);
+      for (const s of up[u]) highY = Math.min(highY, y[s]);
+      if (p !== u) {
+        for (const d of down[p]) lowY = Math.max(lowY, y[d]);
+        for (const s of up[p]) highY = Math.min(highY, y[s]);
+      }
+
+      const moves = axisLocked[u]
+        ? [[0, 0.25], [0, -0.25], [0, 0.5], [0, -0.5], [0, 0.75], [0, -0.75]]
+        : [
+            [0.25, 0], [-0.25, 0], [0.5, 0], [-0.5, 0], [0.75, 0], [-0.75, 0], [1.0, 0], [-1.0, 0],
+            [0, 0.25], [0, -0.25], [0.25, 0.25], [-0.25, 0.25], [0.25, -0.25], [-0.25, -0.25]
+          ];
+
+      for (const [dx, dy] of moves) {
+        const ny = Math.round((oy + dy) * 4) / 4;
+        if (ny <= lowY + 0.2 || ny >= highY - 0.2) continue;
+        const nx = axisLocked[u] ? 0 : Math.round((ox + dx) * 4) / 4;
+        if (p !== u && Math.abs(nx) < 0.45) continue;
+        let dup = false;
+        for (let k = 0; k < n; k++) {
+          if (k === u || k === p) continue;
+          if (Math.hypot(x[k] - nx, y[k] - ny) < 0.35) { dup = true; break; }
+          if (p !== u && Math.hypot(x[k] + nx, y[k] - ny) < 0.35) { dup = true; break; }
+        }
+        if (dup) continue;
+        x[u] = nx; y[u] = ny;
+        if (p !== u) { x[p] = -nx; y[p] = ny; }
+        if (countArrayCollisions().cnt < col.cnt) {
+          improved = true;
+          break;
+        }
+        x[u] = ox; y[u] = oy; x[p] = px; y[p] = py;
+      }
+      if (improved) break;
+    }
+    if (!improved) break;
+  }
+
+  // 3. Write back coordinates & smart label anchors
+  const minY = Math.min(...y), maxY = Math.max(...y);
+  for (let i = 0; i < n; i++) {
+    const node = state.nodes[i];
+    node.x = Math.round(x[i] * 100) / 100;
+    node.y = Math.round(y[i] * 100) / 100;
+    if (Math.abs(y[i] - minY) < 0.05) node.anchor = 'below';
+    else if (Math.abs(y[i] - maxY) < 0.05) node.anchor = 'above';
+    else if (node.x < -0.1) node.anchor = 'left';
+    else if (node.x > 0.1) node.anchor = 'right';
+    else {
+      const hasVertUp = up[i].some(v => Math.abs(x[v]) < 0.05);
+      const hasVertDn = down[i].some(v => Math.abs(x[v]) < 0.05);
+      if (hasVertUp && !hasVertDn && down[i].length <= 1) node.anchor = 'below';
+      else if (!hasVertUp && hasVertDn && up[i].length <= 1) node.anchor = 'above';
+      else node.anchor = 'right';
+    }
+  }
+
+  fitView();
+  render();
+  const finalOverlaps = findVertexOnEdgeCollisions().count;
+  toast(`${labelPrefix}เรียบร้อย (ตัดกัน ${countCrossings()} จุด, ทับจุด ${finalOverlaps})`);
+}
+
+// ==================== Mode 1: Symmetry-Preserving Freese 45° Layout ====================
+function freeseSymmetricLayout() {
+  if (!state.nodes.length) return;
+  state.layoutMode = 'freese';
+  syncLayoutModeUI();
+  pushHistory();
+
+  const meta = computeLayoutMeta();
+  const { info, partner, hasSymmetry, tau, hasSelfDual, isBottleneck, y, levelsMap, levelKeys, edgesIdx } = meta;
+  const { n, up, down, adjMat, leq } = info;
+
+  const x = new Float64Array(n);
+  const axisLocked = new Uint8Array(n);
+  const pairList = []; // [L, R]
+  const pairsByLevel = [];
+
+  for (const key of levelKeys) {
+    const row = levelsMap.get(key);
+    const seen = new Set();
+    const fixed = [];
+    const rowPairs = [];
+    for (const i of row) {
+      if (seen.has(i)) continue;
+      const p = partner[i];
+      if (p === i) {
+        fixed.push(i);
+        seen.add(i);
+      } else {
+        const ni = state.nodes[i], np = state.nodes[p];
+        const leftFirst = (Math.abs(ni.x - np.x) > 0.05) ? (ni.x < np.x) : (ni.label < np.label);
+        const pair = leftFirst ? [i, p] : [p, i];
+        rowPairs.push(pair);
+        pairList.push(pair);
+        seen.add(i);
+        seen.add(p);
+      }
+    }
+    pairsByLevel.push(rowPairs);
+
+    if (hasSymmetry) {
+      if (fixed.length === 1) {
+        axisLocked[fixed[0]] = 1;
+        x[fixed[0]] = 0;
+      } else if (fixed.length > 1) {
+        fixed.forEach((fi, idx) => {
+          x[fi] = (idx - (fixed.length - 1) / 2) * 1.25;
+        });
+      }
+      const startX = fixed.length > 0 ? 1.25 : 0.9;
+      rowPairs.forEach(([L, R], idx) => {
+        const xv = startX + idx * 1.25;
+        x[L] = -xv;
+        x[R] = xv;
+      });
+    } else {
+      const lvlIdx = levelKeys.indexOf(key);
+      if (row.length === 1) {
+        const u = row[0];
+        if (isBottleneck[u]) {
+          axisLocked[u] = 1;
+          x[u] = 0;
+        } else if (Math.abs(state.nodes[u].x) > 0.1) {
+          x[u] = state.nodes[u].x;
+        } else {
+          x[u] = (lvlIdx % 2 === 1 ? -1.25 : 1.25);
+        }
+      } else {
+        row.forEach((u, idx) => {
+          x[u] = (idx - (row.length - 1) / 2) * 1.5;
+        });
+      }
+    }
+  }
+  // Always lock true bottleneck trunk vertices (like u, a, p, q) to x = 0
+  for (let i = 0; i < n; i++) {
+    if (isBottleneck[i]) {
+      axisLocked[i] = 1;
+      x[i] = 0;
+    }
+  }
+  // Sync initial x for self-dual pairs when no left-right symmetry
+  if (!hasSymmetry && hasSelfDual) {
+    for (let i = 0; i < n; i++) {
+      const t = tau[i];
+      if (i < t && !axisLocked[i] && !axisLocked[t]) {
+        const avg = (x[i] + x[t]) / 2;
+        x[i] = avg;
+        x[t] = avg;
+      }
+    }
+  }
+
+  function evalCrossingsAndSpan() {
+    let cross = 0;
+    function ccw(ax, ay, bx, by, cx, cy) {
+      return (cy - ay) * (bx - ax) - (by - ay) * (cx - ax);
+    }
+    for (let i = 0; i < edgesIdx.length; i++) {
+      const a = edgesIdx[i][0], b = edgesIdx[i][1];
+      for (let j = i + 1; j < edgesIdx.length; j++) {
+        const c = edgesIdx[j][0], d = edgesIdx[j][1];
+        if (a === c || a === d || b === c || b === d) continue;
+        const d1 = ccw(x[a], y[a], x[b], y[b], x[c], y[c]);
+        const d2 = ccw(x[a], y[a], x[b], y[b], x[d], y[d]);
+        const d3 = ccw(x[c], y[c], x[d], y[d], x[a], y[a]);
+        const d4 = ccw(x[c], y[c], x[d], y[d], x[b], y[b]);
+        if (((d1 > 1e-6 && d2 < -1e-6) || (d1 < -1e-6 && d2 > 1e-6)) &&
+            ((d3 > 1e-6 && d4 < -1e-6) || (d3 < -1e-6 && d4 > 1e-6))) {
+          cross++;
+        }
+      }
+    }
+    let span = 0;
+    for (let i = 0; i < edgesIdx.length; i++) {
+      span += Math.abs(x[edgesIdx[i][0]] - x[edgesIdx[i][1]]);
+    }
+    return cross * 20 + span;
+  }
+
+  function optimizeSymmetricOrder() {
+    if (hasSymmetry) {
+      let bestScore = evalCrossingsAndSpan();
+      for (let pass = 0; pass < 5; pass++) {
+        let improved = false;
+        for (const [L, R] of pairList) {
+          const tmp = x[L]; x[L] = x[R]; x[R] = tmp;
+          const sc = evalCrossingsAndSpan();
+          if (sc + 1e-4 < bestScore) { bestScore = sc; improved = true; }
+          else { x[R] = x[L]; x[L] = tmp; }
+        }
+        for (const rowPairs of pairsByLevel) {
+          for (let a = 0; a < rowPairs.length; a++) {
+            for (let b = a + 1; b < rowPairs.length; b++) {
+              const [L1, R1] = rowPairs[a], [L2, R2] = rowPairs[b];
+              const oL1 = x[L1], oR1 = x[R1], oL2 = x[L2], oR2 = x[R2];
+              x[L1] = Math.sign(oL1 || -1) * Math.abs(oL2); x[R1] = -x[L1];
+              x[L2] = Math.sign(oL2 || -1) * Math.abs(oL1); x[R2] = -x[L2];
+              const sc = evalCrossingsAndSpan();
+              if (sc + 1e-4 < bestScore) { bestScore = sc; improved = true; }
+              else { x[L1] = oL1; x[R1] = oR1; x[L2] = oL2; x[R2] = oR2; }
+            }
+          }
+        }
+        if (!improved) break;
+      }
+    } else {
+      // Untangle same-level pairs for asymmetric/self-dual posets (keeping tau pairs synced)
+      let bestScore = evalCrossingsAndSpan();
+      for (let pass = 0; pass < 5; pass++) {
+        let improved = false;
+        for (const key of levelKeys) {
+          const row = levelsMap.get(key);
+          if (row.length < 2) continue;
+          for (let a = 0; a < row.length; a++) {
+            for (let b = a + 1; b < row.length; b++) {
+              const u = row[a], v = row[b];
+              if (axisLocked[u] || axisLocked[v]) continue;
+              const ou = x[u], ov = x[v];
+              const tu = hasSelfDual ? tau[u] : u, tv = hasSelfDual ? tau[v] : v;
+              const otu = x[tu], otv = x[tv];
+              x[u] = ov; x[v] = ou;
+              if (hasSelfDual && tu !== u && tv !== v && Math.abs(y[tu] - y[tv]) < 0.05) {
+                x[tu] = ov; x[tv] = ou;
+              }
+              const sc = evalCrossingsAndSpan();
+              if (sc + 1e-4 < bestScore) {
+                bestScore = sc;
+                improved = true;
+              } else {
+                x[u] = ou; x[v] = ov; x[tu] = otu; x[tv] = otv;
+              }
+            }
+          }
+        }
+        if (!improved) break;
+      }
+    }
+  }
+
+  optimizeSymmetricOrder();
+
+  // Freese's 3-Phase Force Model
+  const phases = [
+    { iters: 70, dt: 0.045, kAttCov: 0.35, kAttComp: 0.03, kRepSame: 3.2, kRep2D: 1.8, kVE: 0.9 },
+    { iters: 70, dt: 0.038, kAttCov: 1.25, kAttComp: 0.12, kRepSame: 1.8, kRep2D: 1.0, kVE: 1.2 },
+    { iters: 90, dt: 0.028, kAttCov: 1.00, kAttComp: 0.05, kRepSame: 2.0, kRep2D: 2.3, kVE: 1.6 }
+  ];
+
+  const fx = new Float64Array(n);
+
+  for (let pIdx = 0; pIdx < phases.length; pIdx++) {
+    const ph = phases[pIdx];
+    for (let it = 0; it < ph.iters; it++) {
+      fx.fill(0);
+      const cool = 1.0 - 0.45 * (it / ph.iters);
+
+      for (let i = 0; i < n; i++) {
+        for (let j = i + 1; j < n; j++) {
+          const dx = x[j] - x[i];
+          const dy = y[j] - y[i];
+          const isCov = adjMat[i][j] || adjMat[j][i];
+          const isComp = leq[i][j] || leq[j][i];
+
+          if (isCov) {
+            const f = ph.kAttCov * dx;
+            fx[i] += f;
+            fx[j] -= f;
+          } else if (isComp) {
+            const f = ph.kAttComp * dx / (1.0 + Math.abs(dy));
+            fx[i] += f;
+            fx[j] -= f;
+          } else {
+            if (Math.abs(dy) < 0.08) {
+              const sgn = dx === 0 ? (i < j ? 1 : -1) : Math.sign(dx);
+              const dist = Math.max(Math.abs(dx), 0.28);
+              const f = ph.kRepSame / (dist * dist);
+              fx[i] -= sgn * f;
+              fx[j] += sgn * f;
+            } else {
+              const dist2 = dx * dx + dy * dy + 0.22;
+              const f = ph.kRep2D * dx / (dist2 * Math.sqrt(dist2));
+              fx[i] -= f;
+              fx[j] += f;
+            }
+          }
+        }
+      }
+
+      for (let u = 0; u < n; u++) {
+        for (let eIdx = 0; eIdx < edgesIdx.length; eIdx++) {
+          const a = edgesIdx[eIdx][0], b = edgesIdx[eIdx][1];
+          if (u === a || u === b) continue;
+          if (!(y[a] + 0.05 < y[u] && y[u] < y[b] - 0.05)) continue;
+          const t = (y[u] - y[a]) / (y[b] - y[a]);
+          const xe = x[a] + t * (x[b] - x[a]);
+          const diff = x[u] - xe;
+          const absD = Math.abs(diff);
+          if (absD < 0.72) {
+            const sgn = absD < 1e-4 ? (x[u] >= 0 ? 1 : -1) : Math.sign(diff);
+            const push = ph.kVE * (0.72 - absD) / Math.max(absD, 0.16);
+            fx[u] += sgn * push;
+            fx[a] -= sgn * push * (1 - t) * 0.35;
+            fx[b] -= sgn * push * t * 0.35;
+          }
+        }
+      }
+
+      for (let i = 0; i < n; i++) fx[i] -= 0.03 * x[i];
+
+      const visited = new Uint8Array(n);
+      const stepDt = ph.dt * cool;
+      for (let i = 0; i < n; i++) {
+        if (visited[i]) continue;
+        const p = partner[i];
+        if (axisLocked[i]) {
+          x[i] = 0;
+          visited[i] = 1;
+        } else if (hasSymmetry && p !== i) {
+          let symF = 0.5 * (fx[i] - fx[p]);
+          symF = Math.max(-6, Math.min(6, symF));
+          let nextXi = x[i] + stepDt * symF;
+          if (Math.abs(nextXi) < 0.45) nextXi = (x[i] < 0 ? -0.45 : 0.45);
+          x[i] = nextXi;
+          x[p] = -nextXi;
+          visited[i] = 1;
+          visited[p] = 1;
+        } else if (!hasSymmetry && hasSelfDual && tau[i] !== i && !axisLocked[tau[i]]) {
+          // Enforce exact top-bottom self-dual alignment x[tau(i)] = x[i]
+          const ti = tau[i];
+          let dualF = 0.5 * (fx[i] + fx[ti]);
+          dualF = Math.max(-6, Math.min(6, dualF));
+          const nextX = x[i] + stepDt * dualF;
+          x[i] = nextX;
+          x[ti] = nextX;
+          visited[i] = 1;
+          visited[ti] = 1;
+        } else {
+          const clamped = Math.max(-6, Math.min(6, fx[i]));
+          x[i] += stepDt * clamped;
+          visited[i] = 1;
+        }
+      }
+    }
+    if (pIdx === 1) optimizeSymmetricOrder();
+  }
+
+  // Same-level overlap prevention & clean grid snap
+  const snapStep = state.snap ? state.gridStep : 0.05;
+  if (hasSymmetry) {
+    for (const key of levelKeys) {
+      const row = levelsMap.get(key);
+      const hasAxisNode = row.some(i => axisLocked[i]);
+      const rightSide = [];
+      const seen = new Set();
+      for (const i of row) {
+        if (seen.has(i)) continue;
+        const p = partner[i];
+        if (axisLocked[i]) { x[i] = 0; seen.add(i); }
+        else if (p !== i) {
+          const R = x[i] >= x[p] ? i : p;
+          const L = R === i ? p : i;
+          rightSide.push([L, R]);
+          seen.add(i); seen.add(p);
+        } else {
+          x[i] = Math.round(x[i] / snapStep) * snapStep;
+          seen.add(i);
+        }
+      }
+      rightSide.sort((a, b) => x[a[1]] - x[b[1]]);
+      const minGap = Math.max(1.0, snapStep * 3);
+      const isLonePair = !hasAxisNode && rightSide.length === 1;
+      let prevX = hasAxisNode ? 0 : (isLonePair ? 0 : -minGap / 2);
+      for (const [L, R] of rightSide) {
+        let rx = Math.max(x[R], prevX + minGap);
+        rx = Math.round(rx / snapStep) * snapStep;
+        if (rx <= prevX + 0.25) rx = Math.round((prevX + minGap) / snapStep) * snapStep;
+        x[R] = rx;
+        x[L] = -rx;
+        prevX = rx;
+      }
+    }
+  } else {
+    // Check if there are locked bottleneck trunk nodes (like u, a, p, q)
+    const hasLockedTrunk = axisLocked.some(v => v === 1);
+    if (!hasLockedTrunk) {
+      const minX = Math.min(...x), maxX = Math.max(...x);
+      const shift = (minX + maxX) / 2;
+      for (let i = 0; i < n; i++) x[i] -= shift;
+    }
+    // Check if asymmetric poset is narrow (e.g. N5: span < 1.8) and scale gently around x = 0
+    const minX = Math.min(...x), maxX = Math.max(...x);
+    const rawSpan = maxX - minX;
+    const scaleX = (rawSpan > 0.1 && rawSpan < 1.8) ? (1.8 / rawSpan) : 1.0;
+
+    // Snap & prevent same-level crowding while keeping locked trunk strictly at 0
+    for (let i = 0; i < n; i++) {
+      if (axisLocked[i]) x[i] = 0;
+      else x[i] = Math.round((x[i] * scaleX) / snapStep) * snapStep;
+    }
+    // Enforce minimum horizontal separation on each level (e.g. ≥ 1.0) preserving self-dual alignment
+    for (const key of levelKeys) {
+      const row = [...levelsMap.get(key)].sort((a, b) => x[a] - x[b]);
+      if (row.length < 2) continue;
+      // For a 2-node level straddling a locked bottleneck directly below/above, ensure nice ≥ 1.5 separation
+      for (let k = 1; k < row.length; k++) {
+        const prev = row[k - 1], cur = row[k];
+        if (x[cur] - x[prev] < 1.0) {
+          const mid = (x[cur] + x[prev]) / 2;
+          if (!axisLocked[prev]) x[prev] = Math.round((mid - 0.5) / snapStep) * snapStep;
+          if (!axisLocked[cur]) x[cur] = Math.round((mid + 0.5) / snapStep) * snapStep;
+        }
+      }
+    }
+    // Re-sync self-dual pairs after snapping
+    if (hasSelfDual) {
+      for (let i = 0; i < n; i++) {
+        const ti = tau[i];
+        if (i < ti && !axisLocked[i] && !axisLocked[ti]) {
+          const avg = Math.round(((x[i] + x[ti]) / 2) / snapStep) * snapStep;
+          x[i] = avg;
+          x[ti] = avg;
+        }
+      }
+    }
+  }
+
+  finalizeLayoutPostPass(meta, x, axisLocked, 'จัดแบบ Freese 45° ');
+}
+
+// ==================== Mode 2: Compact Columns Layout (Outer-Symmetric Frame) ====================
+function compactColumnsLayout() {
+  if (!state.nodes.length) return;
+  state.layoutMode = 'compact';
+  syncLayoutModeUI();
+  pushHistory();
+
+  const meta = computeLayoutMeta();
+  const { info, partner, hasSymmetry, tau, hasSelfDual, isBottleneck, y, levelsMap, levelKeys, edgesIdx } = meta;
+  const { n, up, down, adjMat, leq, maxH } = info;
+
+  const x = new Float64Array(n);
+  const axisLocked = new Uint8Array(n);
+
+  // Check if poset has cross-level incomparable pairs (for B3 isometric width 1.25 vs M3 width 1.0)
+  let hasCrossLevelIncomp = false;
+  for (let i = 0; i < n && !hasCrossLevelIncomp; i++) {
+    for (let j = i + 1; j < n; j++) {
+      if (Math.abs(y[i] - y[j]) > 0.1 && !leq[i][j] && !leq[j][i]) {
+        hasCrossLevelIncomp = true;
+        break;
+      }
+    }
+  }
+
+  // Step 1: Build clean initial left-to-right ordering per level
+  const levelOrders = new Map();
+  for (const key of levelKeys) {
+    const row = [...levelsMap.get(key)];
+    if (hasSymmetry) {
+      // Arrange symmetrically: left half, fixed center, right half (mirror of left)
+      const seen = new Set();
+      const left = [], center = [], right = [];
+      for (const i of row) {
+        if (seen.has(i)) continue;
+        const p = partner[i];
+        if (p === i) { center.push(i); seen.add(i); }
+        else {
+          const ni = state.nodes[i], np = state.nodes[p];
+          const lFirst = (Math.abs(ni.x - np.x) > 0.05) ? (ni.x < np.x) : (ni.label < np.label);
+          if (lFirst) { left.push(i); right.unshift(p); }
+          else { left.push(p); right.unshift(i); }
+          seen.add(i); seen.add(p);
+        }
+      }
+      levelOrders.set(key, [...left, ...center, ...right]);
+    } else {
+      // Sort by existing x (or degree/label) so chains align naturally
+      row.sort((a, b) => {
+        if (Math.abs(state.nodes[a].x - state.nodes[b].x) > 0.1) return state.nodes[a].x - state.nodes[b].x;
+        return state.nodes[a].label.localeCompare(state.nodes[b].label);
+      });
+      levelOrders.set(key, row);
+    }
+  }
+
+  // Helper to assign symmetric column coordinates from levelOrders
+  function assignColumnsFromOrders() {
+    for (let li = 0; li < levelKeys.length; li++) {
+      const key = levelKeys[li];
+      const row = levelOrders.get(key);
+      const m = row.length;
+      if (m === 1) {
+        const u = row[0];
+        if (isBottleneck[u] || (hasSymmetry && partner[u] === u)) {
+          axisLocked[u] = 1;
+          x[u] = 0;
+        } else {
+          // Non-bottleneck singleton (e.g. a, b, c in N5): keep separated from other levels
+          const nbs = [...up[u], ...down[u]].filter(nb => !isBottleneck[nb]);
+          if (nbs.length && Math.abs(x[nbs[0]]) > 0.1) {
+            x[u] = x[nbs[0]];
+          } else {
+            x[u] = (li % 2 === 1 ? -1 : 1);
+          }
+        }
+      } else if (m === 2) {
+        x[row[0]] = -1;
+        x[row[1]] = 1;
+      } else {
+        const step = (m === 3 && maxH >= 3 && hasCrossLevelIncomp) ? 1.25 : 1.0;
+        for (let k = 0; k < m; k++) {
+          const u = row[k];
+          x[u] = Math.round(((k - (m - 1) / 2) * step) * 100) / 100;
+          if (hasSymmetry && partner[u] === u && Math.abs(x[u]) < 0.05) axisLocked[u] = 1;
+        }
+      }
+    }
+  }
+
+  assignColumnsFromOrders();
+
+  function evalCompactScore() {
+    let cross = 0;
+    function ccw(ax, ay, bx, by, cx, cy) {
+      return (cy - ay) * (bx - ax) - (by - ay) * (cx - ax);
+    }
+    for (let i = 0; i < edgesIdx.length; i++) {
+      const a = edgesIdx[i][0], b = edgesIdx[i][1];
+      for (let j = i + 1; j < edgesIdx.length; j++) {
+        const c = edgesIdx[j][0], d = edgesIdx[j][1];
+        if (a === c || a === d || b === c || b === d) continue;
+        const d1 = ccw(x[a], y[a], x[b], y[b], x[c], y[c]);
+        const d2 = ccw(x[a], y[a], x[b], y[b], x[d], y[d]);
+        const d3 = ccw(x[c], y[c], x[d], y[d], x[a], y[a]);
+        const d4 = ccw(x[c], y[c], x[d], y[d], x[b], y[b]);
+        if (((d1 > 1e-6 && d2 < -1e-6) || (d1 < -1e-6 && d2 > 1e-6)) &&
+            ((d3 > 1e-6 && d4 < -1e-6) || (d3 < -1e-6 && d4 > 1e-6))) {
+          cross++;
+        }
+      }
+    }
+    let span = 0;
+    let verticalBonus = 0;
+    for (const [a, b] of edgesIdx) {
+      const dx = Math.abs(x[a] - x[b]);
+      span += dx;
+      if (dx < 0.05) verticalBonus += 0.35; // reward straight vertical chains!
+    }
+    return cross * 25 + span - verticalBonus;
+  }
+
+  // Step 2: Optimize ordering per level (minimizing crossings & maximizing straight vertical chains)
+  let bestScore = evalCompactScore();
+  for (let pass = 0; pass < 6; pass++) {
+    let improved = false;
+    for (const key of levelKeys) {
+      const row = levelOrders.get(key);
+      const m = row.length;
+      if (m < 2) continue;
+
+      if (hasSymmetry) {
+        // Try flipping any symmetric pair (k <-> m-1-k) or swapping adjacent slots on left half
+        const half = Math.floor(m / 2);
+        for (let k = 0; k < half; k++) {
+          const r = m - 1 - k;
+          const tmp = row[k]; row[k] = row[r]; row[r] = tmp;
+          assignColumnsFromOrders();
+          const sc = evalCompactScore();
+          if (sc + 1e-4 < bestScore) { bestScore = sc; improved = true; }
+          else { row[r] = row[k]; row[k] = tmp; assignColumnsFromOrders(); }
+        }
+        for (let k = 0; k + 1 < half; k++) {
+          const r1 = m - 1 - k, r2 = m - 1 - (k + 1);
+          const tL = row[k]; row[k] = row[k + 1]; row[k + 1] = tL;
+          const tR = row[r1]; row[r1] = row[r2]; row[r2] = tR;
+          assignColumnsFromOrders();
+          const sc = evalCompactScore();
+          if (sc + 1e-4 < bestScore) { bestScore = sc; improved = true; }
+          else {
+            row[k + 1] = row[k]; row[k] = tL;
+            row[r2] = row[r1]; row[r1] = tR;
+            assignColumnsFromOrders();
+          }
+        }
+      } else {
+        // Try swapping any two nodes on the same level (syncing dual level if self-dual!)
+        for (let a = 0; a < m; a++) {
+          for (let b = a + 1; b < m; b++) {
+            const u = row[a], v = row[b];
+            row[a] = v; row[b] = u;
+            let dualRow = null, da = -1, db = -1;
+            if (hasSelfDual) {
+              const tu = tau[u], tv = tau[v];
+              const dKey = Math.round(y[tu] * 1000);
+              if (dKey !== key && dKey === Math.round(y[tv] * 1000)) {
+                dualRow = levelOrders.get(dKey);
+                da = dualRow.indexOf(tu);
+                db = dualRow.indexOf(tv);
+                if (da !== -1 && db !== -1) {
+                  dualRow[da] = tv; dualRow[db] = tu;
+                } else dualRow = null;
+              }
+            }
+            assignColumnsFromOrders();
+            const sc = evalCompactScore();
+            if (sc + 1e-4 < bestScore) {
+              bestScore = sc;
+              improved = true;
+            } else {
+              row[a] = u; row[b] = v;
+              if (dualRow) { dualRow[da] = tau[u]; dualRow[db] = tau[v]; }
+              assignColumnsFromOrders();
+            }
+          }
+        }
+      }
+    }
+    if (!improved) break;
+  }
+
+  finalizeLayoutPostPass(meta, x, axisLocked, 'จัดแบบ Compact Columns ');
+}
+
+function runCurrentLayout() {
+  if (state.layoutMode === 'compact') compactColumnsLayout();
+  else freeseSymmetricLayout();
+}
+
+function syncLayoutModeUI() {
+  const sel = document.getElementById('layoutMode');
+  if (sel) sel.value = state.layoutMode;
+  const btnF = document.getElementById('btnAutoLayout');
+  const btnC = document.getElementById('btnCompactLayout');
+  if (btnF) btnF.classList.toggle('primary', state.layoutMode === 'freese');
+  if (btnC) btnC.classList.toggle('primary', state.layoutMode === 'compact');
+  const dockF = document.getElementById('dockFreese');
+  const dockC = document.getElementById('dockCompact');
+  if (dockF) dockF.classList.toggle('dock-active', state.layoutMode === 'freese');
+  if (dockC) dockC.classList.toggle('dock-active', state.layoutMode === 'compact');
+}
+
+function transitiveReduction() {
+  pushHistory();
+  const adj = {};
+  for (const n of state.nodes) adj[n.id] = new Set();
+  for (const e of state.edges) {
+    if (e.from !== e.to && adj[e.from]) adj[e.from].add(e.to);
+  }
+  const reach = {};
+  for (const n of state.nodes) {
+    const vis = new Set();
+    const stack = [...adj[n.id]];
+    while (stack.length) {
+      const cur = stack.pop();
+      if (vis.has(cur)) continue;
+      vis.add(cur);
+      for (const nxt of (adj[cur] || [])) stack.push(nxt);
+    }
+    reach[n.id] = vis;
+  }
+  const before = state.edges.length;
+  const reduced = [];
+  const seen = new Set();
+  for (const e of state.edges) {
+    if (e.from === e.to) continue;
+    const key = `${e.from}=>${e.to}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    let redundant = false;
+    for (const mid of adj[e.from]) {
+      if (mid !== e.to && reach[mid] && reach[mid].has(e.to)) {
+        redundant = true;
+        break;
+      }
+    }
+    if (!redundant) reduced.push(e);
+  }
+  state.edges = reduced;
+  render();
+  toast(`ลดเส้นซ้ำซ้อนแล้ว (${before} → ${reduced.length} เส้น)`);
+}
+
+// ==================== Parsers (.lat & text with per-node $...$ support) ====================
+function splitCommaOrSpacePreservingMath(str) {
+  // Splits " $a \vee b$, $c$, 01 " cleanly without breaking inside $...$
+  const tokens = [];
+  let cur = '';
+  let inMath = false;
+  for (let i = 0; i < str.length; i++) {
+    const ch = str[i];
+    if (ch === '$') {
+      inMath = !inMath;
+      cur += ch;
+    } else if (!inMath && ch === ',') {
+      if (cur.trim()) tokens.push(cur.trim());
+      cur = '';
+    } else {
+      cur += ch;
+    }
+  }
+  if (cur.trim()) tokens.push(cur.trim());
+  // If there were no commas and no spaces inside math, allow space-separated tokens
+  if (tokens.length === 1 && !str.includes(',')) {
+    const sub = [];
+    let buf = '';
+    let m = false;
+    for (let i = 0; i < str.length; i++) {
+      const ch = str[i];
+      if (ch === '$') { m = !m; buf += ch; }
+      else if (!m && /\s/.test(ch)) {
+        if (buf.trim()) sub.push(buf.trim());
+        buf = '';
+      } else buf += ch;
+    }
+    if (buf.trim()) sub.push(buf.trim());
+    return sub;
+  }
+  return tokens;
+}
+
+function parseInputText(text) {
+  const trimmed = text.trim();
+  if (!trimmed) throw new Error('ข้อมูลว่างเปล่า');
+
+  // JSON
+  if (trimmed.startsWith('{')) {
+    const obj = JSON.parse(trimmed);
+    if (Array.isArray(obj.nodes) && Array.isArray(obj.edges)) {
+      return {
+        nodes: obj.nodes.map(n => ({ ...n, math: !!n.math })),
+        edges: obj.edges,
+        mirrorMap: obj.mirrorMap
+      };
+    }
+  }
+
+  const nodeMap = new Map(); // id -> { id, label, math }
+  const edgeSeen = new Set();
+  const edges = [];
+  function registerToken(rawTok) {
+    const { label, math } = parseRawLabel(rawTok, false);
+    const id = label; // canonical ID without outer $
+    if (!nodeMap.has(id)) {
+      nodeMap.set(id, { id, label, math, x: 0, y: 0, anchor: 'auto' });
+    } else if (math) {
+      nodeMap.get(id).math = true;
+    }
+    return id;
+  }
+  function addEdgeUnique(u, v) {
+    if (u === v) return;
+    const key = `${u}=>${v}`;
+    if (!edgeSeen.has(key)) {
+      edgeSeen.add(key);
+      edges.push({ from: u, to: v });
+    }
+  }
+
+  // LatDraw .lat S-expression
+  if (trimmed.startsWith('(')) {
+    const tokens = [];
+    const re = /"([^"]*)"|(\()|(\))|([^\s()]+)/g;
+    let m;
+    while ((m = re.exec(trimmed)) !== null) {
+      if (m[1] !== undefined) tokens.push(m[1]);
+      else if (m[2]) tokens.push('(');
+      else if (m[3]) tokens.push(')');
+      else if (m[4]) tokens.push(m[4]);
+    }
+    let idx = 0;
+    function readExpr() {
+      if (tokens[idx] === '(') {
+        idx++;
+        const arr = [];
+        while (idx < tokens.length && tokens[idx] !== ')') arr.push(readExpr());
+        idx++;
+        return arr;
+      }
+      return tokens[idx++];
+    }
+    const root = readExpr();
+    if (!Array.isArray(root)) throw new Error('รูปแบบ .lat ไม่ถูกต้อง');
+
+    const items = (typeof root[0] === 'string') ? root.slice(1) : root;
+    for (const entry of items) {
+      if (!Array.isArray(entry) || entry.length < 2) continue;
+      const u = registerToken(String(entry[0]));
+      const covers = Array.isArray(entry[1]) ? entry[1] : [];
+      for (const c of covers) {
+        const rawV = Array.isArray(c) ? String(c[0]) : String(c);
+        const v = registerToken(rawV);
+        addEdgeUnique(u, v);
+      }
+    }
+    return { nodes: [...nodeMap.values()], edges, needsLayout: true };
+  }
+
+  // Line format: "u: v1, v2" or "u -> v" (supports $...$ per node!)
+  for (const rawLine of trimmed.split(/\r?\n/)) {
+    const line = rawLine.replace(/#.*$/, '').trim();
+    if (!line) continue;
+    let colonIdx = -1, inM = false;
+    for (let i = 0; i < line.length; i++) {
+      if (line[i] === '$') inM = !inM;
+      else if (!inM && line[i] === ':') { colonIdx = i; break; }
+    }
+    if (colonIdx !== -1) {
+      const lhs = line.slice(0, colonIdx).trim();
+      const rhs = line.slice(colonIdx + 1).trim();
+      if (!lhs) continue;
+      const u = registerToken(lhs);
+      const vs = splitCommaOrSpacePreservingMath(rhs);
+      for (const rawV of vs) {
+        const v = registerToken(rawV);
+        addEdgeUnique(u, v);
+      }
+    } else if (line.includes('->') || line.includes('<')) {
+      const parts = line.split(/->|<=|</).map(s => s.trim()).filter(Boolean);
+      const ids = parts.map(registerToken);
+      for (let i = 0; i + 1 < ids.length; i++) {
+        addEdgeUnique(ids[i], ids[i + 1]);
+      }
+    }
+  }
+  if (!nodeMap.size) throw new Error('ไม่พบโหนดในข้อมูลที่วาง');
+  return { nodes: [...nodeMap.values()], edges, needsLayout: true };
+}
+
+// ==================== Coordinate Helpers ====================
+function roundStep(val) {
+  const step = state.snap ? state.gridStep : 0.05;
+  return Math.round(val / step) * step;
+}
+function fmtNum(n) {
+  const r = Math.round(n * 100) / 100;
+  return Object.is(r, -0) ? '0' : String(r);
+}
+function worldToScreen(wx, wy) {
+  const rect = svg.getBoundingClientRect();
+  const sx = rect.width / 2 + (wx - state.view.cx) * state.view.zoom;
+  const sy = rect.height / 2 - (wy - state.view.cy) * state.view.zoom;
+  return { x: sx, y: sy };
+}
+function screenToWorld(sx, sy) {
+  const rect = svg.getBoundingClientRect();
+  const wx = (sx - rect.width / 2) / state.view.zoom + state.view.cx;
+  const wy = -(sy - rect.height / 2) / state.view.zoom + state.view.cy;
+  return { x: wx, y: wy };
+}
+
+function fitView() {
+  if (!state.nodes.length) return;
+  const rect = svg.getBoundingClientRect();
+  const xs = state.nodes.map(n => n.x);
+  const ys = state.nodes.map(n => n.y);
+  const minX = Math.min(...xs), maxX = Math.max(...xs);
+  const minY = Math.min(...ys), maxY = Math.max(...ys);
+  const spanX = Math.max(2, maxX - minX + 2.6);
+  const spanY = Math.max(2, maxY - minY + 1.8);
+  state.view.cx = (minX + maxX) / 2;
+  state.view.cy = (minY + maxY) / 2;
+  state.view.zoom = Math.min((rect.width || 800) / spanX, (rect.height || 600) / spanY, 110);
+}
+
+// ==================== History (Undo / Redo) ====================
+function pushHistory() {
+  const snap = JSON.stringify({
+    nodes: state.nodes,
+    edges: state.edges,
+    mirrorMap: state.mirrorMap
+  });
+  state.history = state.history.slice(0, state.historyIdx + 1);
+  state.history.push(snap);
+  if (state.history.length > 60) state.history.shift();
+  state.historyIdx = state.history.length - 1;
+}
+function undo() {
+  if (state.historyIdx <= 0) return;
+  state.historyIdx--;
+  const s = JSON.parse(state.history[state.historyIdx]);
+  state.nodes = s.nodes;
+  state.edges = s.edges;
+  state.mirrorMap = s.mirrorMap;
+  render();
+}
+function redo() {
+  if (state.historyIdx >= state.history.length - 1) return;
+  state.historyIdx++;
+  const s = JSON.parse(state.history[state.historyIdx]);
+  state.nodes = s.nodes;
+  state.edges = s.edges;
+  state.mirrorMap = s.mirrorMap;
+  render();
+}
+
+// ==================== Rendering ====================
+function getAutoAnchor(n) {
+  if (n.anchor && n.anchor !== 'auto') return n.anchor;
+  const hasDown = state.edges.some(e => e.to === n.id);
+  const hasUp = state.edges.some(e => e.from === n.id);
+  if (!hasDown) return 'below';
+  if (!hasUp) return 'above';
+  if (n.x < -0.1) return 'left';
+  if (n.x > 0.1) return 'right';
+  return 'above';
+}
+
+function anchorOffset(anchor, r) {
+  const d = r + 7;
+  switch (anchor) {
+    case 'above':       return { dx: 0,  dy: -d,      ta: 'middle' };
+    case 'below':       return { dx: 0,  dy: d + 8,   ta: 'middle' };
+    case 'left':        return { dx: -d, dy: 4,       ta: 'end' };
+    case 'right':       return { dx: d,  dy: 4,       ta: 'start' };
+    case 'above left':  return { dx: -d, dy: -d + 2,  ta: 'end' };
+    case 'above right': return { dx: d,  dy: -d + 2,  ta: 'start' };
+    case 'below left':  return { dx: -d, dy: d + 8,   ta: 'end' };
+    case 'below right': return { dx: d,  dy: d + 8,   ta: 'start' };
+    default:            return { dx: 0,  dy: -d,      ta: 'middle' };
+  }
+}
+
+function render() {
+  const rect = svg.getBoundingClientRect();
+  const W = rect.width || 800, H = rect.height || 600;
+  const NS = 'http://www.w3.org/2000/svg';
+  svg.innerHTML = '';
+
+  // 1. Grid
+  if (state.showGrid) {
+    const gGrid = document.createElementNS(NS, 'g');
+    const step = state.gridStep >= 0.5 ? state.gridStep : 0.5;
+    const tl = screenToWorld(0, 0);
+    const br = screenToWorld(W, H);
+    const xStart = Math.floor(tl.x / step) * step;
+    const xEnd = Math.ceil(br.x / step) * step;
+    const yStart = Math.floor(br.y / step) * step;
+    const yEnd = Math.ceil(tl.y / step) * step;
+
+    for (let x = xStart; x <= xEnd + 1e-6; x += step) {
+      const p = worldToScreen(x, 0);
+      const line = document.createElementNS(NS, 'line');
+      line.setAttribute('x1', p.x); line.setAttribute('y1', 0);
+      line.setAttribute('x2', p.x); line.setAttribute('y2', H);
+      const isMajor = Math.abs(x - Math.round(x)) < 1e-4;
+      line.setAttribute('stroke', isMajor ? '#e2e8f0' : '#f1f5f9');
+      line.setAttribute('stroke-width', '1');
+      gGrid.appendChild(line);
+    }
+    for (let y = yStart; y <= yEnd + 1e-6; y += step) {
+      const p = worldToScreen(0, y);
+      const line = document.createElementNS(NS, 'line');
+      line.setAttribute('x1', 0); line.setAttribute('y1', p.y);
+      line.setAttribute('x2', W); line.setAttribute('y2', p.y);
+      const isMajor = Math.abs(y - Math.round(y)) < 1e-4;
+      line.setAttribute('stroke', isMajor ? '#e2e8f0' : '#f1f5f9');
+      line.setAttribute('stroke-width', '1');
+      gGrid.appendChild(line);
+    }
+    svg.appendChild(gGrid);
+  }
+
+  // 2. Symmetry Axis x = 0
+  if (state.showAxis) {
+    const p0 = worldToScreen(0, 0);
+    const axis = document.createElementNS(NS, 'line');
+    axis.setAttribute('x1', p0.x); axis.setAttribute('y1', 0);
+    axis.setAttribute('x2', p0.x); axis.setAttribute('y2', H);
+    axis.setAttribute('stroke', '#c4b5fd');
+    axis.setAttribute('stroke-width', '1.5');
+    axis.setAttribute('stroke-dasharray', '6 5');
+    svg.appendChild(axis);
+  }
+
+  const nodeById = Object.fromEntries(state.nodes.map(n => [n.id, n]));
+  const collisions = findVertexOnEdgeCollisions();
+
+  // 3. Edges (with invisible wide hit-target for touch/iPad)
+  const gEdges = document.createElementNS(NS, 'g');
+  for (const e of state.edges) {
+    const u = nodeById[e.from], v = nodeById[e.to];
+    if (!u || !v) continue;
+    const pu = worldToScreen(u.x, u.y);
+    const pv = worldToScreen(v.x, v.y);
+    const isEdgeSelected = state.selectedEdge && state.selectedEdge.from === e.from && state.selectedEdge.to === e.to;
+    const isColliding = collisions.badEdgeKeys.has(`${e.from}=>${e.to}`);
+    const isHighlighted = (state.selectedId === u.id || state.selectedId === v.id);
+
+    const hitLine = document.createElementNS(NS, 'line');
+    hitLine.setAttribute('x1', pu.x); hitLine.setAttribute('y1', pu.y);
+    hitLine.setAttribute('x2', pv.x); hitLine.setAttribute('y2', pv.y);
+    hitLine.setAttribute('stroke', 'transparent');
+    hitLine.setAttribute('stroke-width', '16');
+    hitLine.style.cursor = 'pointer';
+    hitLine.addEventListener('pointerdown', (ev) => {
+      if (activePointers.size > 0) return; // don't interfere with pinch
+      ev.stopPropagation();
+      state.selectedId = null;
+      state.selectedEdge = { from: e.from, to: e.to };
+      render();
+    });
+    hitLine.addEventListener('dblclick', (ev) => {
+      ev.stopPropagation();
+      pushHistory();
+      state.edges = state.edges.filter(x => !(x.from === e.from && x.to === e.to));
+      state.selectedEdge = null;
+      render();
+      toast('ลบเส้นเชื่อมแล้ว');
+    });
+    gEdges.appendChild(hitLine);
+
+    const line = document.createElementNS(NS, 'line');
+    line.setAttribute('x1', pu.x); line.setAttribute('y1', pu.y);
+    line.setAttribute('x2', pv.x); line.setAttribute('y2', pv.y);
+    line.setAttribute('stroke', isEdgeSelected ? '#ea580c' : isColliding ? '#dc2626' : isHighlighted ? '#2563eb' : '#1e293b');
+    line.setAttribute('stroke-width', isEdgeSelected ? '2.6' : isColliding ? '2.2' : isHighlighted ? '1.8' : '1.25');
+    line.style.pointerEvents = 'none';
+    gEdges.appendChild(line);
+  }
+  svg.appendChild(gEdges);
+
+  // 4. Nodes (with generous invisible touch target r=18)
+  const gNodes = document.createElementNS(NS, 'g');
+  const partnerOfSel = state.selectedId ? state.mirrorMap[state.selectedId] : null;
+
+  for (const n of state.nodes) {
+    const p = worldToScreen(n.x, n.y);
+    const g = document.createElementNS(NS, 'g');
+    g.setAttribute('transform', `translate(${p.x}, ${p.y})`);
+    g.style.cursor = state.mode === 'addEdge' ? 'crosshair' : 'grab';
+
+    const hitCircle = document.createElementNS(NS, 'circle');
+    hitCircle.setAttribute('r', '18');
+    hitCircle.setAttribute('fill', 'transparent');
+    g.appendChild(hitCircle);
+
+    const isSel = n.id === state.selectedId;
+    const isPartner = state.mirrorMode && partnerOfSel === n.id && !isSel;
+    const isEdgeStart = n.id === state.edgeStartId;
+    const isCollidingNode = collisions.badNodeIds.has(n.id);
+
+    if (isCollidingNode || isSel || isPartner || isEdgeStart) {
+      const halo = document.createElementNS(NS, 'circle');
+      halo.setAttribute('r', '11');
+      halo.setAttribute('fill', isCollidingNode ? 'rgba(220,38,38,0.22)' : isEdgeStart ? 'rgba(22,163,74,0.18)' : isSel ? 'rgba(37,99,235,0.18)' : 'rgba(124,58,237,0.16)');
+      g.appendChild(halo);
+    }
+
+    const r = 4.6;
+    const circle = document.createElementNS(NS, 'circle');
+    circle.setAttribute('r', String(r));
+    circle.setAttribute('fill', state.nodeStyle === 'filled' ? '#0f172a' : '#ffffff');
+    circle.setAttribute('stroke', isCollidingNode ? '#dc2626' : isSel ? '#2563eb' : isPartner ? '#7c3aed' : '#0f172a');
+    circle.setAttribute('stroke-width', isCollidingNode || isSel || isPartner ? '2' : '1.4');
+    g.appendChild(circle);
+
+    if (state.showLabels) {
+      const anc = getAutoAnchor(n);
+      const off = anchorOffset(anc, r);
+      const txt = document.createElementNS(NS, 'text');
+      txt.setAttribute('x', off.dx);
+      txt.setAttribute('y', off.dy);
+      txt.setAttribute('text-anchor', off.ta);
+      txt.setAttribute('font-family', '"STIXGeneral", "Latin Modern Roman", "Times New Roman", Times, serif');
+      txt.setAttribute('font-size', '15px');
+      txt.setAttribute('fill', isSel ? '#1d4ed8' : '#0f172a');
+      txt.style.pointerEvents = 'none';
+      const disp = formatCanvasLabel(n);
+      if (n.math) {
+        // In LaTeX math mode, letters are italic while digits & operators stay upright!
+        const parts = disp.match(/[A-Za-zα-ωΑ-Ω]+|[^A-Za-zα-ωΑ-Ω]+/g) || [disp];
+        for (const part of parts) {
+          const ts = document.createElementNS(NS, 'tspan');
+          if (/^[A-Za-zα-ωΑ-Ω]+$/.test(part)) ts.setAttribute('font-style', 'italic');
+          ts.textContent = part;
+          txt.appendChild(ts);
+        }
+      } else {
+        txt.textContent = disp;
+      }
+      g.appendChild(txt);
+    }
+
+    g.addEventListener('pointerdown', (ev) => onNodePointerDown(ev, n));
+    gNodes.appendChild(g);
+  }
+  svg.appendChild(gNodes);
+
+  // Selected edge action bar (touch-friendly edge delete)
+  const edgeBar = document.getElementById('edgeActionBar');
+  if (edgeBar) {
+    if (state.selectedEdge && state.edges.some(x => x.from === state.selectedEdge.from && x.to === state.selectedEdge.to)) {
+      const u = nodeById[state.selectedEdge.from], v = nodeById[state.selectedEdge.to];
+      document.getElementById('edgeActionLabel').textContent = `เส้น ${u ? u.label : state.selectedEdge.from} → ${v ? v.label : state.selectedEdge.to}`;
+      edgeBar.classList.add('visible');
+    } else {
+      state.selectedEdge = null;
+      edgeBar.classList.remove('visible');
+    }
+  }
+
+  updateStats();
+  updateSelectedPanel();
+  updateTikzOutput();
+}
+
+function updateStats() {
+  document.getElementById('statNodes').textContent = state.nodes.length;
+  document.getElementById('statEdges').textContent = state.edges.length;
+  let pairs = 0;
+  for (const [a, b] of Object.entries(state.mirrorMap)) {
+    if (a < b && state.mirrorMap[b] === a) pairs++;
+  }
+  document.getElementById('statPairs').textContent = pairs;
+  document.getElementById('statCrossings').textContent = countCrossings();
+  const ov = findVertexOnEdgeCollisions().count;
+  const ovEl = document.getElementById('statOverlaps');
+  if (ovEl) {
+    ovEl.textContent = ov;
+    ovEl.style.color = ov > 0 ? '#dc2626' : '#16a34a';
+  }
+}
+
+function updateSelectedPanel() {
+  const n = state.nodes.find(x => x.id === state.selectedId);
+  const badge = document.getElementById('selBadge');
+  const empty = document.getElementById('selEmpty');
+  const ctrl = document.getElementById('selControls');
+  if (!n) {
+    badge.textContent = '—';
+    empty.style.display = 'block';
+    ctrl.style.display = 'none';
+    return;
+  }
+  badge.textContent = formatTikzLabel(n);
+  empty.style.display = 'none';
+  ctrl.style.display = 'block';
+
+  const selLabelEl = document.getElementById('selLabel');
+  if (document.activeElement !== selLabelEl) selLabelEl.value = n.label;
+  document.getElementById('selMath').checked = !!n.math;
+  document.getElementById('selTikzPreview').textContent = `TikZ label: {${formatTikzLabel(n)}}`;
+  document.getElementById('selX').value = fmtNum(n.x);
+  document.getElementById('selY').value = fmtNum(n.y);
+
+  const selPartner = document.getElementById('selPartner');
+  selPartner.innerHTML = '';
+  const optSelf = document.createElement('option');
+  optSelf.value = n.id;
+  optSelf.textContent = '(แกนกลาง x=0)';
+  selPartner.appendChild(optSelf);
+  for (const m of state.nodes) {
+    if (m.id === n.id) continue;
+    const o = document.createElement('option');
+    o.value = m.id;
+    o.textContent = m.label;
+    selPartner.appendChild(o);
+  }
+  selPartner.value = state.mirrorMap[n.id] || n.id;
+
+  const curAnc = n.anchor || 'auto';
+  document.querySelectorAll('#anchorGrid button').forEach(b => {
+    b.classList.toggle('active', b.dataset.pos === curAnc);
+  });
+}
+
+// ==================== TikZ Generator ====================
+function formatTikzLabelValue(lblText) {
+  // Wrap in {...} only if label contains characters that break TikZ option parsing
+  if (/[,\]=]/.test(lblText)) return `{${lblText}}`;
+  return lblText;
+}
+
+function generateTikz() {
+  // Number nodes 1..N from bottom to top, left to right (matches user's exact convention)
+  const bottomUp = [...state.nodes].sort((a, b) => (a.y - b.y) || (a.x - b.x));
+  const idToNum = {};
+  bottomUp.forEach((n, i) => { idToNum[n.id] = String(i + 1); });
+
+  const nodeById = Object.fromEntries(state.nodes.map(n => [n.id, n]));
+  const fillColor = state.nodeStyle === 'filled' ? 'black' : 'white';
+  const innerSep = fmtNum(state.tikzInnerSep);
+
+  const lines = [];
+  lines.push(`\\begin{tikzpicture}[scale=${fmtNum(state.tikzScale)}]`);
+
+  // Emit nodes top-to-bottom (left-to-right within each level)
+  const topDown = [...state.nodes].sort((a, b) => (b.y - a.y) || (a.x - b.x));
+  for (const n of topDown) {
+    const num = idToNum[n.id];
+    const anc = getAutoAnchor(n);
+    const lblText = formatTikzLabel(n);
+    const labelPart = state.showLabels ? `,label=${anc}:${formatTikzLabelValue(lblText)}` : '';
+    lines.push(`\t\\node[shape=circle,draw=black,fill=${fillColor},inner sep=${innerSep}pt${labelPart}] (${num}) at (${fmtNum(n.x)},${fmtNum(n.y)}) {};`);
+  }
+
+  // Decompose covering edges into clean edge-disjoint upward chains
+  const remEdges = state.edges
+    .filter(e => idToNum[e.from] && idToNum[e.to])
+    .map(e => ({ from: e.from, to: e.to, used: false }));
+
+  const outMap = {};
+  const inCount = {};
+  for (const n of state.nodes) { outMap[n.id] = []; inCount[n.id] = 0; }
+  for (const e of remEdges) {
+    outMap[e.from].push(e);
+    inCount[e.to]++;
+  }
+  // Sort outgoing edges left-to-right by destination x, then y
+  for (const list of Object.values(outMap)) {
+    list.sort((a, b) => {
+      const na = nodeById[a.to], nb = nodeById[b.to];
+      return (na.x - nb.x) || (na.y - nb.y);
+    });
+  }
+
+  const chains = [];
+  let remaining = remEdges.length;
+  while (remaining > 0) {
+    // Prefer a starting node with 0 remaining incoming edges (lowest y, leftmost x)
+    let startNode = null;
+    for (const n of bottomUp) {
+      const hasOut = outMap[n.id].some(e => !e.used);
+      if (hasOut && inCount[n.id] === 0) { startNode = n.id; break; }
+    }
+    if (!startNode) {
+      for (const n of bottomUp) {
+        if (outMap[n.id].some(e => !e.used)) { startNode = n.id; break; }
+      }
+    }
+    if (!startNode) break;
+
+    const chain = [startNode];
+    let cur = startNode;
+    while (true) {
+      const nextEdge = outMap[cur].find(e => !e.used);
+      if (!nextEdge) break;
+      nextEdge.used = true;
+      inCount[nextEdge.to]--;
+      remaining--;
+      cur = nextEdge.to;
+      chain.push(cur);
+    }
+    if (chain.length >= 2) chains.push(chain);
+  }
+
+  if (chains.length) {
+    lines.push(``);
+    for (const ch of chains) {
+      const pathStr = ch.map(id => `(${idToNum[id]})`).join(' -- ');
+      lines.push(`\t\\draw ${pathStr};`);
+    }
+  }
+  lines.push(`\\end{tikzpicture}`);
+  return lines.join('\n');
+}
+
+function updateTikzOutput() {
+  document.getElementById('tikzOutput').value = generateTikz();
+}
+
+// ==================== Unified Pointer / Touch / Pencil / Pinch Interactions ====================
+let dragState = null;
+const activePointers = new Map(); // pointerId -> { x, y }
+let pinchState = null;
+
+function startPinchIfTwo() {
+  if (activePointers.size !== 2) return;
+  // Cancel single-pointer node/pan drag cleanly when second finger lands
+  dragState = null;
+  const pts = [...activePointers.values()];
+  const rect = svg.getBoundingClientRect();
+  const mx = (pts[0].x + pts[1].x) / 2 - rect.left;
+  const my = (pts[0].y + pts[1].y) / 2 - rect.top;
+  const dist = Math.max(10, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
+  const worldMid = screenToWorld(mx, my);
+  pinchState = {
+    origDist: dist,
+    origZoom: state.view.zoom,
+    worldMid
+  };
+}
+
+function onNodePointerDown(ev, node) {
+  if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+  ev.stopPropagation();
+  activePointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+  if (activePointers.size === 2) {
+    startPinchIfTwo();
+    return;
+  }
+  if (activePointers.size > 2) return;
+
+  state.selectedEdge = null;
+
+  if (state.mode === 'addEdge') {
+    if (!state.edgeStartId) {
+      state.edgeStartId = node.id;
+      state.selectedId = node.id;
+      render();
+      toast(`เลือกจุดเริ่มต้น "${node.label}" — แตะ/คลิกจุดปลายทางเพื่อเชื่อมเส้น`);
+    } else if (state.edgeStartId !== node.id) {
+      pushHistory();
+      const exists = state.edges.some(e => e.from === state.edgeStartId && e.to === node.id);
+      if (!exists) {
+        state.edges.push({ from: state.edgeStartId, to: node.id });
+        toast(`เชื่อมเส้น ${state.edgeStartId} → ${node.id}`);
+      }
+      state.edgeStartId = null;
+      render();
+    } else {
+      state.edgeStartId = null;
+      render();
+    }
+    return;
+  }
+
+  state.selectedId = node.id;
+  dragState = {
+    type: 'node',
+    pointerId: ev.pointerId,
+    node,
+    startX: ev.clientX,
+    startY: ev.clientY,
+    moved: false,
+    ignoreMirror: ev.shiftKey
+  };
+  render();
+}
+
+svg.addEventListener('pointerdown', (ev) => {
+  if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+  activePointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+  if (activePointers.size === 2) {
+    startPinchIfTwo();
+    return;
+  }
+  if (activePointers.size > 2) return;
+
+  const rect = svg.getBoundingClientRect();
+  const w = screenToWorld(ev.clientX - rect.left, ev.clientY - rect.top);
+  state.selectedEdge = null;
+
+  if (state.mode === 'addNode') {
+    pushHistory();
+    const x = roundStep(w.x), y = roundStep(w.y);
+    const rawInput = document.getElementById('newNodeLabel').value.trim();
+    const mathChecked = document.getElementById('newNodeMath').checked;
+    let label, math;
+    if (rawInput) {
+      const parsed = parseRawLabel(rawInput, mathChecked);
+      label = parsed.label;
+      math = parsed.math;
+      document.getElementById('newNodeLabel').value = '';
+    } else {
+      label = `x_${state.nodes.length + 1}`;
+      math = mathChecked;
+    }
+    let id = label || `n${state.nodes.length + 1}`;
+    let suffix = 2;
+    while (state.nodes.some(n => n.id === id)) id = `${label}_${suffix++}`;
+    const n = { id, label, math, x, y, anchor: 'auto' };
+    state.nodes.push(n);
+    state.mirrorMap[id] = id;
+    state.selectedId = id;
+    render();
+    toast(`เพิ่มจุด ${formatTikzLabel(n)}`);
+    return;
+  }
+
+  state.selectedId = null;
+  state.edgeStartId = null;
+  dragState = {
+    type: 'pan',
+    pointerId: ev.pointerId,
+    startX: ev.clientX,
+    startY: ev.clientY,
+    origCx: state.view.cx,
+    origCy: state.view.cy
+  };
+  render();
+});
+
+window.addEventListener('pointermove', (ev) => {
+  if (activePointers.has(ev.pointerId)) {
+    activePointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+  }
+
+  const rect = svg.getBoundingClientRect();
+  const w = screenToWorld(ev.clientX - rect.left, ev.clientY - rect.top);
+  const coordEl = document.getElementById('statCoord');
+  if (coordEl) coordEl.textContent = `x: ${fmtNum(w.x)}, y: ${fmtNum(w.y)}`;
+
+  // 2-finger pinch-to-zoom & pan
+  if (pinchState && activePointers.size === 2) {
+    const pts = [...activePointers.values()];
+    const mx = (pts[0].x + pts[1].x) / 2 - rect.left;
+    const my = (pts[0].y + pts[1].y) / 2 - rect.top;
+    const dist = Math.max(10, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
+    const newZoom = Math.max(20, Math.min(260, pinchState.origZoom * (dist / pinchState.origDist)));
+    state.view.zoom = newZoom;
+    state.view.cx = pinchState.worldMid.x - (mx - rect.width / 2) / newZoom;
+    state.view.cy = pinchState.worldMid.y + (my - rect.height / 2) / newZoom;
+    render();
+    return;
+  }
+
+  if (!dragState || dragState.pointerId !== ev.pointerId) return;
+  if (dragState.type === 'pan') {
+    const dx = (ev.clientX - dragState.startX) / state.view.zoom;
+    const dy = (ev.clientY - dragState.startY) / state.view.zoom;
+    state.view.cx = dragState.origCx - dx;
+    state.view.cy = dragState.origCy + dy;
+    render();
+  } else if (dragState.type === 'node') {
+    if (!dragState.moved) {
+      if (Math.hypot(ev.clientX - dragState.startX, ev.clientY - dragState.startY) < 4) return;
+      dragState.moved = true;
+      pushHistory();
+    }
+    const n = dragState.node;
+    let nx = roundStep(w.x);
+    let ny = roundStep(w.y);
+    const useMirror = state.mirrorMode && !dragState.ignoreMirror && !ev.shiftKey;
+    const pid = state.mirrorMap[n.id];
+
+    if (useMirror && pid === n.id) {
+      n.x = 0;
+      n.y = ny;
+    } else if (useMirror && pid && pid !== n.id) {
+      n.x = nx;
+      n.y = ny;
+      const partner = state.nodes.find(m => m.id === pid);
+      if (partner) {
+        partner.x = -nx;
+        partner.y = ny;
+      }
+    } else {
+      n.x = nx;
+      n.y = ny;
+    }
+    render();
+  }
+});
+
+function handlePointerEnd(ev) {
+  activePointers.delete(ev.pointerId);
+  if (activePointers.size < 2) pinchState = null;
+  if (dragState && dragState.pointerId === ev.pointerId) dragState = null;
+}
+window.addEventListener('pointerup', handlePointerEnd);
+window.addEventListener('pointercancel', handlePointerEnd);
+
+svg.addEventListener('wheel', (ev) => {
+  ev.preventDefault();
+  const factor = ev.deltaY < 0 ? 1.09 : 0.92;
+  state.view.zoom = Math.max(20, Math.min(260, state.view.zoom * factor));
+  render();
+}, { passive: false });
+
+window.addEventListener('keydown', (ev) => {
+  if (ev.target.tagName === 'INPUT' || ev.target.tagName === 'TEXTAREA') return;
+  if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'z') {
+    ev.preventDefault();
+    if (ev.shiftKey) redo(); else undo();
+  }
+  if (ev.key === 'Delete' || ev.key === 'Backspace') {
+    if (state.selectedId) deleteSelectedNode();
+    else if (state.selectedEdge) deleteSelectedEdge();
+  }
+});
+
+function deleteSelectedEdge() {
+  if (!state.selectedEdge) return;
+  pushHistory();
+  state.edges = state.edges.filter(x => !(x.from === state.selectedEdge.from && x.to === state.selectedEdge.to));
+  state.selectedEdge = null;
+  render();
+  toast('ลบเส้นเชื่อมแล้ว');
+}
+
+function deleteSelectedNode() {
+  if (!state.selectedId) return;
+  pushHistory();
+  const id = state.selectedId;
+  state.nodes = state.nodes.filter(n => n.id !== id);
+  state.edges = state.edges.filter(e => e.from !== id && e.to !== id);
+  delete state.mirrorMap[id];
+  for (const k of Object.keys(state.mirrorMap)) {
+    if (state.mirrorMap[k] === id) state.mirrorMap[k] = k;
+  }
+  state.selectedId = null;
+  render();
+}
+
+// ==================== Export SVG / PNG ====================
+function buildCleanSvgString() {
+  const pad = 0.9;
+  const xs = state.nodes.map(n => n.x);
+  const ys = state.nodes.map(n => n.y);
+  const minX = Math.min(...xs) - pad, maxX = Math.max(...xs) + pad;
+  const minY = Math.min(...ys) - pad, maxY = Math.max(...ys) + pad;
+  const scale = 72;
+  const W = (maxX - minX) * scale;
+  const H = (maxY - minY) * scale;
+  const mapX = x => (x - minX) * scale;
+  const mapY = y => (maxY - y) * scale;
+
+  const nodeById = Object.fromEntries(state.nodes.map(n => [n.id, n]));
+  let out = `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(W)}" height="${Math.round(H)}" viewBox="0 0 ${W.toFixed(1)} ${H.toFixed(1)}">\n`;
+  out += `  <rect width="100%" height="100%" fill="#ffffff"/>\n`;
+  for (const e of state.edges) {
+    const u = nodeById[e.from], v = nodeById[e.to];
+    if (!u || !v) continue;
+    out += `  <line x1="${mapX(u.x).toFixed(1)}" y1="${mapY(u.y).toFixed(1)}" x2="${mapX(v.x).toFixed(1)}" y2="${mapY(v.y).toFixed(1)}" stroke="#000000" stroke-width="1.2"/>\n`;
+  }
+  const r = 4.2;
+  for (const n of state.nodes) {
+    const cx = mapX(n.x), cy = mapY(n.y);
+    const fill = state.nodeStyle === 'filled' ? '#000000' : '#ffffff';
+    out += `  <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${r}" fill="${fill}" stroke="#000000" stroke-width="1.3"/>\n`;
+    if (state.showLabels) {
+      const off = anchorOffset(getAutoAnchor(n), r);
+      const disp = formatCanvasLabel(n);
+      let inner = escapeXml(disp);
+      if (n.math) {
+        const parts = disp.match(/[A-Za-zα-ωΑ-Ω]+|[^A-Za-zα-ωΑ-Ω]+/g) || [disp];
+        inner = parts.map(p => /^[A-Za-zα-ωΑ-Ω]+$/.test(p) ? `<tspan font-style="italic">${escapeXml(p)}</tspan>` : escapeXml(p)).join('');
+      }
+      out += `  <text x="${(cx + off.dx).toFixed(1)}" y="${(cy + off.dy).toFixed(1)}" text-anchor="${off.ta}" font-family="STIXGeneral, Times New Roman, Times, serif" font-size="15" fill="#000000">${inner}</text>\n`;
+    }
+  }
+  out += `</svg>`;
+  return { svgStr: out, width: Math.round(W), height: Math.round(H) };
+}
+
+function escapeXml(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url);
+}
+
+// ==================== Toast ====================
+let toastTimer = null;
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+}
+
+// ==================== Load Data ====================
+function loadGraph(data, shouldLayout = false) {
+  state.nodes = data.nodes.map(n => ({
+    ...n,
+    math: !!n.math,
+    anchor: n.anchor || 'auto'
+  }));
+  state.edges = data.edges.map(e => ({ ...e }));
+  state.selectedId = null;
+  state.edgeStartId = null;
+  if (data.mirrorMap) {
+    state.mirrorMap = { ...data.mirrorMap };
+  } else {
+    detectSymmetry();
+  }
+  if (shouldLayout) {
+    runCurrentLayout();
+  } else {
+    fitView();
+    pushHistory();
+    render();
+  }
+}
+
+// ==================== Wire Up UI ====================
+document.getElementById('presetSelect').addEventListener('change', (ev) => {
+  const v = ev.target.value;
+  const presets = { F4: getPresetF4, F3: getPresetF3, M3: getPresetM3, N5: getPresetN5, B3: getPresetB3 };
+  if (presets[v]) {
+    loadGraph(presets[v](), false);
+    toast(`โหลดตัวอย่าง ${v} แล้ว`);
+  }
+});
+
+function toggleMirrorMode() {
+  state.mirrorMode = !state.mirrorMode;
+  const btn = document.getElementById('btnMirror');
+  if (btn) {
+    btn.textContent = state.mirrorMode ? '⇄ สมมาตร' : '⇄ อิสระ';
+    btn.classList.toggle('mirror-active', state.mirrorMode);
+  }
+  const dockM = document.getElementById('dockMirror');
+  if (dockM) {
+    dockM.classList.toggle('dock-mirror', state.mirrorMode);
+    const lbl = dockM.querySelector('span:last-child');
+    if (lbl) lbl.textContent = state.mirrorMode ? 'สมมาตร' : 'อิสระ';
+  }
+  render();
+}
+document.getElementById('btnMirror').addEventListener('click', toggleMirrorMode);
+
+document.getElementById('btnAutoLayout').addEventListener('click', freeseSymmetricLayout);
+document.getElementById('btnCompactLayout').addEventListener('click', compactColumnsLayout);
+document.getElementById('btnTransRed').addEventListener('click', transitiveReduction);
+document.getElementById('btnUndo').addEventListener('click', undo);
+document.getElementById('btnRedo').addEventListener('click', redo);
+
+document.getElementById('layoutMode').addEventListener('change', (e) => {
+  state.layoutMode = e.target.value;
+  runCurrentLayout();
+});
+
+document.getElementById('rankMode').addEventListener('change', (e) => {
+  state.rankMode = e.target.value;
+  runCurrentLayout();
+});
+
+document.getElementById('btnRedetectSym').addEventListener('click', () => {
+  detectSymmetry();
+  render();
+  let pairs = 0;
+  for (const [a, b] of Object.entries(state.mirrorMap)) if (a < b && state.mirrorMap[b] === a) pairs++;
+  toast(`พบคู่สมมาตร (Automorphism) ${pairs} คู่`);
+});
+
+function scaleGraph(sx, sy) {
+  if (!state.nodes.length) return;
+  pushHistory();
+  const minY = Math.min(...state.nodes.map(n => n.y));
+  for (const n of state.nodes) {
+    n.x = Math.round((n.x * sx) * 100) / 100;
+    n.y = Math.round((minY + (n.y - minY) * sy) * 100) / 100;
+  }
+  // Preserve exact mirror symmetry after scaling
+  if (state.mirrorMode) {
+    const byId = Object.fromEntries(state.nodes.map(n => [n.id, n]));
+    for (const [id, pid] of Object.entries(state.mirrorMap)) {
+      if (id < pid && byId[id] && byId[pid]) {
+        byId[pid].x = -byId[id].x;
+        byId[pid].y = byId[id].y;
+      }
+    }
+  }
+  fitView();
+  render();
+}
+document.getElementById('btnWider').addEventListener('click', () => scaleGraph(1.2, 1));
+document.getElementById('btnNarrower').addEventListener('click', () => scaleGraph(1 / 1.2, 1));
+document.getElementById('btnTaller').addEventListener('click', () => scaleGraph(1, 1.2));
+document.getElementById('btnShorter').addEventListener('click', () => scaleGraph(1, 1 / 1.2));
+
+// Modes
+function setMode(m) {
+  state.mode = m;
+  state.edgeStartId = null;
+  document.getElementById('modeSelect').classList.toggle('active', m === 'select');
+  document.getElementById('modeAddNode').classList.toggle('active', m === 'addNode');
+  document.getElementById('modeAddEdge').classList.toggle('active', m === 'addEdge');
+  document.getElementById('addNodeBox').classList.toggle('visible', m === 'addNode');
+  const hints = {
+    select: 'คลิกแล้วลากจุดเพื่อจัดตำแหน่ง (กด Shift เพื่อขยับทีละจุด, ดับเบิลคลิกที่เส้นเพื่อลบเส้น)',
+    addNode: 'ตั้งชื่อจุดและเลือกว่าครอบ $...$ หรือไม่ แล้วคลิกวางบนแผนภาพ',
+    addEdge: 'คลิกจุดล่างแล้วคลิกจุดบนเพื่อเชื่อมเส้นปกคลุม'
+  };
+  document.getElementById('modeHint').textContent = hints[m];
+  render();
+}
+document.getElementById('modeSelect').addEventListener('click', () => setMode('select'));
+document.getElementById('modeAddNode').addEventListener('click', () => setMode('addNode'));
+document.getElementById('modeAddEdge').addEventListener('click', () => setMode('addEdge'));
+
+// Settings
+document.getElementById('chkSnap').addEventListener('change', e => { state.snap = e.target.checked; });
+document.getElementById('gridStep').addEventListener('change', e => { state.gridStep = parseFloat(e.target.value); render(); });
+document.getElementById('chkShowAxis').addEventListener('change', e => { state.showAxis = e.target.checked; render(); });
+document.getElementById('chkShowGrid').addEventListener('change', e => { state.showGrid = e.target.checked; render(); });
+document.getElementById('chkShowLabels').addEventListener('change', e => { state.showLabels = e.target.checked; render(); });
+document.getElementById('nodeStyle').addEventListener('change', e => { state.nodeStyle = e.target.value; render(); });
+document.getElementById('tikzScale').addEventListener('input', e => { state.tikzScale = parseFloat(e.target.value) || 1; updateTikzOutput(); });
+document.getElementById('tikzInnerSep').addEventListener('input', e => { state.tikzInnerSep = parseFloat(e.target.value) || 1.5; updateTikzOutput(); });
+
+document.getElementById('btnMathAllOn').addEventListener('click', () => {
+  pushHistory();
+  for (const n of state.nodes) n.math = true;
+  render();
+  toast('ครอบ $...$ ให้ทุกจุดแล้ว');
+});
+document.getElementById('btnMathAllOff').addEventListener('click', () => {
+  pushHistory();
+  for (const n of state.nodes) n.math = false;
+  render();
+  toast('เอา $...$ ออกจากทุกจุดแล้ว');
+});
+
+// Selected Node Controls
+document.getElementById('selLabel').addEventListener('input', e => {
+  const n = state.nodes.find(x => x.id === state.selectedId);
+  if (!n) return;
+  const val = e.target.value;
+  if (val.length >= 2 && val.startsWith('$') && val.endsWith('$')) {
+    n.label = val.slice(1, -1);
+    n.math = true;
+    document.getElementById('selMath').checked = true;
+  } else {
+    n.label = val;
+  }
+  render();
+});
+document.getElementById('selMath').addEventListener('change', e => {
+  const n = state.nodes.find(x => x.id === state.selectedId);
+  if (!n) return;
+  pushHistory();
+  n.math = e.target.checked;
+  render();
+});
+document.getElementById('selX').addEventListener('change', e => {
+  const n = state.nodes.find(x => x.id === state.selectedId);
+  if (!n) return;
+  pushHistory();
+  const val = parseFloat(e.target.value) || 0;
+  const pid = state.mirrorMap[n.id];
+  if (state.mirrorMode && pid === n.id) {
+    n.x = 0;
+  } else {
+    n.x = val;
+    if (state.mirrorMode && pid && pid !== n.id) {
+      const p = state.nodes.find(m => m.id === pid);
+      if (p) p.x = -val;
+    }
+  }
+  render();
+});
+document.getElementById('selY').addEventListener('change', e => {
+  const n = state.nodes.find(x => x.id === state.selectedId);
+  if (!n) return;
+  pushHistory();
+  const val = parseFloat(e.target.value) || 0;
+  n.y = val;
+  const pid = state.mirrorMap[n.id];
+  if (state.mirrorMode && pid && pid !== n.id) {
+    const p = state.nodes.find(m => m.id === pid);
+    if (p) p.y = val;
+  }
+  render();
+});
+document.getElementById('selPartner').addEventListener('change', e => {
+  const id = state.selectedId;
+  const newPid = e.target.value;
+  if (!id) return;
+  pushHistory();
+  const oldPid = state.mirrorMap[id];
+  if (oldPid && oldPid !== id) state.mirrorMap[oldPid] = oldPid;
+  const oldOfNew = state.mirrorMap[newPid];
+  if (oldOfNew && oldOfNew !== newPid) state.mirrorMap[oldOfNew] = oldOfNew;
+  state.mirrorMap[id] = newPid;
+  state.mirrorMap[newPid] = id;
+  render();
+});
+document.querySelectorAll('#anchorGrid button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const n = state.nodes.find(x => x.id === state.selectedId);
+    if (!n) return;
+    pushHistory();
+    n.anchor = btn.dataset.pos;
+    const pid = state.mirrorMap[n.id];
+    if (state.mirrorMode && pid && pid !== n.id) {
+      const p = state.nodes.find(m => m.id === pid);
+      if (p) p.anchor = mirrorAnchor(btn.dataset.pos);
+    }
+    render();
+  });
+});
+document.getElementById('btnDeleteNode').addEventListener('click', deleteSelectedNode);
+
+// Copy & Export (with Safari file:// fallback + visual button feedback)
+document.getElementById('btnCopyTikz').addEventListener('click', () => {
+  const btn = document.getElementById('btnCopyTikz');
+  const ta = document.getElementById('tikzOutput');
+  const code = generateTikz();
+  ta.value = code;
+  const onSuccess = () => {
+    toast('คัดลอกโค้ด LaTeX (TikZ) ลงคลิปบอร์ดแล้ว!');
+    btn.textContent = '✓ Copied!';
+    setTimeout(() => { btn.textContent = '📋 Copy'; }, 1500);
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(code).then(onSuccess).catch(() => {
+      ta.focus();
+      ta.select();
+      document.execCommand('copy');
+      onSuccess();
+    });
+  } else {
+    ta.focus();
+    ta.select();
+    document.execCommand('copy');
+    onSuccess();
+  }
+});
+document.getElementById('btnDownloadTex').addEventListener('click', () => {
+  const code = generateTikz();
+  downloadBlob(new Blob([code], { type: 'text/plain;charset=utf-8' }), 'poset_diagram.tex');
+});
+document.getElementById('btnExportSvg').addEventListener('click', () => {
+  const { svgStr } = buildCleanSvgString();
+  downloadBlob(new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' }), 'poset_diagram.svg');
+  toast('บันทึกไฟล์ SVG แล้ว');
+});
+document.getElementById('btnExportPng').addEventListener('click', () => {
+  const { svgStr, width, height } = buildCleanSvgString();
+  const img = new Image();
+  const blob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  img.onload = () => {
+    const c = document.createElement('canvas');
+    c.width = width * 2; c.height = height * 2;
+    const ctx = c.getContext('2d');
+    ctx.scale(2, 2);
+    ctx.drawImage(img, 0, 0);
+    URL.revokeObjectURL(url);
+    c.toBlob(b => {
+      downloadBlob(b, 'poset_diagram.png');
+      toast('บันทึกไฟล์ PNG (2x) แล้ว');
+    });
+  };
+  img.src = url;
+});
+
+// Save / Open / Import
+document.getElementById('btnSaveJson').addEventListener('click', () => {
+  const payload = JSON.stringify({
+    nodes: state.nodes,
+    edges: state.edges,
+    mirrorMap: state.mirrorMap
+  }, null, 2);
+  downloadBlob(new Blob([payload], { type: 'application/json' }), 'poset_layout.json');
+  toast('บันทึกไฟล์ JSON แล้ว');
+});
+
+document.getElementById('btnOpenFile').addEventListener('click', () => {
+  document.getElementById('fileInput').click();
+});
+document.getElementById('fileInput').addEventListener('change', (ev) => {
+  const f = ev.target.files[0];
+  if (!f) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const parsed = parseInputText(reader.result);
+      loadGraph(parsed, !!parsed.needsLayout);
+      toast(`เปิดไฟล์ ${f.name} เรียบร้อยแล้ว`);
+    } catch (err) {
+      alert('ไม่สามารถอ่านไฟล์ได้: ' + err.message);
+    }
+  };
+  reader.readAsText(f);
+  ev.target.value = '';
+});
+
+const modal = document.getElementById('importModal');
+document.getElementById('btnImport').addEventListener('click', () => modal.classList.add('open'));
+document.getElementById('btnCancelImport').addEventListener('click', () => modal.classList.remove('open'));
+document.getElementById('btnConfirmImport').addEventListener('click', () => {
+  try {
+    const parsed = parseInputText(document.getElementById('importText').value);
+    loadGraph(parsed, !!parsed.needsLayout);
+    modal.classList.remove('open');
+    toast('นำเข้าและจัดตำแหน่งแบบ Freese สมมาตรแล้ว');
+  } catch (err) {
+    alert('รูปแบบข้อมูลไม่ถูกต้อง: ' + err.message);
+  }
+});
+
+// Responsive Drawers, Bottom Dock, Zoom Controls & Edge Delete
+let activeDrawer = null; // 'left' | 'right' | null
+function setDrawer(side) {
+  activeDrawer = (activeDrawer === side) ? null : side;
+  const left = document.getElementById('leftDrawer');
+  const right = document.getElementById('rightDrawer');
+  const scrim = document.getElementById('drawerScrim');
+  if (left) left.classList.toggle('drawer-open', activeDrawer === 'left');
+  if (right) right.classList.toggle('drawer-open', activeDrawer === 'right');
+  if (scrim) scrim.classList.toggle('open', activeDrawer !== null);
+  const dTools = document.getElementById('dockTools');
+  const dTikz = document.getElementById('dockTikz');
+  if (dTools) dTools.classList.toggle('dock-active', activeDrawer === 'left');
+  if (dTikz) dTikz.classList.toggle('dock-active', activeDrawer === 'right');
+}
+document.getElementById('drawerScrim').addEventListener('click', () => setDrawer(null));
+document.getElementById('btnCloseLeft').addEventListener('click', () => setDrawer(null));
+document.getElementById('btnCloseRight').addEventListener('click', () => setDrawer(null));
+document.getElementById('dockTools').addEventListener('click', () => setDrawer('left'));
+document.getElementById('dockTikz').addEventListener('click', () => setDrawer('right'));
+document.getElementById('dockMirror').addEventListener('click', toggleMirrorMode);
+document.getElementById('dockFreese').addEventListener('click', () => { setDrawer(null); freeseSymmetricLayout(); });
+document.getElementById('dockCompact').addEventListener('click', () => { setDrawer(null); compactColumnsLayout(); });
+
+document.getElementById('btnMobileOpen').addEventListener('click', () => { setDrawer(null); document.getElementById('fileInput').click(); });
+document.getElementById('btnMobileSave').addEventListener('click', () => { document.getElementById('btnSaveJson').click(); });
+document.getElementById('btnMobileSvg').addEventListener('click', () => { document.getElementById('btnExportSvg').click(); });
+document.getElementById('btnMobilePng').addEventListener('click', () => { document.getElementById('btnExportPng').click(); });
+document.getElementById('btnMobileHasse').addEventListener('click', () => { setDrawer(null); transitiveReduction(); });
+
+document.getElementById('btnZoomIn').addEventListener('click', () => {
+  state.view.zoom = Math.min(260, state.view.zoom * 1.2);
+  render();
+});
+document.getElementById('btnZoomOut').addEventListener('click', () => {
+  state.view.zoom = Math.max(20, state.view.zoom / 1.2);
+  render();
+});
+document.getElementById('btnZoomFit').addEventListener('click', () => {
+  fitView();
+  render();
+});
+document.getElementById('btnDeleteEdge').addEventListener('click', deleteSelectedEdge);
+
+// Show "← Research" link when hosted on web (http/https)
+if (typeof location !== 'undefined' && /^https?:/.test(location.protocol)) {
+  const backLink = document.getElementById('backResearchLink');
+  if (backLink) backLink.classList.add('visible');
+}
+
+// Init
+window.addEventListener('resize', () => {
+  if (window.innerWidth > 1080 && activeDrawer) setDrawer(null);
+  render();
+});
+syncLayoutModeUI();
+loadGraph(getPresetF4(), false);
+</script>
+</body>
+</html>
