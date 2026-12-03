@@ -3806,7 +3806,7 @@ function generateStyleFile(st) {
       b.add('\\setbeamertemplate{frametitle}{%');
       b.add('  \\vspace*{0.45em}%');
       b.add(`  \\begin{beamercolorbox}[wd=\\textwidth, sep=0pt, ${st.frametitleAlign === 'center' ? 'center' : 'left'}]{frametitle}`);
-      b.add('    \\usebeamerfont{frametitle}\\insertframetitle%');
+      b.add('    \\usebeamerfont{frametitle}\\linespread{1.05}\\selectfont\\insertframetitle%');
       b.add('    \\ifx\\insertframesubtitle\\@empty\\else\\\\[0.15em]{\\usebeamerfont{framesubtitle}\\usebeamercolor[fg]{framesubtitle}\\insertframesubtitle}\\fi%');
       b.add('  \\end{beamercolorbox}%');
       b.add('  \\par\\vspace{0.25em}%');
@@ -3821,7 +3821,7 @@ function generateStyleFile(st) {
       b.add('  \\hspace*{-\\beamer@leftmargin}%');
       b.add('  \\begin{tikzpicture}');
       b.add(`    \\node[shade, left color=maincolor, right color=minorcolor, text=onmaincolor, minimum width=\\paperwidth, text width=\\dimexpr\\paperwidth-${(2 * st.marginCm).toFixed(1)}cm\\relax, inner ysep=0.55em, inner xsep=${st.marginCm.toFixed(1)}cm, align=${st.frametitleAlign === 'center' ? 'center' : 'left'}] {%`);
-      b.add('      \\usebeamerfont{frametitle}\\insertframetitle%');
+      b.add('      \\usebeamerfont{frametitle}\\linespread{1.05}\\selectfont\\insertframetitle%');
       b.add('      \\ifx\\insertframesubtitle\\@empty\\else\\\\{\\footnotesize\\insertframesubtitle}\\fi%');
       b.add('    };');
       b.add('  \\end{tikzpicture}%');
@@ -3829,15 +3829,24 @@ function generateStyleFile(st) {
       b.add('\\makeatother');
     } else {
       b.add('\\setbeamercolor{frametitle}{fg=onmaincolor, bg=maincolor}');
-      if (Math.abs(st.marginCm - 1.0) > 0.01) {
-        const mStr = `${st.marginCm.toFixed(1)}cm`;
+      const needsBalancedBanner =
+        st.compiler === 'xelatex' ||
+        st.theme === 'default' ||
+        Math.abs(st.marginCm - 1.0) > 0.01 ||
+        st.lineSpread > 1.01;
+      if (needsBalancedBanner) {
+        const isCenter = st.frametitleAlign === 'center';
+        const lSkip = isCenter ? '\\beamer@leftmargin plus1fill' : '\\beamer@leftmargin';
+        const rSkip = isCenter ? '\\beamer@rightmargin plus1fill' : '\\beamer@rightmargin plus1fil';
         b.add('\\makeatletter');
         b.add('\\setbeamertemplate{frametitle}{%');
         b.add('  \\nointerlineskip%');
-        b.add(`  \\begin{beamercolorbox}[wd=\\paperwidth, sep=0pt, leftskip=${mStr}, rightskip=${mStr}${st.frametitleAlign === 'center' ? ', center' : ''}]{frametitle}`);
-        b.add('    \\vskip0.45em\\usebeamerfont{frametitle}\\insertframetitle%');
+        b.add(`  \\begin{beamercolorbox}[wd=\\dimexpr\\textwidth+\\beamer@leftmargin+\\beamer@rightmargin\\relax, vmode, sep=0pt, leftskip=${lSkip}, rightskip=${rSkip}]{frametitle}`);
+        b.add('    \\usebeamerfont{frametitle}\\linespread{1.05}\\selectfont%');
+        b.add('    \\vskip0.55em%');
+        b.add('    \\leavevmode\\insertframetitle%');
         b.add('    \\ifx\\insertframesubtitle\\@empty\\else\\\\[0.15em]{\\usebeamerfont{framesubtitle}\\usebeamercolor[fg]{framesubtitle}\\insertframesubtitle}\\fi%');
-        b.add('    \\par\\vskip0.45em');
+        b.add('    \\par\\vskip0.55em%');
         b.add('  \\end{beamercolorbox}%');
         b.add('}');
         b.add('\\makeatother');
@@ -4148,11 +4157,11 @@ function generatePresentationFile(st, inlineStyleCode = null) {
       const mBan = `${st.marginCm.toFixed(1)}cm`;
       b.add('  \\vspace*{-0.6em}');
       b.add('  \\makebox[\\textwidth][c]{%');
-      b.add(`    \\begin{beamercolorbox}[wd=\\paperwidth, sep=0pt, leftskip=${mBan}, rightskip=${mBan}]{title}`);
+      b.add(`    \\begin{beamercolorbox}[wd=\\paperwidth, vmode, sep=0pt, leftskip=${mBan}, rightskip=${mBan} plus1fil]{title}`);
       b.add('      \\vskip1.2em');
-      b.add('      {\\usebeamerfont{title}\\inserttitle\\par}');
+      b.add('      \\leavevmode{\\usebeamerfont{title}\\linespread{1.1}\\selectfont\\inserttitle\\par}');
       if (hasTitleSub) {
-        b.add('      \\vspace{0.25cm}{\\usebeamerfont{subtitle}\\insertsubtitle\\par}');
+        b.add('      \\vspace{0.25cm}\\leavevmode{\\usebeamerfont{subtitle}\\insertsubtitle\\par}');
       }
       b.add('      \\vskip1.2em');
       b.add('    \\end{beamercolorbox}%');
