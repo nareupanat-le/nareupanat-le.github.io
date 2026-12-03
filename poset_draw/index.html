@@ -1380,10 +1380,12 @@ function computeLayoutMeta() {
   const info = analyzePoset();
   const { n, idxOf, up, down, adjMat, leq, height, depth, filterSize, idealSize, maxH } = info;
   const partner = new Int32Array(n);
-  let swappedPairCount = 0;
   for (let i = 0; i < n; i++) {
     const pid = state.mirrorMap[state.nodes[i].id];
     partner[i] = (pid && idxOf[pid] !== undefined) ? idxOf[pid] : i;
+  }
+  let swappedPairCount = 0;
+  for (let i = 0; i < n; i++) {
     if (i < partner[i] && partner[partner[i]] === i) swappedPairCount++;
   }
   const hasSymmetry = swappedPairCount > 0;
@@ -1727,9 +1729,51 @@ function freeseSymmetricLayout() {
   }
 
   if (useMirrorSym && pairList.length) {
+    // 1. Align initial pair polarity along covering edges (eliminates 180-degree 2D twists)
+    const aligned = new Uint8Array(pairList.length);
+    const pairOfNode = new Int32Array(n).fill(-1);
+    pairList.forEach(([L, R], idx) => { pairOfNode[L] = idx; pairOfNode[R] = idx; });
+    const { adjMat } = info;
+    for (let seed = 0; seed < pairList.length; seed++) {
+      if (aligned[seed]) continue;
+      aligned[seed] = 1;
+      const queue = [seed];
+      while (queue.length) {
+        const cur = queue.shift();
+        const [cL, cR] = pairList[cur];
+        const sgnCur = Math.sign(x[cL]) || -1;
+        for (let nxt = 0; nxt < pairList.length; nxt++) {
+          if (aligned[nxt]) continue;
+          const [nL, nR] = pairList[nxt];
+          const same = (adjMat[cL][nL] || adjMat[nL][cL] ? 1 : 0) + (adjMat[cR][nR] || adjMat[nR][cR] ? 1 : 0);
+          const opp  = (adjMat[cL][nR] || adjMat[nR][cL] ? 1 : 0) + (adjMat[cR][nL] || adjMat[nL][cR] ? 1 : 0);
+          if (same === 0 && opp === 0) continue;
+          const desiredSgn = (opp > same) ? -sgnCur : sgnCur;
+          if ((Math.sign(x[nL]) || -1) !== desiredSgn) {
+            const t = x[nL]; x[nL] = x[nR]; x[nR] = t;
+          }
+          aligned[nxt] = 1;
+          queue.push(nxt);
+        }
+      }
+    }
+
+    // 2. Refine initial x^(0) ordering: single-pair flips, level-suffix flips, and same-level swaps
     let bestC = evalCrossings();
     for (let pass = 0; pass < 4; pass++) {
       let imp = false;
+      for (let lvl = 1; lvl < pairsByLevel.length; lvl++) {
+        for (let k = lvl; k < pairsByLevel.length; k++) {
+          for (const [L, R] of pairsByLevel[k]) { const t = x[L]; x[L] = x[R]; x[R] = t; }
+        }
+        const c = evalCrossings();
+        if (c < bestC) { bestC = c; imp = true; }
+        else {
+          for (let k = lvl; k < pairsByLevel.length; k++) {
+            for (const [L, R] of pairsByLevel[k]) { const t = x[L]; x[L] = x[R]; x[R] = t; }
+          }
+        }
+      }
       for (const [L, R] of pairList) {
         const t = x[L]; x[L] = x[R]; x[R] = t;
         const c = evalCrossings();
@@ -2193,6 +2237,8 @@ function compactColumnsLayout() {
   const meta = computeLayoutMeta();
   const { info, partner, hasSymmetry, tau, hasSelfDual, isBottleneck, y, levelsMap, levelKeys, edgesIdx } = meta;
   const { n, up, down, adjMat, leq, maxH } = info;
+  const useMirrorSym = state.mirrorMode && hasSymmetry;
+  const useSelfDual = state.mirrorMode && !useMirrorSym && hasSelfDual;
 
   const x = new Float64Array(n);
   const axisLocked = new Uint8Array(n);
@@ -2210,9 +2256,10 @@ function compactColumnsLayout() {
 
   // Step 1: Build clean initial left-to-right ordering per level
   const levelOrders = new Map();
+  const symPairs = []; // { key, leftIdx, rightIdx } references into levelOrders
   for (const key of levelKeys) {
     const row = [...levelsMap.get(key)];
-    if (hasSymmetry) {
+    if (useMirrorSym) {
       // Arrange symmetrically: left half, fixed center, right half (mirror of left)
       const seen = new Set();
       const left = [], center = [], right = [];
@@ -2228,14 +2275,66 @@ function compactColumnsLayout() {
           seen.add(i); seen.add(p);
         }
       }
-      levelOrders.set(key, [...left, ...center, ...right]);
+      const ordered = [...left, ...center, ...right];
+      levelOrders.set(key, ordered);
+      for (let k = 0; k < left.length; k++) {
+        symPairs.push({ key, li: k, ri: ordered.length - 1 - k });
+      }
     } else {
-      // Sort by existing x (or degree/label) so chains align naturally
+      // Sort by existing x (or label) so chains align naturally
       row.sort((a, b) => {
         if (Math.abs(state.nodes[a].x - state.nodes[b].x) > 0.1) return state.nodes[a].x - state.nodes[b].x;
         return state.nodes[a].label.localeCompare(state.nodes[b].label);
       });
       levelOrders.set(key, row);
+    }
+  }
+
+  // Align symmetric pair polarity along covering edges (prevents 180-degree twists!)
+  if (useMirrorSym && symPairs.length) {
+    const aligned = new Uint8Array(symPairs.length);
+    for (let seed = 0; seed < symPairs.length; seed++) {
+      if (aligned[seed]) continue;
+      aligned[seed] = 1;
+      const queue = [seed];
+      while (queue.length) {
+        const cur = queue.shift();
+        const curRow = levelOrders.get(symPairs[cur].key);
+        const cL = curRow[symPairs[cur].li], cR = curRow[symPairs[cur].ri];
+        for (let nxt = 0; nxt < symPairs.length; nxt++) {
+          if (aligned[nxt]) continue;
+          const nxtRow = levelOrders.get(symPairs[nxt].key);
+          const nL = nxtRow[symPairs[nxt].li], nR = nxtRow[symPairs[nxt].ri];
+          const same = (adjMat[cL][nL] || adjMat[nL][cL] ? 1 : 0) + (adjMat[cR][nR] || adjMat[nR][cR] ? 1 : 0);
+          const opp  = (adjMat[cL][nR] || adjMat[nR][cL] ? 1 : 0) + (adjMat[cR][nL] || adjMat[nL][cR] ? 1 : 0);
+          if (same === 0 && opp === 0) continue;
+          if (opp > same) {
+            nxtRow[symPairs[nxt].li] = nR;
+            nxtRow[symPairs[nxt].ri] = nL;
+          }
+          aligned[nxt] = 1;
+          queue.push(nxt);
+        }
+      }
+    }
+  }
+
+  // Align self-dual upper levels to match lower dual partner order via tau
+  if (useSelfDual) {
+    const alignedKeys = new Set();
+    for (const key of levelKeys) {
+      if (alignedKeys.has(key)) continue;
+      const row = levelOrders.get(key);
+      if (row.length < 2) continue;
+      const dualKey = Math.round(y[tau[row[0]]] * 1000);
+      if (dualKey !== key && row.every(u => Math.round(y[tau[u]] * 1000) === dualKey)) {
+        const dualRow = levelOrders.get(dualKey);
+        if (dualRow && dualRow.length === row.length) {
+          levelOrders.set(dualKey, row.map(u => tau[u]));
+          alignedKeys.add(key);
+          alignedKeys.add(dualKey);
+        }
+      }
     }
   }
 
@@ -2247,7 +2346,7 @@ function compactColumnsLayout() {
       const m = row.length;
       if (m === 1) {
         const u = row[0];
-        if (isBottleneck[u] || (hasSymmetry && partner[u] === u)) {
+        if (isBottleneck[u] || (useMirrorSym && partner[u] === u)) {
           axisLocked[u] = 1;
           x[u] = 0;
         } else {
@@ -2267,7 +2366,7 @@ function compactColumnsLayout() {
         for (let k = 0; k < m; k++) {
           const u = row[k];
           x[u] = Math.round(((k - (m - 1) / 2) * step) * 100) / 100;
-          if (hasSymmetry && partner[u] === u && Math.abs(x[u]) < 0.05) axisLocked[u] = 1;
+          if (useMirrorSym && partner[u] === u && Math.abs(x[u]) < 0.05) axisLocked[u] = 1;
         }
       }
     }
@@ -2309,12 +2408,25 @@ function compactColumnsLayout() {
   let bestScore = evalCompactScore();
   for (let pass = 0; pass < 6; pass++) {
     let improved = false;
+    // Try level-suffix simultaneous reversal (eliminates coupled multi-level 180-degree twists)
+    if (useMirrorSym) {
+      for (let lvl = 1; lvl < levelKeys.length; lvl++) {
+        for (let l = lvl; l < levelKeys.length; l++) levelOrders.get(levelKeys[l]).reverse();
+        assignColumnsFromOrders();
+        const sc = evalCompactScore();
+        if (sc + 1e-4 < bestScore) { bestScore = sc; improved = true; }
+        else {
+          for (let l = lvl; l < levelKeys.length; l++) levelOrders.get(levelKeys[l]).reverse();
+          assignColumnsFromOrders();
+        }
+      }
+    }
     for (const key of levelKeys) {
       const row = levelOrders.get(key);
       const m = row.length;
       if (m < 2) continue;
 
-      if (hasSymmetry) {
+      if (useMirrorSym) {
         // Try flipping any symmetric pair (k <-> m-1-k) or swapping adjacent slots on left half
         const half = Math.floor(m / 2);
         for (let k = 0; k < half; k++) {
@@ -2345,7 +2457,7 @@ function compactColumnsLayout() {
             const u = row[a], v = row[b];
             row[a] = v; row[b] = u;
             let dualRow = null, da = -1, db = -1;
-            if (hasSelfDual) {
+            if (useSelfDual) {
               const tu = tau[u], tv = tau[v];
               const dKey = Math.round(y[tu] * 1000);
               if (dKey !== key && dKey === Math.round(y[tv] * 1000)) {
@@ -2374,7 +2486,7 @@ function compactColumnsLayout() {
     if (!improved) break;
   }
 
-  finalizeLayoutPostPass(meta, x, axisLocked, 'จัดแบบ Compact Columns ');
+  finalizeLayoutPostPass(meta, x, axisLocked, 'จัดแบบ Compact Columns ', useMirrorSym);
 }
 
 function runCurrentLayout() {
