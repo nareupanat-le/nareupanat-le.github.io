@@ -1110,7 +1110,7 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 4px 16px 7px;
+    padding: 4px var(--s-margin-x, 36px) 7px;
   }
   .s-foot-progress-wrap {
     width: 100%;
@@ -1432,7 +1432,7 @@
               </select>
             </div>
             <div class="hint">
-              สร้าง <code>\usepackage{fontspec}</code> + <code>\XeTeXlinebreaklocale "th"</code> อัตโนมัติ (แนะนำเลือก XeLaTeX ใน Overleaf/TeXstudio)
+              สร้าง <code>\usepackage[no-math]{fontspec}</code> + <code>\XeTeXlinebreaklocale "th"</code> อัตโนมัติ (ใช้ <code>[no-math]</code> เพื่อให้ตัวดำเนินการคณิตศาสตร์ เช่น <code>\sin</code>, <code>\log</code>, <code>\operatorname</code> ยังใช้ฟอนต์คณิตมาตรฐาน)
             </div>
           </div>
           <div id="pdflatexNote" class="hint">
@@ -3472,7 +3472,7 @@ function generateStyleFile(st) {
     b.add('% 1. PACKAGES & FONT SETUP (แพ็กเกจพื้นฐานและฟอนต์)');
     b.add('% ==============================================================================');
     if (st.compiler === 'xelatex') {
-      b.add('\\usepackage{fontspec}');
+      b.add('\\usepackage[no-math]{fontspec} % [no-math] กันไม่ให้ฟอนต์ไทยทับ operator คณิตศาสตร์ เช่น \\sin, \\log');
       b.add('\\XeTeXlinebreaklocale "th"');
       b.add('\\XeTeXlinebreakskip = 0pt plus 1pt');
       b.add(`\\setsansfont[Scale=MatchLowercase]{${st.thaiFont}}`);
@@ -3509,6 +3509,9 @@ function generateStyleFile(st) {
     if (st.colorTheme !== 'none') {
       b.add(`\\usecolortheme{${st.colorTheme}}`);
     }
+    if (st.compiler === 'xelatex' && st.fontTheme !== 'professionalfonts') {
+      b.add('\\usefonttheme{professionalfonts} % คงฟอนต์คณิตศาสตร์ (\\sin, \\mathrm, \\mathbf) เป็น Computer Modern');
+    }
     if (st.fontTheme !== 'default') {
       b.add(`\\usefonttheme{${st.fontTheme}}`);
     }
@@ -3520,6 +3523,7 @@ function generateStyleFile(st) {
     }
     if (st.boldTitle) {
       b.add('\\setbeamerfont{title}{size=\\Large, series=\\bfseries}');
+      b.add('\\setbeamerfont{subtitle}{size=\\normalsize, series=\\mdseries}');
     }
     if (st.boldFrametitle) {
       b.add('\\setbeamerfont{frametitle}{size=\\Large, series=\\bfseries}');
@@ -3643,7 +3647,19 @@ function generateStyleFile(st) {
       b.add('\\makeatother');
     } else {
       b.add('\\setbeamercolor{frametitle}{fg=onmaincolor, bg=maincolor}');
-      if (st.frametitleAlign === 'center') {
+      if (Math.abs(st.marginCm - 1.0) > 0.01) {
+        const mStr = `${st.marginCm.toFixed(1)}cm`;
+        b.add('\\makeatletter');
+        b.add('\\setbeamertemplate{frametitle}{%');
+        b.add('  \\nointerlineskip%');
+        b.add(`  \\begin{beamercolorbox}[wd=\\paperwidth, sep=0pt, leftskip=${mStr}, rightskip=${mStr}${st.frametitleAlign === 'center' ? ', center' : ''}]{frametitle}`);
+        b.add('    \\vskip0.45em\\usebeamerfont{frametitle}\\insertframetitle%');
+        b.add('    \\ifx\\insertframesubtitle\\@empty\\else\\\\[0.15em]{\\usebeamerfont{framesubtitle}\\usebeamercolor[fg]{framesubtitle}\\insertframesubtitle}\\fi%');
+        b.add('    \\par\\vskip0.45em');
+        b.add('  \\end{beamercolorbox}%');
+        b.add('}');
+        b.add('\\makeatother');
+      } else if (st.frametitleAlign === 'center') {
         b.add('\\setbeamertemplate{frametitle}[default][center]');
       }
     }
@@ -3808,21 +3824,22 @@ function generateStyleFile(st) {
     b.add('% 10. FOOTLINE & SYSTEM PATCHES (แถบด้านล่างและ Patch เชิงลึก)');
     b.add('% ==============================================================================');
     b.add('\\makeatletter');
+    const mFoot = `${st.marginCm.toFixed(1)}cm`;
     if (st.footlineStyle === 'none') {
       b.add('\\setbeamertemplate{footline}{}');
     } else if (st.footlineStyle === 'minimal') {
       b.add('\\setbeamertemplate{footline}{%');
       b.add('  \\leavevmode\\hbox to \\paperwidth{%');
-      b.add('    \\hspace*{1.2em}{\\usebeamerfont{title in head/foot}\\color{textcolor!60!slidebg}\\insertshorttitle}%');
-      b.add(`    \\hfill{\\usebeamerfont{date in head/foot}\\color{maincolor}\\bfseries ${st.pageNumFmt === 'total' ? '\\insertframenumber{} / \\inserttotalframenumber{}' : st.pageNumFmt === 'single' ? '\\insertframenumber{}' : ''}}\\hspace*{1.2em}%`);
+      b.add(`    \\hspace*{${mFoot}}{\\usebeamerfont{title in head/foot}\\color{textcolor!60!slidebg}\\insertshorttitle}%`);
+      b.add(`    \\hfill{\\usebeamerfont{date in head/foot}\\color{maincolor}\\bfseries ${st.pageNumFmt === 'total' ? '\\insertframenumber{} / \\inserttotalframenumber{}' : st.pageNumFmt === 'single' ? '\\insertframenumber{}' : ''}}\\hspace*{${mFoot}}%`);
       b.add('  }\\vskip5pt%');
       b.add('}');
     } else if (st.footlineStyle === 'progress') {
       b.add('\\setbeamertemplate{footline}{%');
       b.add('  \\leavevmode\\vbox{%');
       b.add('    \\hbox to \\paperwidth{%');
-      b.add('      \\hspace*{1.2em}{\\usebeamerfont{author in head/foot}\\color{textcolor!65!slidebg}\\insertshortauthor\\ --- \\insertshorttitle}%');
-      b.add(`      \\hfill{\\usebeamerfont{date in head/foot}\\color{maincolor}\\bfseries ${st.pageNumFmt === 'total' ? '\\insertframenumber{} / \\inserttotalframenumber{}' : st.pageNumFmt === 'single' ? '\\insertframenumber{}' : ''}}\\hspace*{1.2em}%`);
+      b.add(`      \\hspace*{${mFoot}}{\\usebeamerfont{author in head/foot}\\color{textcolor!65!slidebg}\\insertshortauthor\\ --- \\insertshorttitle}%`);
+      b.add(`      \\hfill{\\usebeamerfont{date in head/foot}\\color{maincolor}\\bfseries ${st.pageNumFmt === 'total' ? '\\insertframenumber{} / \\inserttotalframenumber{}' : st.pageNumFmt === 'single' ? '\\insertframenumber{}' : ''}}\\hspace*{${mFoot}}%`);
       b.add('    }\\vskip2pt%');
       b.add('    \\begin{tikzpicture}[baseline=0pt]');
       b.add('      \\pgfmathsetmacro{\\beampct}{min(1, \\insertframenumber / max(1, \\inserttotalframenumber))}%');
@@ -3835,7 +3852,7 @@ function generateStyleFile(st) {
       b.add('\\setbeamertemplate{footline}{%');
       b.add('  \\leavevmode%');
       b.add('  \\hbox{%');
-      b.add('    \\begin{beamercolorbox}[wd=0.78\\paperwidth,ht=2.8ex,dp=1.2ex,leftskip=1em]{footcenter}');
+      b.add(`    \\begin{beamercolorbox}[wd=0.78\\paperwidth,ht=2.8ex,dp=1.2ex,leftskip=${mFoot}]{footcenter}`);
       b.add('      \\usebeamerfont{title in head/foot}\\insertshortauthor\\ --- \\insertshorttitle');
       b.add('    \\end{beamercolorbox}%');
       b.add('    \\begin{beamercolorbox}[wd=0.22\\paperwidth,ht=2.8ex,dp=1.2ex,center]{footright}');
@@ -3946,13 +3963,16 @@ function generatePresentationFile(st, inlineStyleCode = null) {
       b.add('  {\\usebeamerfont{date}\\footnotesize\\insertdate\\par}');
       if (st.showLogo) b.add('  \\vspace{0.6cm}\\inserttitlegraphic');
     } else if (st.titleLayout === 'banner') {
+      const mBan = `${st.marginCm.toFixed(1)}cm`;
       b.add('  \\vspace*{-0.6em}');
       b.add('  \\makebox[\\textwidth][c]{%');
-      b.add('    \\begin{beamercolorbox}[wd=\\paperwidth, sep=1.2em, leftskip=0.6cm, rightskip=0.6cm]{title}');
+      b.add(`    \\begin{beamercolorbox}[wd=\\paperwidth, sep=0pt, leftskip=${mBan}, rightskip=${mBan}]{title}`);
+      b.add('      \\vskip1.2em');
       b.add('      {\\usebeamerfont{title}\\inserttitle\\par}');
       if (hasTitleSub) {
         b.add('      \\vspace{0.25cm}{\\usebeamerfont{subtitle}\\insertsubtitle\\par}');
       }
+      b.add('      \\vskip1.2em');
       b.add('    \\end{beamercolorbox}%');
       b.add('  }\\par');
       b.add('  \\vspace{0.6cm}');
