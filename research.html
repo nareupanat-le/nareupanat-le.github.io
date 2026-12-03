@@ -292,4 +292,11 @@
     navLinks.forEach(function(link) {
       var linkUrl = link.getAttribute('href');
       
-      // ตรวจสอบทั้งแบบปกติ และกรณ�
+      // ตรวจสอบทั้งแบบปกติ และกรณี index.html (บาง Server home คือ / บางทีคือ /index.html)
+      if (linkUrl === currentUrl || (linkUrl === '/' && currentUrl === '/index.html')) {
+        link.classList.add('active');
+      }
+    });
+  });
+</script>
+</body></html>
