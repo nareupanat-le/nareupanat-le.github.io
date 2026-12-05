@@ -1036,7 +1036,7 @@
     padding: 5px 10px;
     font-family: var(--s-font-body);
     font-size: 1.0em;
-    font-weight: var(--s-block-title-weight, 700);
+    font-weight: var(--s-block-title-weight, 400);
   }
   .s-block-body {
     padding: 6px 10px;
@@ -1049,7 +1049,7 @@
   }
   .s-tcb-title {
     font-family: var(--s-font-body);
-    font-weight: var(--s-block-title-weight, 700);
+    font-weight: var(--s-block-title-weight, 400);
     font-size: 1.0em;
   }
   .s-tcb-body {
@@ -1321,7 +1321,7 @@
       <option value="warsaw">Warsaw — Split Header &amp; Shadow</option>
       <option value="frankfurt">Frankfurt — Miniframes Header</option>
       <option value="darktech">Dark Seminar — Modern Midnight</option>
-      <option value="thai_rmuti">Thai Academic — XeLaTeX (16:9)</option>
+      <option value="thai_academic">Thai Academic — XeLaTeX (16:9)</option>
     </select>
 
     <button id="btnInspector" class="inspect-active desktop-only" title="คลิกที่ส่วนใดก็ได้บนสไลด์เพื่อพาไปแก้ไข option ส่วนนั้นทันที (ปุ่มลัด I)">🎯 คลิกแก้บนสไลด์</button>
@@ -2154,7 +2154,7 @@
             <button class="xs" id="btnAddMacro">+ เพิ่ม</button>
           </div>
           <div class="hint">
-            สร้างคำสั่งลัดแบบ <code>\ve</code>, <code>\os</code>, <code>\poe</code> ไว้ใน <code>style_file.tex</code> เพื่อพิมพ์ศัพท์ซ้ำได้เร็วขึ้น
+            สร้างคำสั่งลัดแบบ <code>\alg</code>, <code>\lat</code>, <code>\poset</code> ไว้ใน <code>style_file.tex</code> เพื่อพิมพ์ศัพท์ซ้ำได้เร็วขึ้น
           </div>
           <div class="macro-list" id="macroList"></div>
         </div>
@@ -2247,22 +2247,22 @@
 // 1. PRESETS & DEFAULT STATE
 // ==============================================================================
 const BASE_META = {
-  title: 'On the reduction relation on the set of all full words',
-  subtitle: 'Applications to ideal elements in ordered semigroups',
-  shortTitle: 'On the reduction relation of full words',
-  author: 'Nareupanat Lekkoksung',
-  shortAuthor: 'NL (RMUTI KKC)',
-  institute: 'Faculty of Engineering \\\\ Rajamangala University of Technology Isan \\\\ Khon Kaen Campus',
-  shortInstitute: 'RMUTI KKC',
-  date: 'International Conference on Algebra 2026 \\\\ May 28--30, 2026',
+  title: 'Title of the Talk',
+  subtitle: 'Subtitle of the Talk (Optional)',
+  shortTitle: 'Short title of the talk',
+  author: 'Mickey Mouse',
+  shortAuthor: 'MM (XX University)',
+  institute: 'Faculty of XX \\\\ XX University \\\\ City, Country',
+  shortInstitute: 'XX University',
+  date: 'International Conference of Young Algebraists in Thailand \\\\ Month XX--YY, 20ZZ',
   shortDate: 'Conf 2026',
-  endBadge: 'ICYAT 2027'
+  endBadge: 'Conference 20ZZ'
 };
 
 const BASE_MACROS = [
-  { cmd: 've', label: '$\\vee e$-semigroup', preview: '∨e-semigroup', color: '#ea580c' },
-  { cmd: 'os', label: 'ordered semigroup', preview: 'ordered semigroup', color: '#15803d' },
-  { cmd: 'poe', label: '$poe$-semigroup', preview: 'poe-semigroup', color: '#7c3aed' }
+  { cmd: 'alg', label: 'algebraic structure', preview: 'algebraic structure', color: '#ea580c' },
+  { cmd: 'lat', label: 'complete lattice', preview: 'complete lattice', color: '#15803d' },
+  { cmd: 'poset', label: 'partially ordered set', preview: 'partially ordered set', color: '#7c3aed' }
 ];
 
 function createDefaultState() {
@@ -2343,7 +2343,7 @@ function createDefaultState() {
     fontTheme: 'professionalfonts',
     fontPkg: 'none',
     boldFrametitle: false,
-    boldBlockTitle: true,
+    boldBlockTitle: false,
     lineSpread: 1.05,
     itemizeShape: 'triangle',
     enumerateShape: 'default',
@@ -2620,13 +2620,13 @@ const PRESETS = {
       coveredMode: 'transparent=25',
       hideFootnoteRule: true,
       macros: [
-        { cmd: 've', label: '$\\vee e$-semigroup', preview: '∨e-semigroup', color: '#FB923C' },
-        { cmd: 'os', label: 'ordered semigroup', preview: 'ordered semigroup', color: '#4ADE80' },
-        { cmd: 'poe', label: '$poe$-semigroup', preview: 'poe-semigroup', color: '#C084FC' }
+        { cmd: 'alg', label: 'algebraic structure', preview: 'algebraic structure', color: '#FB923C' },
+        { cmd: 'lat', label: 'complete lattice', preview: 'complete lattice', color: '#4ADE80' },
+        { cmd: 'poset', label: 'partially ordered set', preview: 'partially ordered set', color: '#C084FC' }
       ]
     }
   },
-  thai_rmuti: {
+  thai_academic: {
     name: 'Thai Academic — XeLaTeX (16:9)',
     patch: {
       theme: 'default',
@@ -2715,7 +2715,7 @@ const INSPECT_MAP = {
   logo: {
     tab: 'title', cardId: 'card-title-layout', codeAnchor: 'SEC_META',
     label: 'โลโก้สถาบัน (Title Graphic)', cmd: '\\titlegraphic{...}',
-    desc: 'โค้ดที่สร้างใช้ <code>\\IfFileExists{math_logo.png}{...}{Placeholder}</code> ทำให้คุณคอมไพล์ไฟล์ได้ทันทีโดยไม่พังแม้ยังไม่ได้วางรูปโลโก้ไว้ในโฟลเดอร์!'
+    desc: 'โค้ดที่สร้างใช้ <code>\\IfFileExists{logo.png}{...}{Placeholder}</code> ทำให้คุณคอมไพล์ไฟล์ได้ทันทีโดยไม่พังแม้ยังไม่ได้วางรูปโลโก้ไว้ในโฟลเดอร์!'
   },
   bullets: {
     tab: 'typo', cardId: 'card-bullets', codeAnchor: 'SEC_LISTS',
@@ -2785,12 +2785,12 @@ const INSPECT_MAP = {
   macros: {
     tab: 'extras', cardId: 'card-macros', codeAnchor: 'SEC_MACROS',
     label: 'คำสั่งสีเฉพาะคำ (Custom Macros)', cmd: '\\newcommand{\\os}{...}',
-    desc: 'สร้างคำสั่งสั้นๆ เช่น <code>\\os</code>, <code>\\ve</code>, <code>\\poe</code> เพื่อพิมพ์ศัพท์วิชาการพร้อมสีที่สม่ำเสมอทั้งไฟล์เหมือนใน <code>style_file.tex</code>'
+    desc: 'สร้างคำสั่งสั้นๆ เช่น <code>\\alg</code>, <code>\\lat</code>, <code>\\poset</code> เพื่อพิมพ์ศัพท์วิชาการพร้อมสีที่สม่ำเสมอทั้งไฟล์ใน <code>style_file.tex</code>'
   },
   endbadge: {
     tab: 'colors', cardId: 'card-main-colors', codeAnchor: 'SEC_COLORS',
     label: 'ป้ายสีสถาบัน (inst-color)', cmd: '\\colorbox{inst-color}{...}',
-    desc: 'ใช้สี <code>inst-color</code> สำหรับเน้นป้ายปิดท้ายสไลด์ (เช่น <code>ICYAT 2027</code>) หรือองค์ประกอบรองของสถาบัน'
+    desc: 'ใช้สี <code>inst-color</code> สำหรับเน้นป้ายปิดท้ายสไลด์ (เช่น <code>Conference 20ZZ</code>) หรือองค์ประกอบรองของสถาบัน'
   }
 };
 
@@ -3021,8 +3021,8 @@ function renderHeadlineHtml(st, slideIdx) {
       <div class="s-headline s-headline-split" data-inspect="headline">
         <div class="sp-left">${secs.map((s, i) => `<div class="${i === secIdx ? '' : 'dim'}">${s}</div>`).join('')}</div>
         <div class="sp-right">
-          <div>Canonical Tuples</div>
-          <div class="dim">Reduction Order</div>
+          <div>Preliminaries</div>
+          <div class="dim">Main Theorem</div>
         </div>
       </div>`;
   }
@@ -3293,7 +3293,7 @@ function renderSlideContent(st, col, slideIdx) {
       <div class="s-body valign-${st.valign}" style="padding-top:12px; padding-bottom:10px;">
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:4px;">
           <ul class="s-list" data-inspect="bullets">
-            <li>${bul}<span>semigroups &amp; <span data-inspect="macros">${macroChips || 'ordered semigroups'}</span></span></li>
+            <li>${bul}<span>groups &amp; <span data-inspect="macros">${macroChips || 'algebraic structures'}</span></span></li>
             <li>${bul}<span>เน้นคำด้วย <span class="s-alert-txt" data-inspect="alertblock">\\alert{keyword}</span></span></li>
           </ul>
           <ul class="s-list" data-inspect="bullets">
@@ -3304,10 +3304,10 @@ function renderSlideContent(st, col, slideIdx) {
 
         ${st.useTcb
           ? renderTcbBoxHtml(st, col,
-              'Investigation\'s tools (myblock)',
+              'Key tools (myblock)',
               `<div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
-                <ul class="s-list"><li>${bul}<span>ideals &amp; bi-ideals</span></li></ul>
-                <ul class="s-list"><li>${bul}<span>hyperideals</span></li></ul>
+                <ul class="s-list"><li>${bul}<span>substructures</span></li></ul>
+                <ul class="s-list"><li>${bul}<span>homomorphisms</span></li></ul>
               </div>`)
           : renderBeamerBlockHtml(st, col, 'normal',
               'Standard Block (\\begin{block})',
@@ -3348,49 +3348,49 @@ function renderSlideContent(st, col, slideIdx) {
                 <line x1="174" y1="122" x2="110" y2="178"/>
               </g>
               <g font-size="14" font-family="inherit" text-anchor="middle" fill="${nodeTxt}">
-                <rect x="90" y="9" width="40" height="22" rx="3" fill="${col.bg}"/>
-                <text x="110" y="25" font-weight="600" fill="${col.example}">bi</text>
-                <rect x="83" y="57" width="54" height="22" rx="3" fill="${col.bg}"/>
-                <text x="110" y="73">quasi</text>
-                <rect x="20" y="110" width="52" height="22" rx="3" fill="${col.bg}"/>
-                <text x="46" y="126" fill="${col.alert}">right</text>
-                <rect x="78" y="110" width="64" height="22" rx="3" fill="${col.bg}"/>
-                <text x="110" y="126" fill="${col.inst}">interior</text>
-                <rect x="152" y="110" width="44" height="22" rx="3" fill="${col.bg}"/>
-                <text x="174" y="126" fill="${col.main}">left</text>
-                <rect x="68" y="167" width="84" height="22" rx="3" fill="${col.bg}"/>
-                <text x="110" y="183">two-sided</text>
+                <rect x="96" y="9" width="28" height="22" rx="3" fill="${col.bg}"/>
+                <text x="110" y="25" font-weight="600" fill="${col.example}">1</text>
+                <rect x="96" y="57" width="28" height="22" rx="3" fill="${col.bg}"/>
+                <text x="110" y="73" font-style="italic">u</text>
+                <rect x="32" y="110" width="28" height="22" rx="3" fill="${col.bg}"/>
+                <text x="46" y="126" font-style="italic" fill="${col.alert}">a</text>
+                <rect x="96" y="110" width="28" height="22" rx="3" fill="${col.bg}"/>
+                <text x="110" y="126" font-style="italic" fill="${col.inst}">b</text>
+                <rect x="160" y="110" width="28" height="22" rx="3" fill="${col.bg}"/>
+                <text x="174" y="126" font-style="italic" fill="${col.main}">c</text>
+                <rect x="96" y="167" width="28" height="22" rx="3" fill="${col.bg}"/>
+                <text x="110" y="183">0</text>
               </g>
             </svg>
             <div class="s-caption" data-inspect="caption">
-              <span class="cap-label">${capLabel}</span> Connections of (hyper)ideals
+              <span class="cap-label">${capLabel}</span> Hasse diagram of a finite poset <span class="math">P</span>
             </div>
           </div>
 
           <div style="display:flex; flex-direction:column; gap:8px;">
             ${st.useTcb
               ? renderTcbBoxHtml(st, col,
-                  'Characterization of <span class="math-bf">S</span>',
+                  'Characterization of <span class="math">X</span>',
                   `The equivalence holds:
                    <ul class="s-list" style="margin-top:4px;" data-inspect="bullets">
-                     <li>${bul}<span><span class="math-bf">S</span> is regular.</span></li>
-                     <li>${bul}<span><span class="math">B</span> ∩ <span class="math">L</span> ⊆ (<span class="math">BSL</span>].</span></li>
-                     <li>${bul}<span><span class="math">R</span> ∩ <span class="math">B</span> ⊆ (<span class="math">RSB</span>].</span></li>
+                     <li>${bul}<span><span class="math">X</span> satisfies property (P).</span></li>
+                     <li>${bul}<span><span class="math">A</span> ∩ <span class="math">B</span> ⊆ <span class="math">f</span>(<span class="math">A</span> ∪ <span class="math">B</span>).</span></li>
+                     <li>${bul}<span><span class="math">f</span> is order-preserving.</span></li>
                    </ul>`)
               : renderBeamerBlockHtml(st, col, 'normal',
-                  'Characterization of <span class="math-bf">S</span>',
-                  `<span class="math-bf">S</span> is regular ⇔ <span class="math">B</span> ∩ <span class="math">L</span> ⊆ (<span class="math">BSL</span>].`)}
+                  'Characterization of <span class="math">X</span>',
+                  `<span class="math">X</span> satisfies (P) ⇔ <span class="math">A</span> ∩ <span class="math">B</span> ⊆ <span class="math">f</span>(<span class="math">A</span> ∪ <span class="math">B</span>).`)}
 
             <div data-inspect="theorem">
               ${renderBeamerBlockHtml(st, col, 'normal',
                 st.theoremNumbered ? 'Theorem 1' : 'Theorem',
-                `<span style="${thmItalic}">If <span class="math">α ≤ β</span> in <span class="math-sf">F</span>, then <span class="math-rm">Id</span><sub><span class="math">α</span></sub>(<span class="math-bf">S</span>) ⊆ <span class="math-rm">Id</span><sub><span class="math">β</span></sub>(<span class="math-bf">S</span>).</span>`)}
+                `<span style="${thmItalic}">If <span class="math">x ≤ y</span> in <span class="math">P</span>, then <span class="math-rm">cl</span>(<span class="math">x</span>) ⊆ <span class="math-rm">cl</span>(<span class="math">y</span>).</span>`)}
             </div>
           </div>
         </div>
 
         <div class="s-footnote ${st.hideFootnoteRule ? '' : 'with-rule'}" data-inspect="footnote">
-          <sup>1</sup> Catino, F. (1990). On complete <span class="math">α</span>-ideals in semigroups. <em>Czechoslovak Math. J.</em>, <strong>40</strong>(1), 155–158.
+          <sup>1</sup> Duck, D. &amp; Goofy, G. (2024). On basic properties of finite ordered sets. <em>Int. J. Dummy Res.</em>, <strong>8</strong>(1), 45–60.
         </div>
       </div>`;
     return renderFrametitleHtml(st, 'Results &amp; Mathematical Layout', 'คณิตศาสตร์ 2 คอลัมน์, TikZ และ Theorem') + bodyHtml;
@@ -3400,7 +3400,7 @@ function renderSlideContent(st, col, slideIdx) {
   if (slideIdx === 3) {
     const items = [
       { n: 1, title: 'Motivation & Background', active: false },
-      { n: 2, title: 'Canonical Tuples & Reduction Order', active: true },
+      { n: 2, title: 'Preliminaries & Notation', active: true },
       { n: 3, title: 'Main Results & Applications', active: false },
       { n: 4, title: 'References', active: false }
     ];
@@ -3439,11 +3439,11 @@ function renderSlideContent(st, col, slideIdx) {
       <div data-inspect="bib" style="display:flex; flex-direction:column; gap:7px; font-size:0.86em;">
         <div style="display:flex; gap:8px; align-items:flex-start;">
           ${bibIcon(1)}
-          <span>Lekkoksung, N. (2026). On a reduction of full words and its applications to ideal elements in <span class="math">le</span>-semigroups. <em>Asian-Eur. J. Math.</em>, <strong>19</strong>(4).</span>
+          <span>Mouse, M. (2025). An introduction to sample algebraic structures. <em>J. Example Math.</em>, <strong>15</strong>(2), 101–120.</span>
         </div>
         <div style="display:flex; gap:8px; align-items:flex-start;">
           ${bibIcon(2)}
-          <span>Catino, F. (1990). On complete <span class="math">α</span>-ideals in semigroups. <em>Czechoslovak Math. J.</em>, <strong>40</strong>(1), 155–158.</span>
+          <span>Duck, D. &amp; Goofy, G. (2024). On basic properties of finite ordered sets. <em>Int. J. Dummy Res.</em>, <strong>8</strong>(1), 45–60.</span>
         </div>
       </div>
 
@@ -3456,7 +3456,7 @@ function renderSlideContent(st, col, slideIdx) {
           <div style="font-size:1.7em; font-weight:700; font-family:var(--s-font-head); color:${col.text};">Thank You</div>
           <div style="font-size:0.88em; opacity:0.82; margin:2px 0 6px;">See You at</div>
           <span data-inspect="endbadge" style="display:inline-block; background:${col.inst}; color:${col.onInst}; padding:4px 12px; border-radius:4px; font-weight:700; font-size:0.95em;">
-            ${escHtml(st.meta.endBadge || 'ICYAT 2027')}
+            ${escHtml(st.meta.endBadge || 'Conference 20ZZ')}
           </span>
         </div>
       </div>
@@ -3922,16 +3922,17 @@ function generateStyleFile(st) {
       b.add(`    colback=maincolor!${st.tcbTint}!slidebg,`);
       b.add('    colframe=maincolor,');
       b.add('    coltext=textcolor,');
+      const tcbFontTitle = st.boldBlockTitle ? '\\bfseries' : '\\mdseries';
       if (st.tcbPreset === 'leftbar') {
         b.add('    coltitle=maincolor,');
         b.add(`    colbacktitle=maincolor!${st.tcbTint}!slidebg,`);
-        if (st.boldBlockTitle) b.add('    fonttitle=\\bfseries,');
+        b.add(`    fonttitle=${tcbFontTitle},`);
         b.add(`    boxrule=${ruleVal},`);
         b.add(`    leftrule=${leftRuleVal},`);
       } else if (st.tcbPreset === 'tab') {
         b.add('    coltitle=onmaincolor,');
         b.add('    colbacktitle=maincolor,');
-        if (st.boldBlockTitle) b.add('    fonttitle=\\bfseries,');
+        b.add(`    fonttitle=${tcbFontTitle},`);
         b.add(`    boxrule=${Math.max(0.8, st.tcbRule).toFixed(1)}pt,`);
         if (st.tcbLeftRule > st.tcbRule) b.add(`    leftrule=${leftRuleVal},`);
         b.add('    attach boxed title to top left={yshift=-2mm, xshift=4mm},');
@@ -3939,7 +3940,7 @@ function generateStyleFile(st) {
       } else {
         b.add('    coltitle=onmaincolor,');
         b.add('    colbacktitle=maincolor,');
-        if (st.boldBlockTitle) b.add('    fonttitle=\\bfseries,');
+        b.add(`    fonttitle=${tcbFontTitle},`);
         b.add(`    boxrule=${ruleVal},`);
         if (st.tcbLeftRule > st.tcbRule) b.add(`    leftrule=${leftRuleVal},`);
       }
@@ -4149,8 +4150,8 @@ function generatePresentationFile(st, inlineStyleCode = null) {
     b.add(`\\date[${st.meta.shortDate}]{${st.meta.date}}`);
     if (st.showLogo) {
       b.add('\\titlegraphic{%');
-      b.add('  \\IfFileExists{math_logo.png}{%');
-      b.add('    \\includegraphics[width=2.5cm]{math_logo.png}%');
+      b.add('  \\IfFileExists{logo.png}{%');
+      b.add('    \\includegraphics[width=2.5cm]{logo.png}%');
       b.add('  }{%');
       b.add('    \\tikz\\node[draw=inst-color, dashed, rounded corners=4pt, inner sep=6pt, text=inst-color, font=\\scriptsize\\sffamily]{Logo Placeholder};%');
       b.add('  }%');
@@ -4243,27 +4244,27 @@ function generatePresentationFile(st, inlineStyleCode = null) {
   b.add('\\section{Motivation}');
   b.add('\\begin{frame}{Motivation}');
   b.add('  \\begin{itemize}');
-  const firstMacro = st.macros.length > 0 && st.macros[0].cmd ? `\\${st.macros[0].cmd.replace(/[^a-zA-Z]/g, '')}` : 'ordered semigroups';
-  b.add(`    \\item semigroups, ${firstMacro}, hypersemigroups`);
-  b.add('    \\item \\alert{Key highlight} and algebraic structures');
+  const firstMacro = st.macros.length > 0 && st.macros[0].cmd ? `\\${st.macros[0].cmd.replace(/[^a-zA-Z]/g, '')}` : 'algebraic structures';
+  b.add(`    \\item groups, ${firstMacro}, and lattices`);
+  b.add('    \\item \\alert{Key highlight} and structural properties');
   b.add('  \\end{itemize}');
   b.add('');
   if (st.useTcb) {
-    b.add('  \\begin{tcolorbox}[myblock={Investigation\'s tools}]');
+    b.add('  \\begin{tcolorbox}[myblock={Key tools}]');
     if (st.pkgMulticol) {
       b.add('    \\begin{multicols}{2}');
       b.add('      \\begin{itemize}');
-      b.add('        \\item ideals');
-      b.add('        \\item hyperideals');
+      b.add('        \\item substructures');
+      b.add('        \\item homomorphisms');
       b.add('      \\end{itemize}');
       b.add('    \\end{multicols}');
     } else {
-      b.add('    Ideals and hyperideals in algebraic structures.');
+      b.add('    Key definitions and algebraic properties.');
     }
     b.add('  \\end{tcolorbox}');
   } else {
     b.add('  \\begin{block}{Standard Block}');
-    b.add('    Ideals and hyperideals in algebraic structures.');
+    b.add('    Key definitions and algebraic properties.');
     b.add('  \\end{block}');
   }
   b.add('');
@@ -4283,15 +4284,15 @@ function generatePresentationFile(st, inlineStyleCode = null) {
     b.add('      \\begin{figure}');
     b.add('        \\centering');
     b.add('        \\begin{tikzpicture}[scale=0.72]');
-    b.add('          \\node (l) at (-1.5,-1.4) {right};');
-    b.add('          \\node (r) at ( 1.5,-1.4) {left};');
-    b.add('          \\node (i) at ( 0.0,-1.4) {interior};');
-    b.add('          \\node (t) at ( 0.0,-2.8) {two-sided};');
-    b.add('          \\node (q) at ( 0.0, 0.0) {quasi};');
-    b.add('          \\node (b) at ( 0.0, 1.3) {bi};');
-    b.add('          \\draw (l)--(q)--(b) (r)--(q) (t)--(i) (t)--(l) (t)--(r);');
+    b.add('          \\node (a) at (-1.5,-1.4) {$a$};');
+    b.add('          \\node (c) at ( 1.5,-1.4) {$c$};');
+    b.add('          \\node (b) at ( 0.0,-1.4) {$b$};');
+    b.add('          \\node (z) at ( 0.0,-2.8) {$0$};');
+    b.add('          \\node (u) at ( 0.0, 0.0) {$u$};');
+    b.add('          \\node (t) at ( 0.0, 1.3) {$1$};');
+    b.add('          \\draw (a)--(u)--(t) (c)--(u) (z)--(b) (z)--(a) (z)--(c);');
     b.add('        \\end{tikzpicture}');
-    b.add('        \\caption{Connections of (hyper)ideals}');
+    b.add('        \\caption{Hasse diagram of a finite poset $P$}');
     b.add('      \\end{figure}');
   } else {
     b.add('      \\begin{alertblock}{Remark}');
@@ -4301,26 +4302,26 @@ function generatePresentationFile(st, inlineStyleCode = null) {
   b.add('    \\end{column}');
   b.add('    \\begin{column}{.50\\textwidth}');
   if (st.useTcb) {
-    b.add('      \\begin{tcolorbox}[myblock={Characterization of $\\mathbf{S}$}]');
+    b.add('      \\begin{tcolorbox}[myblock={Characterization of $X$}]');
     b.add('        The following are equivalent:');
     b.add('        \\begin{enumerate}');
-    b.add('          \\item $\\mathbf{S}$ is regular.');
-    b.add('          \\item $B \\cap L \\subseteq (BSL]$.');
+    b.add('          \\item $X$ satisfies property (P).');
+    b.add('          \\item $A \\cap B \\subseteq f(A \\cup B)$.');
     b.add('        \\end{enumerate}');
     b.add('      \\end{tcolorbox}');
   } else {
-    b.add('      \\begin{block}{Characterization of $\\mathbf{S}$}');
-    b.add('        $\\mathbf{S}$ is regular $\\iff B \\cap L \\subseteq (BSL]$.');
+    b.add('      \\begin{block}{Characterization of $X$}');
+    b.add('        $X$ satisfies (P) $\\iff A \\cap B \\subseteq f(A \\cup B)$.');
     b.add('      \\end{block}');
   }
   if (st.pkgMath) {
     b.add('      \\begin{thm}');
-    b.add('        If $\\alpha \\leq \\beta$, then $\\operatorname{Id}_\\alpha(\\mathbf{S}) \\subseteq \\operatorname{Id}_\\beta(\\mathbf{S})$.');
+    b.add('        If $x \\leq y$ in $P$, then $\\operatorname{cl}(x) \\subseteq \\operatorname{cl}(y)$.');
     b.add('      \\end{thm}');
   }
   b.add('    \\end{column}');
   b.add('  \\end{columns}');
-  b.add('  \\footnotetext[1]{\\scriptsize Catino, F. (1990). On complete $\\alpha$-ideals in semigroups. \\emph{Czechoslovak Math. J.}, \\textbf{40}(1), 155--158.}');
+  b.add('  \\footnotetext[1]{\\scriptsize Duck, D. and Goofy, G. (2024). On basic properties of finite ordered sets. \\emph{Int. J. Dummy Res.}, \\textbf{8}(1), 45--60.}');
   b.add('\\end{frame}');
   b.add('');
 
@@ -4329,8 +4330,8 @@ function generatePresentationFile(st, inlineStyleCode = null) {
   b.add('\\begin{frame}[allowframebreaks]{References}');
   b.add('  \\scriptsize');
   b.add('  \\begin{thebibliography}{99}');
-  b.add('    \\bibitem{lek26} Lekkoksung, N. (2026). On a reduction of full words and its applications to ideal elements in $le$-semigroups. \\emph{Asian-European Journal of Mathematics}, \\textbf{19}(4), 2550092.');
-  b.add('    \\bibitem{cat90} Catino, F. (1990). On complete $\\alpha$-ideals in semigroups. \\emph{Czechoslovak Mathematical Journal}, \\textbf{40}(1), 155--158.');
+  b.add('    \\bibitem{mouse25} Mouse, M. (2025). An introduction to sample algebraic structures. \\emph{Journal of Example Mathematics}, \\textbf{15}(2), 101--120.');
+  b.add('    \\bibitem{duck24} Duck, D. and Goofy, G. (2024). On basic properties of finite ordered sets. \\emph{International Journal of Dummy Research}, \\textbf{8}(1), 45--60.');
   b.add('  \\end{thebibliography}');
   b.add('\\end{frame}');
   b.add('');
@@ -4338,7 +4339,7 @@ function generatePresentationFile(st, inlineStyleCode = null) {
   b.add('  \\begin{center}');
   b.add('    {\\Huge Thank You} \\\\[0.5cm]');
   b.add('    {\\Large See You at} \\\\[0.3cm]');
-  b.add(`    \\colorbox{inst-color}{\\color{white}${st.meta.endBadge || 'ICYAT 2027'}}`);
+  b.add(`    \\colorbox{inst-color}{\\color{white}${st.meta.endBadge || 'Conference 20ZZ'}}`);
   b.add('  \\end{center}');
   b.add('\\end{frame}');
   b.add('');
@@ -4851,7 +4852,7 @@ function mutate(fn, { record = true, sync = false } = {}) {
 }
 
 function applyPreset(presetKey) {
-  const key = presetKey === 'amm2026' ? 'clean_custom' : presetKey;
+  const key = presetKey === 'amm2026' ? 'clean_custom' : presetKey === 'thai_rmuti' ? 'thai_academic' : presetKey;
   const base = createDefaultState();
   const p = PRESETS[key] || PRESETS.clean_custom;
   const nextMacros = p.patch.macros
@@ -5269,6 +5270,7 @@ document.getElementById('jsonFileInput').addEventListener('change', (ev) => {
     try {
       const parsed = JSON.parse(reader.result);
       if (parsed.presetId === 'amm2026') parsed.presetId = 'clean_custom';
+      if (parsed.presetId === 'thai_rmuti') parsed.presetId = 'thai_academic';
       if (parsed.tcbPreset === 'amm') parsed.tcbPreset = 'clean';
       const base = createDefaultState();
       state = {
