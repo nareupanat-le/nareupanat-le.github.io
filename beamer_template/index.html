@@ -1034,8 +1034,8 @@
   .s-block.shadow { box-shadow: 0 4px 12px rgba(0,0,0,0.16); }
   .s-block-title {
     padding: 5px 10px;
-    font-family: var(--s-font-head);
-    font-size: 1.08em;
+    font-family: var(--s-font-body);
+    font-size: 1.0em;
     font-weight: var(--s-block-title-weight, 700);
   }
   .s-block-body {
@@ -1048,9 +1048,9 @@
     position: relative;
   }
   .s-tcb-title {
-    font-family: var(--s-font-head);
+    font-family: var(--s-font-body);
     font-weight: var(--s-block-title-weight, 700);
-    font-size: 1.04em;
+    font-size: 1.0em;
   }
   .s-tcb-body {
     font-size: 0.98em;
@@ -1313,7 +1313,7 @@
 
   <div class="toolbar-group">
     <select id="presetSelect" title="เลือกพรีเซ็ตเทมเพลต Beamer">
-      <option value="amm2026">AMM 2026 — Custom Clean (Lekkoksung)</option>
+      <option value="clean_custom">Clean Custom</option>
       <option value="madrid">Madrid Classic — Academic Blue (16:9)</option>
       <option value="metropolis">Metropolis Modern — Flat Clean (16:9)</option>
       <option value="cambridge">CambridgeUS — Burgundy Academic</option>
@@ -1400,7 +1400,7 @@
             </select>
           </div>
           <div class="hint">
-            เลือก <code>default</code> เพื่อคุมสไตล์เองทั้งหมดแบบ AMM 2026 หรือเลือกธีมมาตรฐานอย่าง <code>Madrid</code> แล้วปรับสี/บล็อกทับได้ทันที
+            เลือก <code>default</code> เพื่อคุมสไตล์เองทั้งหมดแบบ Clean Custom หรือเลือกธีมมาตรฐานอย่าง <code>Madrid</code> แล้วปรับสี/บล็อกทับได้ทันที
           </div>
         </div>
 
@@ -1521,7 +1521,7 @@
             </div>
           </div>
           <div id="pdflatexNote" class="hint">
-            โหมดมาตรฐานสำหรับงานประชุมนานาชาติ โหลด <code>\usepackage[T1]{fontenc}</code> เหมือนไฟล์ AMM 2026
+            โหมดมาตรฐานสำหรับงานประชุมนานาชาติ โหลด <code>\usepackage[T1]{fontenc}</code> พร้อมรองรับสูตรคณิตศาสตร์เต็มรูปแบบ
           </div>
         </div>
       </div>
@@ -1648,7 +1648,7 @@
           <div class="row">
             <label for="optTitleLayout">สไตล์หน้าปก</label>
             <select id="optTitleLayout" style="width:168px;">
-              <option value="custom_box">Custom Box (แบบ AMM 2026)</option>
+              <option value="custom_box">Custom Box (กรอบชื่อเรื่องปรับแต่งได้)</option>
               <option value="standard">Standard \titlepage</option>
               <option value="metropolis">Minimal Left + Accent Line</option>
               <option value="banner">Full-Width Top Banner</option>
@@ -1775,7 +1775,7 @@
           <div class="row">
             <label for="optHeadlineStyle">สไตล์ Headline</label>
             <select id="optHeadlineStyle" style="width:162px;">
-              <option value="none">ไม่มี (สะอาดตาแบบ AMM)</option>
+              <option value="none">ไม่มี (สะอาดตา ไม่มีแถบบน)</option>
               <option value="miniframes">Miniframes (จุดนำทางหัวข้อ)</option>
               <option value="split">Split (Section | Subsection)</option>
               <option value="progress">แถบความคืบหน้าบางด้านบน</option>
@@ -1798,7 +1798,7 @@
           <div class="row">
             <label for="optFootlineStyle">รูปแบบ Footline</label>
             <select id="optFootlineStyle" style="width:165px;">
-              <option value="three">3 ส่วน (แบบ AMM 2026)</option>
+              <option value="three">3 ส่วน (ซ้าย / กลาง / ขวา)</option>
               <option value="two">2 ส่วน (ชื่อเรื่อง | เลขหน้า)</option>
               <option value="minimal">Minimal (เลขหน้ามุมขวา)</option>
               <option value="progress">Progress Bar + เลขหน้า</option>
@@ -1907,7 +1907,7 @@
             <div class="row">
               <label for="optTcbPreset">สไตล์กล่อง tcolorbox</label>
               <select id="optTcbPreset" style="width:162px;">
-                <option value="amm">AMM Clean (ไร้ขอบ มุมเหลี่ยม)</option>
+                <option value="clean">Clean Custom (ไร้ขอบ มุมเหลี่ยม)</option>
                 <option value="card">Modern Card (มุมมน + เงา)</option>
                 <option value="leftbar">Left Accent Bar (แถบซ้าย)</option>
                 <option value="outlined">Outlined Frame (เส้นกรอบชัด)</option>
@@ -2154,7 +2154,7 @@
             <button class="xs" id="btnAddMacro">+ เพิ่ม</button>
           </div>
           <div class="hint">
-            สร้างคำสั่งลัดแบบ <code>\ve</code>, <code>\os</code>, <code>\poe</code> ใน <code>style_file.tex</code> ของ AMM 2026
+            สร้างคำสั่งลัดแบบ <code>\ve</code>, <code>\os</code>, <code>\poe</code> ไว้ใน <code>style_file.tex</code> เพื่อพิมพ์ศัพท์ซ้ำได้เร็วขึ้น
           </div>
           <div class="macro-list" id="macroList"></div>
         </div>
@@ -2254,8 +2254,8 @@ const BASE_META = {
   shortAuthor: 'NL (RMUTI KKC)',
   institute: 'Faculty of Engineering \\\\ Rajamangala University of Technology Isan \\\\ Khon Kaen Campus',
   shortInstitute: 'RMUTI KKC',
-  date: 'AMM \\& CNA 2026 --- Khon Kaen University \\\\ May 28--30, 2026',
-  shortDate: 'AMM 2026',
+  date: 'International Conference on Algebra 2026 \\\\ May 28--30, 2026',
+  shortDate: 'Conf 2026',
   endBadge: 'ICYAT 2027'
 };
 
@@ -2267,7 +2267,7 @@ const BASE_MACROS = [
 
 function createDefaultState() {
   return {
-    presetId: 'amm2026',
+    presetId: 'clean_custom',
     // Setup
     theme: 'default',
     colorTheme: 'none',
@@ -2328,7 +2328,7 @@ function createDefaultState() {
     blockShadow: false,
     blockTint: 10,
     useTcb: true,
-    tcbPreset: 'amm',
+    tcbPreset: 'clean',
     tcbArc: 0,
     tcbRule: 0,
     tcbLeftRule: 0,
@@ -2364,8 +2364,8 @@ function createDefaultState() {
 }
 
 const PRESETS = {
-  amm2026: {
-    name: 'AMM 2026 — Custom Clean',
+  clean_custom: {
+    name: 'Clean Custom',
     patch: {}
   },
   madrid: {
@@ -2657,7 +2657,7 @@ const PRESETS = {
       blockShadow: false,
       blockTint: 8,
       useTcb: true,
-      tcbPreset: 'amm',
+      tcbPreset: 'clean',
       tcbArc: 3,
       tcbRule: 0,
       tcbLeftRule: 3,
@@ -2673,7 +2673,7 @@ const PRESETS = {
 };
 
 const COLOR_PALETTES = [
-  { name: 'AMM 2026', main: '#A73B24', minor: '#333333', inst: '#006664', bg: '#FFFFFF', text: '#1E293B', alert: '#DC2626', example: '#0F766E' },
+  { name: 'Clean Custom', main: '#A73B24', minor: '#333333', inst: '#006664', bg: '#FFFFFF', text: '#1E293B', alert: '#DC2626', example: '#0F766E' },
   { name: 'Oxford Navy', main: '#1B365D', minor: '#334155', inst: '#0284C7', bg: '#FFFFFF', text: '#0F172A', alert: '#B91C1C', example: '#047857' },
   { name: 'Emerald Lab', main: '#0F766E', minor: '#1E293B', inst: '#0369A1', bg: '#FFFFFF', text: '#0F172A', alert: '#DC2626', example: '#059669' },
   { name: 'Burgundy', main: '#881337', minor: '#3F3F46', inst: '#B45309', bg: '#FFFFFF', text: '#18181B', alert: '#BE123C', example: '#065F46' },
@@ -2740,7 +2740,7 @@ const INSPECT_MAP = {
   tcolorbox: {
     tab: 'blocks', cardId: 'card-tcolorbox', codeAnchor: 'SEC_TCOLORBOX',
     label: 'กล่อง tcolorbox (myblock)', cmd: '\\tcbset{myblock/.style={...}}',
-    desc: 'กล่องข้อความปรับแต่งละเอียดแบบ AMM 2026! ปรับ <code>arc</code>, <code>boxrule</code>, <code>leftrule</code>, <code>drop shadow</code>, ระยะ padding (<code>1ex</code>) และสีพื้นได้แบบเห็นภาพสดๆ'
+    desc: 'กล่องข้อความปรับแต่งละเอียดด้วย <code>tcolorbox</code>! ปรับ <code>arc</code>, <code>boxrule</code>, <code>leftrule</code>, <code>drop shadow</code>, ระยะ padding (<code>1ex</code>) และสีพื้นได้แบบเห็นภาพสดๆ'
   },
   overlay: {
     tab: 'typo', cardId: 'card-overlays', codeAnchor: 'SEC_OVERLAYS',
@@ -2760,12 +2760,12 @@ const INSPECT_MAP = {
   footnote: {
     tab: 'extras', cardId: 'card-bib-footnote', codeAnchor: 'SEC_EXTRAS',
     label: 'เชิงอรรถ (Footnote)', cmd: '\\renewcommand{\\footnoterule}{}',
-    desc: 'สามารถซ่อนเส้นขีดคั่นด้านบนเชิงอรรถให้สไลด์ดูสะอาดขึ้น หรือใส่ <code>\\footnotetext[1]{\\scriptsize ...}</code> แบบในไฟล์ AMM 2026'
+    desc: 'สามารถซ่อนเส้นขีดคั่นด้านบนเชิงอรรถให้สไลด์ดูสะอาดขึ้น หรือใส่ <code>\\footnotetext[1]{\\scriptsize ...}</code> เพื่ออ้างอิงท้ายสไลด์ได้'
   },
   footline: {
     tab: 'chrome', cardId: 'card-footline', codeAnchor: 'SEC_FOOTLINE',
     label: 'แถบด้านล่าง (Footline)', cmd: '\\setbeamertemplate{footline}',
-    desc: 'ปรับได้ทั้งแบบ 3 ส่วน (ซ้าย/กลาง/ขวา เหมือน AMM 2026), 2 ส่วน, Minimal หรือ Progress Bar — ระบบใส่ <code>%</code> ท้ายกล่อง <code>beamercolorbox</code> ให้อัตโนมัติเพื่อไม่ให้เกิดช่องว่างเกินความกว้างหน้า'
+    desc: 'ปรับได้ทั้งแบบ 3 ส่วน (ซ้าย/กลาง/ขวา), 2 ส่วน, Minimal หรือ Progress Bar — ระบบใส่ <code>%</code> ท้ายกล่อง <code>beamercolorbox</code> ให้อัตโนมัติเพื่อไม่ให้เกิดช่องว่างเกินความกว้างหน้า'
   },
   nav: {
     tab: 'chrome', cardId: 'card-nav', codeAnchor: 'SEC_NAV',
@@ -3095,7 +3095,7 @@ function renderFootlineHtml(st, col, slideIdx) {
       </div>`;
   }
 
-  // three-part (AMM 2026 default)
+  // three-part (Clean Custom default)
   const [w1, w2, w3] = st.footRatio.split('-').map(Number);
   return `
     <div class="s-footline" style="height:26px;" data-inspect="footline">
@@ -3156,7 +3156,7 @@ function renderTcbBoxHtml(st, col, titleHtml, bodyHtml) {
       </div>`;
   }
 
-  // amm / card / outlined
+  // clean / card / outlined
   return `
     <div class="s-tcb" data-inspect="tcolorbox" style="
       background:${col.tcbBodyBg};
@@ -3326,7 +3326,7 @@ function renderSlideContent(st, col, slideIdx) {
     return renderFrametitleHtml(st, 'Motivation &amp; Block Gallery', 'เปรียบเทียบ List, tcolorbox และ Beamer Blocks') + bodyHtml;
   }
 
-  // SLIDE 2: MATH, 2-COLUMN & TIKZ HASSE DIAGRAM (AMM 2026 AUTHENTIC)
+  // SLIDE 2: MATH, 2-COLUMN & TIKZ HASSE DIAGRAM
   if (slideIdx === 2) {
     const thmItalic = st.theoremStyle === 'plain' ? 'font-style:italic;' : 'font-style:normal;';
     const thmTitle = st.theoremNumbered ? 'Theorem 1.' : 'Theorem.';
@@ -3706,15 +3706,19 @@ function generateStyleFile(st) {
     if (st.boldTitle) {
       b.add('\\setbeamerfont{title}{size=\\Large, series=\\bfseries}');
       b.add('\\setbeamerfont{subtitle}{size=\\normalsize, series=\\mdseries}');
+    } else if (st.fontTheme === 'structurebold') {
+      b.add('\\setbeamerfont{subtitle}{size=\\normalsize, series=\\mdseries}');
     }
     if (st.boldFrametitle) {
       b.add('\\setbeamerfont{frametitle}{size=\\Large, series=\\bfseries}');
+      b.add('\\setbeamerfont{framesubtitle}{size=\\footnotesize, series=\\mdseries}');
+    } else if (st.fontTheme === 'structurebold') {
+      b.add('\\setbeamerfont{framesubtitle}{size=\\footnotesize, series=\\mdseries}');
     }
-    if (st.boldBlockTitle) {
-      b.add('\\setbeamerfont{block title}{size=\\large, series=\\bfseries}');
-      b.add('\\setbeamerfont{block title alerted}{size=\\large, series=\\bfseries}');
-      b.add('\\setbeamerfont{block title example}{size=\\large, series=\\bfseries}');
-    }
+    const blockTitleSeries = st.boldBlockTitle ? '\\bfseries' : '\\mdseries';
+    b.add(`\\setbeamerfont{block title}{parent=normal text, size=\\normalsize, series=${blockTitleSeries}}`);
+    b.add(`\\setbeamerfont{block title alerted}{parent=normal text, size=\\normalsize, series=${blockTitleSeries}}`);
+    b.add(`\\setbeamerfont{block title example}{parent=normal text, size=\\normalsize, series=${blockTitleSeries}}`);
   });
   b.add('');
 
@@ -3794,12 +3798,16 @@ function generateStyleFile(st) {
       b.add('    \\fill[maincolor] (0,0) rectangle (\\beampct*\\paperwidth, 2.5pt);');
       b.add('  \\end{tikzpicture}%');
       b.add('}');
-    } else if (st.theme === 'Warsaw' || st.theme === 'Frankfurt' || st.theme === 'Berlin' || st.theme === 'Copenhagen') {
+    } else if (
+      st.theme === 'Warsaw' || st.theme === 'Frankfurt' || st.theme === 'Berlin' || st.theme === 'Copenhagen' ||
+      ((st.theme === 'Berkeley' || st.theme === 'PaloAlto') && st.frametitleStyle === 'rule')
+    ) {
       b.add('\\setbeamertemplate{headline}{}');
     }
   });
 
   b.section('SEC_FRAMETITLE', () => {
+    const isSidebarTheme = st.theme === 'Berkeley' || st.theme === 'PaloAlto';
     if (st.frametitleStyle === 'rule') {
       b.add('\\setbeamercolor{frametitle}{fg=maincolor, bg=slidebg}');
       b.add('\\makeatletter');
@@ -3818,40 +3826,61 @@ function generateStyleFile(st) {
       b.add('\\makeatletter');
       b.add('\\setbeamertemplate{frametitle}{%');
       b.add('  \\nointerlineskip%');
+      if (isSidebarTheme) {
+        b.add('  \\vskip-\\beamer@headheight%');
+      }
       b.add('  \\hspace*{-\\beamer@leftmargin}%');
       b.add('  \\begin{tikzpicture}');
-      b.add(`    \\node[shade, left color=maincolor, right color=minorcolor, text=onmaincolor, minimum width=\\paperwidth, text width=\\dimexpr\\paperwidth-${(2 * st.marginCm).toFixed(1)}cm\\relax, inner ysep=0.55em, inner xsep=${st.marginCm.toFixed(1)}cm, align=${st.frametitleAlign === 'center' ? 'center' : 'left'}] {%`);
+      const gradMinH = isSidebarTheme ? ', minimum height=\\beamer@headheight' : '';
+      b.add(`    \\node[shade, left color=maincolor, right color=minorcolor, text=onmaincolor, minimum width=\\dimexpr\\textwidth+\\beamer@leftmargin+\\beamer@rightmargin\\relax${gradMinH}, text width=\\textwidth, inner ysep=0.55em, inner xsep=\\beamer@leftmargin, align=${st.frametitleAlign === 'center' ? 'center' : 'left'}] {%`);
       b.add('      \\usebeamerfont{frametitle}\\linespread{1.05}\\selectfont\\insertframetitle%');
-      b.add('      \\ifx\\insertframesubtitle\\@empty\\else\\\\{\\footnotesize\\insertframesubtitle}\\fi%');
+      b.add('      \\ifx\\insertframesubtitle\\@empty\\else\\\\[0.15em]{\\usebeamerfont{framesubtitle}\\insertframesubtitle}\\fi%');
       b.add('    };');
       b.add('  \\end{tikzpicture}%');
       b.add('}');
       b.add('\\makeatother');
     } else {
       b.add('\\setbeamercolor{frametitle}{fg=onmaincolor, bg=maincolor}');
-      const needsBalancedBanner =
-        st.compiler === 'xelatex' ||
-        st.theme === 'default' ||
-        Math.abs(st.marginCm - 1.0) > 0.01 ||
-        st.lineSpread > 1.01;
-      if (needsBalancedBanner) {
-        const isCenter = st.frametitleAlign === 'center';
-        const lSkip = isCenter ? '\\beamer@leftmargin plus1fill' : '\\beamer@leftmargin';
-        const rSkip = isCenter ? '\\beamer@rightmargin plus1fill' : '\\beamer@rightmargin plus1fil';
-        b.add('\\makeatletter');
-        b.add('\\setbeamertemplate{frametitle}{%');
-        b.add('  \\nointerlineskip%');
-        b.add(`  \\begin{beamercolorbox}[wd=\\dimexpr\\textwidth+\\beamer@leftmargin+\\beamer@rightmargin\\relax, vmode, sep=0pt, leftskip=${lSkip}, rightskip=${rSkip}]{frametitle}`);
-        b.add('    \\usebeamerfont{frametitle}\\linespread{1.05}\\selectfont%');
-        b.add('    \\vskip0.55em%');
-        b.add('    \\leavevmode\\insertframetitle%');
-        b.add('    \\ifx\\insertframesubtitle\\@empty\\else\\\\[0.15em]{\\usebeamerfont{framesubtitle}\\usebeamercolor[fg]{framesubtitle}\\insertframesubtitle}\\fi%');
-        b.add('    \\par\\vskip0.55em%');
-        b.add('  \\end{beamercolorbox}%');
-        b.add('}');
-        b.add('\\makeatother');
-      } else if (st.frametitleAlign === 'center') {
-        b.add('\\setbeamertemplate{frametitle}[default][center]');
+      if (isSidebarTheme) {
+        if (st.frametitleAlign === 'center') {
+          b.add('\\makeatletter');
+          b.add('\\setbeamertemplate{frametitle}{%');
+          b.add('  \\nointerlineskip%');
+          b.add('  \\vskip-\\beamer@headheight%');
+          b.add('  \\vbox to \\beamer@headheight{%');
+          b.add('    \\vfil\\centering%');
+          b.add('    {\\usebeamercolor[fg]{frametitle}\\usebeamerfont{frametitle}\\linespread{1.05}\\selectfont\\insertframetitle\\par}%');
+          b.add('    \\ifx\\insertframesubtitle\\@empty\\else{\\usebeamercolor[fg]{framesubtitle}\\usebeamerfont{framesubtitle}\\insertframesubtitle\\par}\\fi%');
+          b.add('    \\vfil%');
+          b.add('  }%');
+          b.add('}');
+          b.add('\\makeatother');
+        }
+      } else {
+        const needsBalancedBanner =
+          st.compiler === 'xelatex' ||
+          st.theme === 'default' ||
+          Math.abs(st.marginCm - 1.0) > 0.01 ||
+          st.lineSpread > 1.01;
+        if (needsBalancedBanner) {
+          const isCenter = st.frametitleAlign === 'center';
+          const lSkip = isCenter ? '\\beamer@leftmargin plus1fill' : '\\beamer@leftmargin';
+          const rSkip = isCenter ? '\\beamer@rightmargin plus1fill' : '\\beamer@rightmargin plus1fil';
+          b.add('\\makeatletter');
+          b.add('\\setbeamertemplate{frametitle}{%');
+          b.add('  \\nointerlineskip%');
+          b.add(`  \\begin{beamercolorbox}[wd=\\dimexpr\\textwidth+\\beamer@leftmargin+\\beamer@rightmargin\\relax, vmode, sep=0pt, leftskip=${lSkip}, rightskip=${rSkip}]{frametitle}`);
+          b.add('    \\usebeamerfont{frametitle}\\linespread{1.05}\\selectfont%');
+          b.add('    \\vskip0.55em%');
+          b.add('    \\leavevmode\\insertframetitle%');
+          b.add('    \\ifx\\insertframesubtitle\\@empty\\else\\\\[0.15em]{\\usebeamerfont{framesubtitle}\\usebeamercolor[fg]{framesubtitle}\\insertframesubtitle}\\fi%');
+          b.add('    \\par\\vskip0.55em%');
+          b.add('  \\end{beamercolorbox}%');
+          b.add('}');
+          b.add('\\makeatother');
+        } else if (st.frametitleAlign === 'center') {
+          b.add('\\setbeamertemplate{frametitle}[default][center]');
+        }
       }
     }
   });
@@ -4015,13 +4044,15 @@ function generateStyleFile(st) {
     b.add('% 10. FOOTLINE & SYSTEM PATCHES (แถบด้านล่างและ Patch เชิงลึก)');
     b.add('% ==============================================================================');
     b.add('\\makeatletter');
+    const isSidebarTheme = st.theme === 'Berkeley' || st.theme === 'PaloAlto';
     const mFoot = `${st.marginCm.toFixed(1)}cm`;
+    const mFootL = isSidebarTheme ? `\\dimexpr\\beamer@sidebarwidth+${mFoot}\\relax` : mFoot;
     if (st.footlineStyle === 'none') {
       b.add('\\setbeamertemplate{footline}{}');
     } else if (st.footlineStyle === 'minimal') {
       b.add('\\setbeamertemplate{footline}{%');
       b.add('  \\leavevmode\\hbox to \\paperwidth{%');
-      b.add(`    \\hspace*{${mFoot}}{\\usebeamerfont{title in head/foot}\\color{textcolor!60!slidebg}\\insertshorttitle}%`);
+      b.add(`    \\hspace*{${mFootL}}{\\usebeamerfont{title in head/foot}\\color{textcolor!60!slidebg}\\insertshorttitle}%`);
       b.add(`    \\hfill{\\usebeamerfont{date in head/foot}\\color{maincolor}\\bfseries ${st.pageNumFmt === 'total' ? '\\insertframenumber{} / \\inserttotalframenumber{}' : st.pageNumFmt === 'single' ? '\\insertframenumber{}' : ''}}\\hspace*{${mFoot}}%`);
       b.add('  }\\vskip5pt%');
       b.add('}');
@@ -4029,7 +4060,7 @@ function generateStyleFile(st) {
       b.add('\\setbeamertemplate{footline}{%');
       b.add('  \\leavevmode\\vbox{%');
       b.add('    \\hbox to \\paperwidth{%');
-      b.add(`      \\hspace*{${mFoot}}{\\usebeamerfont{author in head/foot}\\color{textcolor!65!slidebg}\\insertshortauthor\\ --- \\insertshorttitle}%`);
+      b.add(`      \\hspace*{${mFootL}}{\\usebeamerfont{author in head/foot}\\color{textcolor!65!slidebg}\\insertshortauthor\\ --- \\insertshorttitle}%`);
       b.add(`      \\hfill{\\usebeamerfont{date in head/foot}\\color{maincolor}\\bfseries ${st.pageNumFmt === 'total' ? '\\insertframenumber{} / \\inserttotalframenumber{}' : st.pageNumFmt === 'single' ? '\\insertframenumber{}' : ''}}\\hspace*{${mFoot}}%`);
       b.add('    }\\vskip2pt%');
       b.add('    \\begin{tikzpicture}[baseline=0pt]');
@@ -4043,7 +4074,7 @@ function generateStyleFile(st) {
       b.add('\\setbeamertemplate{footline}{%');
       b.add('  \\leavevmode%');
       b.add('  \\hbox{%');
-      b.add(`    \\begin{beamercolorbox}[wd=0.78\\paperwidth,ht=2.8ex,dp=1.2ex,leftskip=${mFoot}]{footcenter}`);
+      b.add(`    \\begin{beamercolorbox}[wd=0.78\\paperwidth,ht=2.8ex,dp=1.2ex,leftskip=${mFootL}]{footcenter}`);
       b.add('      \\usebeamerfont{title in head/foot}\\insertshortauthor\\ --- \\insertshorttitle');
       b.add('    \\end{beamercolorbox}%');
       b.add('    \\begin{beamercolorbox}[wd=0.22\\paperwidth,ht=2.8ex,dp=1.2ex,center]{footright}');
@@ -4135,7 +4166,12 @@ function generatePresentationFile(st, inlineStyleCode = null) {
   b.section('SEC_TITLE', () => {
     const titleFrameAlign = st.titleLayout === 'banner' ? 't' : 'c';
     const frameOpts = st.titlePlain ? `[plain,${titleFrameAlign}]` : `[${titleFrameAlign}]`;
+    const compactTitle = hasTitleSub && st.showLogo;
+    const resetTitleSpread = (st.compiler === 'xelatex' && st.thaiBilingual && st.thaiOnehalf) || st.lineSpread > 1.08;
     b.add(`\\begin{frame}${frameOpts}`);
+    if (resetTitleSpread) {
+      b.add('  \\linespread{1.05}\\selectfont');
+    }
     if (st.titleLayout === 'standard') {
       b.add('  \\titlepage');
     } else if (st.titleLayout === 'metropolis') {
@@ -4146,13 +4182,13 @@ function generatePresentationFile(st, inlineStyleCode = null) {
       }
       b.add('  \\vspace{0.35cm}');
       b.add('  {\\color{inst-color}\\rule{\\textwidth}{1.6pt}\\par}');
-      b.add('  \\vspace{0.55cm}');
+      b.add(`  \\vspace{${compactTitle ? '0.4cm' : '0.55cm'}}`);
       b.add('  {\\usebeamerfont{author}\\insertauthor\\par}');
-      b.add('  \\vspace{0.25cm}');
+      b.add(`  \\vspace{${compactTitle ? '0.2cm' : '0.25cm'}}`);
       b.add('  {\\usebeamerfont{institute}\\footnotesize\\insertinstitute\\par}');
-      b.add('  \\vspace{0.25cm}');
+      b.add(`  \\vspace{${compactTitle ? '0.2cm' : '0.25cm'}}`);
       b.add('  {\\usebeamerfont{date}\\footnotesize\\insertdate\\par}');
-      if (st.showLogo) b.add('  \\vspace{0.6cm}\\inserttitlegraphic');
+      if (st.showLogo) b.add(`  \\vspace{${compactTitle ? '0.4cm' : '0.6cm'}}\\inserttitlegraphic`);
     } else if (st.titleLayout === 'banner') {
       const mBan = `${st.marginCm.toFixed(1)}cm`;
       b.add('  \\vspace*{-0.6em}');
@@ -4166,11 +4202,11 @@ function generatePresentationFile(st, inlineStyleCode = null) {
       b.add('      \\vskip1.2em');
       b.add('    \\end{beamercolorbox}%');
       b.add('  }\\par');
-      b.add('  \\vspace{0.6cm}');
-      b.add('  {\\usebeamerfont{author}\\insertauthor\\par}\\vspace{0.25cm}');
-      b.add('  {\\usebeamerfont{institute}\\footnotesize\\insertinstitute\\par}\\vspace{0.25cm}');
+      b.add(`  \\vspace{${compactTitle ? '0.45cm' : '0.6cm'}}`);
+      b.add(`  {\\usebeamerfont{author}\\insertauthor\\par}\\vspace{${compactTitle ? '0.2cm' : '0.25cm'}}`);
+      b.add(`  {\\usebeamerfont{institute}\\footnotesize\\insertinstitute\\par}\\vspace{${compactTitle ? '0.2cm' : '0.25cm'}}`);
       b.add('  {\\usebeamerfont{date}\\footnotesize\\insertdate\\par}');
-      if (st.showLogo) b.add('  \\vspace{0.5cm}\\hfill\\inserttitlegraphic');
+      if (st.showLogo) b.add(`  \\vspace{${compactTitle ? '0.35cm' : '0.5cm'}}\\hfill\\inserttitlegraphic`);
     } else {
       const boxOpts = [
         `rounded=${st.titleRounded ? 'true' : 'false'}`,
@@ -4188,14 +4224,14 @@ function generatePresentationFile(st, inlineStyleCode = null) {
       }
       b.add('      \\end{beamercolorbox}%');
       b.add('    }\\par');
-      b.add('    \\vspace{0.55cm}');
+      b.add(`    \\vspace{${compactTitle ? '0.38cm' : '0.55cm'}}`);
       b.add('    {\\usebeamerfont{author}\\insertauthor\\par}');
-      b.add('    \\vspace{0.3cm}');
+      b.add(`    \\vspace{${compactTitle ? '0.22cm' : '0.3cm'}}`);
       b.add('    {\\usebeamerfont{institute}\\insertinstitute\\par}');
-      b.add('    \\vspace{0.3cm}');
+      b.add(`    \\vspace{${compactTitle ? '0.22cm' : '0.3cm'}}`);
       b.add('    {\\usebeamerfont{date}\\insertdate\\par}');
       if (st.showLogo) {
-        b.add('    \\vspace{0.55cm}');
+        b.add(`    \\vspace{${compactTitle ? '0.35cm' : '0.55cm'}}`);
         b.add('    {\\inserttitlegraphic\\par}');
       }
       b.add('  \\end{center}');
@@ -4675,7 +4711,7 @@ function renderMacroListUI() {
 }
 
 function syncControlsFromState() {
-  document.getElementById('presetSelect').value = PRESETS[state.presetId] ? state.presetId : 'amm2026';
+  document.getElementById('presetSelect').value = PRESETS[state.presetId] ? state.presetId : 'clean_custom';
 
   // Tab 1: Setup
   document.getElementById('optTheme').value = state.theme;
@@ -4815,12 +4851,13 @@ function mutate(fn, { record = true, sync = false } = {}) {
 }
 
 function applyPreset(presetKey) {
+  const key = presetKey === 'amm2026' ? 'clean_custom' : presetKey;
   const base = createDefaultState();
-  const p = PRESETS[presetKey] || PRESETS.amm2026;
+  const p = PRESETS[key] || PRESETS.clean_custom;
   const nextMacros = p.patch.macros
     ? p.patch.macros.map(m => ({ ...m }))
     : BASE_MACROS.map(m => ({ ...m }));
-  state = { ...base, ...p.patch, presetId: presetKey, meta: { ...state.meta }, macros: nextMacros };
+  state = { ...base, ...p.patch, presetId: key, meta: { ...state.meta }, macros: nextMacros };
   ui.autoFitZoom = true;
   syncControlsFromState();
   renderAll(false);
@@ -4829,7 +4866,7 @@ function applyPreset(presetKey) {
 }
 
 function applyTcbPresetValues(val) {
-  if (val === 'amm') {
+  if (val === 'clean' || val === 'amm') {
     Object.assign(state, { tcbArc: 0, tcbRule: 0, tcbLeftRule: 0, tcbShadow: false, tcbTint: 5, tcbPad: 1.0 });
   } else if (val === 'card') {
     Object.assign(state, { tcbArc: 5, tcbRule: 0.4, tcbLeftRule: 0, tcbShadow: true, tcbTint: 6, tcbPad: 1.0 });
@@ -5231,6 +5268,8 @@ document.getElementById('jsonFileInput').addEventListener('change', (ev) => {
   reader.onload = () => {
     try {
       const parsed = JSON.parse(reader.result);
+      if (parsed.presetId === 'amm2026') parsed.presetId = 'clean_custom';
+      if (parsed.tcbPreset === 'amm') parsed.tcbPreset = 'clean';
       const base = createDefaultState();
       state = {
         ...base,
