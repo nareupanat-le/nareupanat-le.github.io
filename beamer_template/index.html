@@ -1322,6 +1322,7 @@
       <option value="frankfurt">Frankfurt — Miniframes Header</option>
       <option value="darktech">Dark Seminar — Modern Midnight</option>
       <option value="thai_academic">Thai Academic — XeLaTeX (16:9)</option>
+      <option value="custom" hidden>✎ กำหนดเอง (ปรับแต่งเอง)</option>
     </select>
 
     <button id="btnInspector" class="inspect-active desktop-only" title="คลิกที่ส่วนใดก็ได้บนสไลด์เพื่อพาไปแก้ไข option ส่วนนั้นทันที (ปุ่มลัด I)">🎯 คลิกแก้บนสไลด์</button>
@@ -1369,7 +1370,7 @@
           <div class="row">
             <label for="optTheme">Beamer Theme</label>
             <select id="optTheme" style="width:168px;">
-              <option value="default">default (Custom Clean)</option>
+              <option value="default">default (Clean Custom)</option>
               <option value="Madrid">Madrid</option>
               <option value="Boadilla">Boadilla</option>
               <option value="CambridgeUS">CambridgeUS</option>
@@ -2617,7 +2618,7 @@ const PRESETS = {
       itemizeShape: 'square',
       enumerateShape: 'square',
       boldFrametitle: true,
-      coveredMode: 'transparent=25',
+      coveredMode: 'transparent=20',
       hideFootnoteRule: true,
       macros: [
         { cmd: 'alg', label: 'algebraic structure', preview: 'algebraic structure', color: '#FB923C' },
@@ -2797,6 +2798,35 @@ const INSPECT_MAP = {
 // ==============================================================================
 // 3. RUNTIME UI STATE & COLOR UTILITIES
 // ==============================================================================
+const THEME_DEFAULTS = {
+  default:     { headlineStyle: 'none',       blockRounded: false, blockShadow: false, frametitleAlign: 'left' },
+  Madrid:      { headlineStyle: 'none',       blockRounded: true,  blockShadow: true,  frametitleAlign: 'left' },
+  Boadilla:    { headlineStyle: 'none',       blockRounded: true,  blockShadow: true,  frametitleAlign: 'left' },
+  CambridgeUS: { headlineStyle: 'none',       blockRounded: true,  blockShadow: true,  frametitleAlign: 'left' },
+  AnnArbor:    { headlineStyle: 'none',       blockRounded: true,  blockShadow: true,  frametitleAlign: 'left' },
+  Warsaw:      { headlineStyle: 'split',      blockRounded: true,  blockShadow: true,  frametitleAlign: 'left' },
+  Frankfurt:   { headlineStyle: 'miniframes', blockRounded: true,  blockShadow: true,  frametitleAlign: 'left' },
+  Berlin:      { headlineStyle: 'miniframes', blockRounded: false, blockShadow: false, frametitleAlign: 'left' },
+  Darmstadt:   { headlineStyle: 'miniframes', blockRounded: true,  blockShadow: true,  frametitleAlign: 'left' },
+  Copenhagen:  { headlineStyle: 'split',      blockRounded: true,  blockShadow: false, frametitleAlign: 'left' },
+  Singapore:   { headlineStyle: 'miniframes', blockRounded: false, blockShadow: false, frametitleAlign: 'center' },
+  Pittsburgh:  { headlineStyle: 'none',       blockRounded: false, blockShadow: false, frametitleAlign: 'left' },
+  Berkeley:    { headlineStyle: 'none',       blockRounded: false, blockShadow: false, frametitleAlign: 'left' },
+  PaloAlto:    { headlineStyle: 'none',       blockRounded: true,  blockShadow: true,  frametitleAlign: 'left' }
+};
+
+const COLOR_THEME_PALETTES = {
+  none:     { mainColor: '#A73B24', minorColor: '#333333', instColor: '#006664', bgColor: '#FFFFFF', textColor: '#1E293B', alertColor: '#DC2626', exampleColor: '#0F766E' },
+  beaver:   { mainColor: '#990000', minorColor: '#4A4A4A', instColor: '#7F1D1D', bgColor: '#FFFFFF', textColor: '#1E293B', alertColor: '#DC2626', exampleColor: '#0F766E' },
+  whale:    { mainColor: '#1D3557', minorColor: '#0F172A', instColor: '#2563EB', bgColor: '#FFFFFF', textColor: '#0F172A', alertColor: '#DC2626', exampleColor: '#047857' },
+  orchid:   { mainColor: '#3333B2', minorColor: '#262686', instColor: '#1D4ED8', bgColor: '#FFFFFF', textColor: '#0F172A', alertColor: '#DC2626', exampleColor: '#047857' },
+  dolphin:  { mainColor: '#2B3A67', minorColor: '#496A81', instColor: '#0E7490', bgColor: '#FFFFFF', textColor: '#0F172A', alertColor: '#DC2626', exampleColor: '#047857' },
+  seahorse: { mainColor: '#5B5EA6', minorColor: '#3F417A', instColor: '#4F46E5', bgColor: '#FFFFFF', textColor: '#1E293B', alertColor: '#DC2626', exampleColor: '#0F766E' },
+  crane:    { mainColor: '#D97706', minorColor: '#92400E', instColor: '#B45309', bgColor: '#FFFFFF', textColor: '#1C1917', alertColor: '#DC2626', exampleColor: '#047857' },
+  spruce:   { mainColor: '#005A32', minorColor: '#1B4332', instColor: '#238B45', bgColor: '#FFFFFF', textColor: '#0F172A', alertColor: '#DC2626', exampleColor: '#047857' },
+  dove:     { mainColor: '#475569', minorColor: '#1E293B', instColor: '#334155', bgColor: '#FFFFFF', textColor: '#0F172A', alertColor: '#B91C1C', exampleColor: '#0F766E' }
+};
+
 let state = createDefaultState();
 let ui = {
   activeTab: 'setup',
@@ -2807,6 +2837,7 @@ let ui = {
   gridMode: false,
   zoom: 1.0,
   autoFitZoom: true,
+  lastPresetId: 'clean_custom',
   history: [],
   historyIdx: -1
 };
@@ -3783,7 +3814,7 @@ function generateStyleFile(st) {
 
   b.section('SEC_HEADLINE', () => {
     if (st.headlineStyle === 'miniframes') {
-      if (st.theme !== 'Frankfurt' && st.theme !== 'Berlin' && st.theme !== 'Darmstadt') {
+      if (st.theme !== 'Frankfurt' && st.theme !== 'Berlin' && st.theme !== 'Darmstadt' && st.theme !== 'Singapore') {
         b.add('\\useoutertheme[subsection=false]{miniframes}');
       }
     } else if (st.headlineStyle === 'split') {
@@ -3799,7 +3830,7 @@ function generateStyleFile(st) {
       b.add('  \\end{tikzpicture}%');
       b.add('}');
     } else if (
-      st.theme === 'Warsaw' || st.theme === 'Frankfurt' || st.theme === 'Berlin' || st.theme === 'Copenhagen' ||
+      st.theme === 'Warsaw' || st.theme === 'Frankfurt' || st.theme === 'Berlin' || st.theme === 'Darmstadt' || st.theme === 'Copenhagen' || st.theme === 'Singapore' ||
       ((st.theme === 'Berkeley' || st.theme === 'PaloAlto') && st.frametitleStyle === 'rule')
     ) {
       b.add('\\setbeamertemplate{headline}{}');
@@ -4712,7 +4743,9 @@ function renderMacroListUI() {
 }
 
 function syncControlsFromState() {
-  document.getElementById('presetSelect').value = PRESETS[state.presetId] ? state.presetId : 'clean_custom';
+  document.getElementById('presetSelect').value = state.presetId === 'custom'
+    ? 'custom'
+    : (PRESETS[state.presetId] ? state.presetId : 'clean_custom');
 
   // Tab 1: Setup
   document.getElementById('optTheme').value = state.theme;
@@ -4844,8 +4877,18 @@ function syncControlsFromState() {
   renderMacroListUI();
 }
 
+function markCustomPreset() {
+  if (state.presetId && state.presetId !== 'custom') {
+    ui.lastPresetId = state.presetId;
+  }
+  state.presetId = 'custom';
+  const sel = document.getElementById('presetSelect');
+  if (sel) sel.value = 'custom';
+}
+
 function mutate(fn, { record = true, sync = false } = {}) {
   fn();
+  markCustomPreset();
   if (sync) syncControlsFromState();
   renderAll(false);
   if (record) pushHistory();
@@ -4853,12 +4896,14 @@ function mutate(fn, { record = true, sync = false } = {}) {
 
 function applyPreset(presetKey) {
   const key = presetKey === 'amm2026' ? 'clean_custom' : presetKey === 'thai_rmuti' ? 'thai_academic' : presetKey;
+  if (key === 'custom') return;
   const base = createDefaultState();
   const p = PRESETS[key] || PRESETS.clean_custom;
   const nextMacros = p.patch.macros
     ? p.patch.macros.map(m => ({ ...m }))
     : BASE_MACROS.map(m => ({ ...m }));
   state = { ...base, ...p.patch, presetId: key, meta: { ...state.meta }, macros: nextMacros };
+  ui.lastPresetId = key;
   ui.autoFitZoom = true;
   syncControlsFromState();
   renderAll(false);
@@ -4903,6 +4948,7 @@ function bindRange(id, valId, prop, fmt, parseFn = parseFloat) {
   el.addEventListener('input', () => {
     const v = parseFn(el.value);
     state[prop] = v;
+    markCustomPreset();
     document.getElementById(valId).textContent = fmt(v);
     renderAll(false);
   });
@@ -4915,6 +4961,7 @@ function bindColor(colId, hexId, prop) {
   cEl.addEventListener('input', () => {
     const h = normalizeHex(cEl.value);
     state[prop] = h;
+    markCustomPreset();
     hEl.value = h;
     renderAll(false);
   });
@@ -4922,6 +4969,7 @@ function bindColor(colId, hexId, prop) {
   hEl.addEventListener('change', () => {
     const h = normalizeHex(hEl.value, state[prop]);
     state[prop] = h;
+    markCustomPreset();
     cEl.value = h;
     hEl.value = h;
     renderAll(false);
@@ -5000,7 +5048,7 @@ document.getElementById('btnNextSlide').addEventListener('click', () => {
 
 // Header Controls
 document.getElementById('presetSelect').addEventListener('change', (e) => applyPreset(e.target.value));
-document.getElementById('btnResetPreset').addEventListener('click', () => applyPreset(state.presetId));
+document.getElementById('btnResetPreset').addEventListener('click', () => applyPreset(state.presetId === 'custom' ? ui.lastPresetId : state.presetId));
 document.getElementById('btnUndo').addEventListener('click', undo);
 document.getElementById('btnRedo').addEventListener('click', redo);
 
@@ -5066,11 +5114,12 @@ stageVp.addEventListener('click', (e) => {
 
 // Bind all Form Inputs
 bindSelect('optTheme', 'theme', (v) => {
-  if (v === 'Frankfurt' || v === 'Berlin' || v === 'Darmstadt') state.headlineStyle = 'miniframes';
-  else if (v === 'Warsaw' || v === 'Copenhagen') state.headlineStyle = 'split';
-  if (v === 'Madrid' || v === 'Warsaw' || v === 'CambridgeUS') state.blockRounded = true;
+  Object.assign(state, THEME_DEFAULTS[v] || THEME_DEFAULTS.default);
 });
-bindSelect('optColorTheme', 'colorTheme');
+bindSelect('optColorTheme', 'colorTheme', (v) => {
+  const pal = COLOR_THEME_PALETTES[v] || COLOR_THEME_PALETTES.none;
+  Object.assign(state, pal, { customFootColors: false });
+});
 bindSeg('segAspect', 'aspectRatio', () => { ui.autoFitZoom = true; });
 bindSelect('optFontSize', 'fontSize');
 bindSeg('segValign', 'valign');
