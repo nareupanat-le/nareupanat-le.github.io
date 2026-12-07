@@ -139,6 +139,17 @@
     background: #fef2f2;
     border-color: #fecaca;
   }
+  button.cta-import {
+    background: #dc2626;
+    color: #fff;
+    border-color: #b91c1c;
+    font-weight: 600;
+    box-shadow: 0 2px 6px rgba(220, 38, 38, 0.28);
+  }
+  button.cta-import:hover {
+    background: #b91c1c;
+    border-color: #991b1b;
+  }
   button.sm {
     padding: 4px 8px;
     font-size: 12px;
@@ -600,13 +611,14 @@
 
   <div class="toolbar-group">
     <select id="presetSelect" title="โหลดตัวอย่างโพเซต">
+      <option value="BLANK" selected>หน้าเปล่า (เลือกตัวอย่าง)</option>
       <option value="F4">F_≤4 (Figure 1 — 22 จุด)</option>
       <option value="F3">F_≤3 (8 จุด)</option>
       <option value="M3">M3 (Diamond)</option>
       <option value="N5">N5 (Pentagon)</option>
       <option value="B3">B3 (Boolean Cube)</option>
     </select>
-    <button id="btnImport">นำเข้าข้อความ</button>
+    <button id="btnImport" class="cta-import">นำเข้าข้อความ</button>
     <input type="file" id="fileInput" accept=".lat,.json,.txt" style="display:none">
     <button id="btnOpenFile" class="hide-mobile">เปิดไฟล์</button>
     <button id="btnSaveJson" class="hide-mobile">บันทึก</button>
@@ -4025,6 +4037,9 @@ function deleteSelectedNode() {
 
 // ==================== Export SVG / PNG ====================
 function buildCleanSvgString() {
+  if (!state.nodes.length) {
+    return { svgStr: `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300">\n  <rect width="100%" height="100%" fill="#ffffff"/>\n</svg>`, width: 400, height: 300 };
+  }
   const pad = 0.9;
   const nodeById = Object.fromEntries(state.nodes.map(n => [n.id, n]));
   const xs = state.nodes.map(n => n.x);
@@ -4109,6 +4124,7 @@ function loadGraph(data, shouldLayout = false) {
   }));
   state.edges = data.edges.map(e => ({ ...e }));
   state.selectedId = null;
+  state.selectedEdge = null;
   state.edgeStartId = null;
   if (data.mirrorMap) {
     state.mirrorMap = { ...data.mirrorMap };
@@ -4127,6 +4143,12 @@ function loadGraph(data, shouldLayout = false) {
 // ==================== Wire Up UI ====================
 document.getElementById('presetSelect').addEventListener('change', (ev) => {
   const v = ev.target.value;
+  if (v === 'BLANK') {
+    state.view = { cx: 0, cy: 1.5, zoom: 74 };
+    loadGraph({ nodes: [], edges: [] }, false);
+    toast('ล้างแผนภาพเป็นหน้าเปล่าแล้ว');
+    return;
+  }
   const presets = { F4: getPresetF4, F3: getPresetF3, M3: getPresetM3, N5: getPresetN5, B3: getPresetB3 };
   if (presets[v]) {
     loadGraph(presets[v](), false);
@@ -4457,14 +4479,19 @@ document.getElementById('fileInput').addEventListener('change', (ev) => {
 });
 
 const modal = document.getElementById('importModal');
-document.getElementById('btnImport').addEventListener('click', () => modal.classList.add('open'));
+document.getElementById('btnImport').addEventListener('click', () => {
+  modal.classList.add('open');
+  setTimeout(() => document.getElementById('importText').focus(), 20);
+});
 document.getElementById('btnCancelImport').addEventListener('click', () => modal.classList.remove('open'));
 document.getElementById('btnConfirmImport').addEventListener('click', () => {
   try {
     const parsed = parseInputText(document.getElementById('importText').value);
+    const ps = document.getElementById('presetSelect');
+    if (ps) ps.value = 'BLANK';
     loadGraph(parsed, !!parsed.needsLayout);
     modal.classList.remove('open');
-    toast('นำเข้าและจัดตำแหน่งแบบ Freese สมมาตรแล้ว');
+    toast('นำเข้าและจัดตำแหน่งเรียบร้อยแล้ว');
   } catch (err) {
     alert('รูปแบบข้อมูลไม่ถูกต้อง: ' + err.message);
   }
@@ -4532,7 +4559,8 @@ window.addEventListener('resize', () => {
   render();
 });
 syncLayoutModeUI();
-loadGraph(getPresetF4(), false);
+state.view = { cx: 0, cy: 1.5, zoom: 74 };
+loadGraph({ nodes: [], edges: [] }, false);
 </script>
 </body>
 </html>
