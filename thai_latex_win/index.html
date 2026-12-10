@@ -1,0 +1,560 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Portable Thai LaTeX Kit for Windows — Nareupanat Lekkoksung</title>
+  <link rel="stylesheet" href="/assets/style.css">
+  <style>
+    .hero-box {
+      background: rgba(122, 92, 58, 0.06);
+      border: 1px solid rgba(122, 92, 58, 0.22);
+      border-radius: var(--radius);
+      padding: 24px;
+      margin: 16px 0 28px;
+    }
+    .hero-box h1 {
+      margin-top: 0;
+      font-size: clamp(22px, 2.4vw, 30px);
+    }
+    .download-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      margin-top: 16px;
+    }
+    .btn-download {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--link);
+      color: #fff !important;
+      text-decoration: none;
+      font-weight: 600;
+      padding: 11px 20px;
+      border-radius: 10px;
+      transition: background 0.2s ease, transform 0.15s ease;
+    }
+    .btn-download:hover {
+      background: var(--link-hover);
+      transform: translateY(-1px);
+    }
+    .file-meta {
+      font-size: 0.92rem;
+      color: var(--muted);
+    }
+
+    .guide-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 24px 0 18px;
+      border-bottom: 2px solid rgba(122, 92, 58, 0.18);
+      padding-bottom: 12px;
+    }
+    .guide-tab {
+      appearance: none;
+      background: rgba(122, 92, 58, 0.06);
+      border: 1px solid rgba(122, 92, 58, 0.25);
+      border-radius: 10px;
+      padding: 9px 15px;
+      font: inherit;
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--link);
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .guide-tab:hover {
+      background: rgba(122, 92, 58, 0.13);
+    }
+    .guide-tab.active {
+      background: var(--link);
+      color: #fff;
+      border-color: var(--link);
+    }
+
+    .guide-panel {
+      display: none;
+      animation: fadeIn 0.2s ease;
+    }
+    .guide-panel.active {
+      display: block;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .guide-badge {
+      display: inline-block;
+      font-size: 0.82rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: var(--link);
+      background: rgba(122, 92, 58, 0.1);
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-bottom: 6px;
+    }
+
+    .code-wrap {
+      position: relative;
+      margin: 12px 0 16px;
+    }
+    pre {
+      background: #1e1e1e;
+      color: #f4f4f4;
+      padding: 14px 16px;
+      border-radius: 10px;
+      overflow-x: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.88rem;
+      line-height: 1.55;
+      margin: 0;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.9em;
+      background: rgba(122, 92, 58, 0.1);
+      padding: 1px 5px;
+      border-radius: 5px;
+    }
+    pre code {
+      background: transparent;
+      padding: 0;
+      font-size: inherit;
+    }
+    .copy-btn {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      background: rgba(255, 255, 255, 0.14);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 0.78rem;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .copy-btn:hover {
+      background: rgba(255, 255, 255, 0.28);
+    }
+
+    blockquote {
+      margin: 14px 0;
+      padding: 10px 16px;
+      border-left: 4px solid var(--link);
+      background: rgba(122, 92, 58, 0.06);
+      border-radius: 0 8px 8px 0;
+    }
+    blockquote p { margin: 4px 0; }
+
+    table.cmd-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 14px 0 18px;
+      font-size: 0.94rem;
+    }
+    table.cmd-table th, table.cmd-table td {
+      border: 1px solid rgba(122, 92, 58, 0.22);
+      padding: 9px 12px;
+      text-align: left;
+      vertical-align: top;
+    }
+    table.cmd-table th {
+      background: rgba(122, 92, 58, 0.09);
+      font-weight: 700;
+    }
+
+    .guide-nav-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-top: 32px;
+      padding-top: 18px;
+      border-top: 1px solid rgba(122, 92, 58, 0.2);
+      flex-wrap: wrap;
+    }
+    .nav-step-btn {
+      appearance: none;
+      background: rgba(122, 92, 58, 0.08);
+      border: 1px solid rgba(122, 92, 58, 0.3);
+      border-radius: 10px;
+      padding: 9px 16px;
+      font: inherit;
+      font-weight: 600;
+      color: var(--link);
+      cursor: pointer;
+    }
+    .nav-step-btn:hover {
+      background: var(--link);
+      color: #fff;
+    }
+    .top-links {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 8px;
+      font-size: 0.95rem;
+    }
+  </style>
+</head>
+<body>
+<header class="site-header">
+  <a class="brand" href="/">Home</a>
+  <nav class="nav">
+    <a href="/cv.html">CV</a>
+    <a href="/publications.html">Publications</a>
+    <a href="/talks.html">Talks</a>
+    <a href="/research.html" class="active">Research Interests</a>
+    <a href="/teaching.html">Teaching</a>
+  </nav>
+</header>
+
+<main>
+  <div class="top-links">
+    <a href="/research.html">← กลับไปหน้า Research Interests</a>
+    <a href="/thai_latex_mac/">🍎 สำหรับผู้ใช้งาน macOS คลิกที่นี่ →</a>
+  </div>
+
+  <section class="hero-box">
+    <h1>Portable Thai LaTeX Kit for Windows (LATTE AI)</h1>
+    <p>
+      ชุดเครื่องมือช่วยตัดคำภาษาไทยอัตโนมัติสำหรับ <strong>XeLaTeX บน Windows</strong> ด้วยโมเดล AI
+      <strong>OpenThai2.0-LATTE-WordSeg-Lite</strong> (ไม่ต้องใส่ <code>\mbox{}</code> ตลอดทั้งเอกสาร)
+      มาพร้อม <code>setup.bat</code> แบบดับเบิลคลิกติดตั้งครั้งเดียว, ระบบจัดเรียงดัชนีภาษาไทย ก–ฮ
+      และเทมเพลตหนังสือวิชาการขนาด 16 หน้ายกพิเศษพร้อมฟอนต์ภาษาอังกฤษ TeX Gyre ครบชุด
+    </p>
+    <div class="download-row">
+      <a class="btn-download" href="/thai_latex_win/portable-thai-latex-win.zip" download>
+        ⬇️ ดาวน์โหลด portable-thai-latex-win.zip
+      </a>
+      <span class="file-meta">สำหรับ Windows (TeX Live &amp; MiKTeX)</span>
+    </div>
+  </section>
+
+  <!-- Step Tabs for the 3 READMEs in order -->
+  <div class="guide-tabs" role="tablist" aria-label="คู่มือการใช้งานทั้ง 3 ส่วน">
+    <button class="guide-tab active" role="tab" aria-selected="true" data-target="guide-1">
+      1. ภาพรวมชุดเครื่องมือ (README หลัก)
+    </button>
+    <button class="guide-tab" role="tab" aria-selected="false" data-target="guide-2">
+      2. คู่มือติดตั้งและใช้งาน AI ตัดคำ (LATTE)
+    </button>
+    <button class="guide-tab" role="tab" aria-selected="false" data-target="guide-3">
+      3. คู่มือเทมเพลตหนังสือ &amp; ขนาดกระดาษ
+    </button>
+  </div>
+
+  <!-- ==================== GUIDE 1 ==================== -->
+  <article id="guide-1" class="guide-panel active" role="tabpanel">
+    <span class="guide-badge">คู่มือที่ 1 / 3 • portable-thai-latex-win\README.md</span>
+    <h2>ภาพรวมชุดเครื่องมือ (<code>portable-thai-latex-win</code>)</h2>
+    <p>
+      ชุดเครื่องมือพร้อมเทมเพลตสำหรับเขียนหนังสือและเอกสารวิชาการภาษาไทยด้วย <strong>XeLaTeX บน Windows</strong>
+      ที่ใช้ AI <strong>LATTE</strong> ช่วยตัดคำภาษาไทยอัตโนมัติ (ไม่ต้องนั่งใส่ <code>\mbox{}</code>)
+    </p>
+
+    <h3>โครงสร้างภายในโฟลเดอร์เมื่อแตกไฟล์ <code>.zip</code></h3>
+    <ol>
+      <li>
+        <strong><code>thai-latex-latte-win\</code></strong> — ชุดเครื่องมือคอมไพล์และตัดคำภาษาไทยด้วย AI (LATTE) + จัดเรียงดัชนีภาษาไทย ก–ฮ
+        <ul>
+          <li>เริ่มต้นโดยทำตาม <strong>คู่มือที่ 2</strong> แล้วดับเบิลคลิก <strong><code>setup.bat</code></strong> ครั้งเดียว (ใช้ได้กับทุกไฟล์ <code>.tex</code> บนเครื่อง ทั้ง TeXworks, TeXstudio, VS Code และ Terminal)</li>
+        </ul>
+      </li>
+      <li>
+        <strong><code>thai-book-template-win\</code></strong> — เทมเพลตหนังสือวิชาการภาษาไทยพร้อมใช้งาน (16 หน้ายกพิเศษ, กล่องทฤษฎีบท, APA, ดัชนี 2 ภาษา, และมีฟอนต์ภาษาอังกฤษ TeX Gyre ทั้ง 3 ตระกูลในโฟลเดอร์ <code>fonts\</code> พร้อมใช้ทันที)
+        <ul>
+          <li>อ่านวิธีแก้ข้อมูลหนังสือและปรับขนาดกระดาษได้ที่ <strong>คู่มือที่ 3</strong></li>
+        </ul>
+      </li>
+    </ol>
+
+    <div class="guide-nav-footer">
+      <span></span>
+      <button class="nav-step-btn" data-go="guide-2">ถัดไป: 2. คู่มือติดตั้ง AI ตัดคำ (LATTE) →</button>
+    </div>
+  </article>
+
+  <!-- ==================== GUIDE 2 ==================== -->
+  <article id="guide-2" class="guide-panel" role="tabpanel">
+    <span class="guide-badge">คู่มือที่ 2 / 3 • thai-latex-latte-win\README.md</span>
+    <h2>Thai LaTeX AI Word-Breaking (LATTE) สำหรับ Windows</h2>
+    <p>
+      ชุดเครื่องมือช่วยตัดคำภาษาไทยอัตโนมัติสำหรับ <strong>XeLaTeX บน Windows</strong> ด้วยโมเดล AI <strong>OpenThai2.0-LATTE-WordSeg-Lite</strong>
+      ช่วยแก้ปัญหาตัวตัดคำเดิมของ XeTeX (ICU) ที่มักตัดคำผิดบริบท เช่น <code>"หาส | มาชิก"</code> หรือตัดกลางคำศัพท์เฉพาะทาง
+      โดย<strong>ไม่ต้องนั่งใส่ <code>\mbox{}</code> ไล่แก้ทีละจุด</strong> และ<strong>ไม่แก้ไขไฟล์ <code>.tex</code> ต้นฉบับของคุณเลย</strong>
+    </p>
+    <p>
+      รองรับทั้ง <strong>TeX Live</strong> และ <strong>MiKTeX</strong>, เอกสารไฟล์เดียวและหนังสือหลายไฟล์ (<code>\input</code>, <code>\include</code>, <code>\includeonly</code>),
+      บรรณานุกรม (<code>biber</code> / <code>bibtex</code>), ดัชนีไทยเรียง ก–ฮ และ SyncTeX
+    </p>
+
+    <h3>1. สิ่งที่ต้องเตรียมก่อนเริ่ม</h3>
+    <ol>
+      <li><strong>TeX Live</strong> หรือ <strong>MiKTeX</strong> (ที่มี <code>xelatex</code>)</li>
+      <li>
+        <strong>Python 3</strong> — ดาวน์โหลดตัวติดตั้งสำหรับ Windows จาก
+        <a href="https://www.python.org/downloads/" target="_blank" rel="noopener">https://www.python.org/downloads/</a>
+        <ul>
+          <li>⚠️ <strong>สำคัญมาก:</strong> ตอนติดตั้ง Python อย่าลืมติ๊กถูกช่อง <strong>"Add python.exe to PATH"</strong> ด้านล่างหน้าต่างติดตั้งก่อนกด Install Now</li>
+          <li><strong>ไม่ต้องติดตั้งแพ็กเกจ AI เอง!</strong> สคริปต์จะสร้าง Virtual Environment ส่วนตัวไว้ที่ <code>%USERPROFILE%\.thai_latex_latte_venv</code> และติดตั้ง <code>openthai2.0-latte-wordseg-lite</code> + <code>pypdf</code> ให้อัตโนมัติ</li>
+        </ul>
+      </li>
+    </ol>
+
+    <h3>2. การติดตั้งครั้งแรก (ทำครั้งเดียว)</h3>
+    <ol>
+      <li>แตกไฟล์และย้ายโฟลเดอร์ <code>portable-thai-latex-win</code> ไปเก็บไว้ในที่ถาวรที่สะดวก เช่น <code>C:\thai-latex</code> หรือ <code>Documents</code> หรือ <code>Desktop</code></li>
+      <li>เปิดโฟลเดอร์ <strong><code>thai-latex-latte-win</code></strong> แล้ว <strong>ดับเบิลคลิกไฟล์ <code>setup.bat</code></strong></li>
+      <li>รอจนหน้าต่างสีดำขึ้นว่า <code>[OK] Setup complete!</code> แล้วกดปุ่มใดก็ได้เพื่อปิด (ทำแค่ครั้งแรกครั้งเดียว รอบต่อไปรันออฟไลน์ได้ทันที)</li>
+    </ol>
+
+    <h3>3. วิธีใช้งานกับ Editor ต่าง ๆ บน Windows</h3>
+
+    <h4>🅰️ TeXworks (โปรแกรมที่ติดมากับ TeX Live / MiKTeX)</h4>
+    <ol>
+      <li>เปิด <strong>TeXworks → Edit → Preferences → Typesetting</strong></li>
+      <li>ที่หัวข้อ <strong>Processing tools</strong> กดปุ่ม <strong><code>+</code></strong> เพื่อเพิ่มเครื่องมือใหม่ 2 ตัว:
+        <ul>
+          <li><strong>ตัวที่ 1 (คอมไพล์เต็ม):</strong>
+            <ul>
+              <li><strong>Name:</strong> <code>ThaiLATTE</code></li>
+              <li><strong>Program:</strong> กด Browse เลือกไฟล์ <code>compile_thai_latte.bat</code> ในโฟลเดอร์ <code>thai-latex-latte-win</code></li>
+              <li><strong>Arguments:</strong> กด <code>+</code> แล้วพิมพ์ <code>$fullname</code></li>
+              <li>ติ๊กถูก <code>View PDF after running</code></li>
+            </ul>
+          </li>
+          <li><strong>ตัวที่ 2 (คอมไพล์เร็ว 1 รอบ — ทางเลือก):</strong>
+            <ul>
+              <li><strong>Name:</strong> <code>ThaiLATTE-Fast</code></li>
+              <li><strong>Program:</strong> เลือก <code>compile_thai_latte.bat</code> เดิม</li>
+              <li><strong>Arguments:</strong> กด <code>+</code> 2 บรรทัด: บรรทัดที่ 1 พิมพ์ <code>-f</code>, บรรทัดที่ 2 พิมพ์ <code>$fullname</code></li>
+              <li>ติ๊กถูก <code>View PDF after running</code></li>
+            </ul>
+          </li>
+        </ul>
+      </li>
+      <li>กด <strong>OK</strong> จากนั้นเลือก <strong><code>ThaiLATTE</code></strong> หรือ <strong><code>ThaiLATTE-Fast</code></strong> จากเมนูข้างปุ่มสีเขียว (Typeset) แล้วกด <strong>Typeset (<code>Ctrl+T</code>)</strong> ได้เลย!</li>
+    </ol>
+    <blockquote>
+      <p><strong>ทิปสำหรับ TeXworks:</strong> ใส่บรรทัดนี้ไว้บรรทัดแรกสุดของไฟล์ <code>.tex</code> หลัก เพื่อให้ TeXworks เลือก <code>ThaiLATTE</code> ให้อัตโนมัติทุกครั้งที่เปิดไฟล์:</p>
+      <div class="code-wrap">
+        <button class="copy-btn" type="button">Copy</button>
+        <pre><code>% !TeX program = ThaiLATTE</code></pre>
+      </div>
+    </blockquote>
+
+    <h4>🅱️ TeXstudio</h4>
+    <ol>
+      <li>เปิด <strong>TeXstudio → Options → Configure TeXstudio → Build</strong></li>
+      <li>ที่หัวข้อ <strong>User Commands</strong> กดปุ่ม <strong><code>+ Add</code></strong> เพิ่ม 2 บรรทัด (เปลี่ยน <code>&lt;ชื่อผู้ใช้&gt;</code> และ path ให้ตรงกับตำแหน่งโฟลเดอร์ของคุณ):
+        <ul>
+          <li><strong><code>user0:ThaiLATTE-Fast</code></strong> <em>(ใช้เป็นตัวหลักสำหรับกด F5)</em>:
+            <div class="code-wrap">
+              <button class="copy-btn" type="button">Copy</button>
+              <pre><code>"C:\Users\&lt;ชื่อผู้ใช้&gt;\Desktop\portable-thai-latex-win\thai-latex-latte-win\compile_thai_latte.bat" -f "%.tex"</code></pre>
+            </div>
+          </li>
+          <li><strong><code>user1:ThaiLATTE-Full</code></strong> <em>(เรียกจากเมนู Tools → User เมื่อต้องการรวมเล่มเต็ม)</em>:
+            <div class="code-wrap">
+              <button class="copy-btn" type="button">Copy</button>
+              <pre><code>"C:\Users\&lt;ชื่อผู้ใช้&gt;\Desktop\portable-thai-latex-win\thai-latex-latte-win\compile_thai_latte.bat" "%.tex"</code></pre>
+            </div>
+          </li>
+        </ul>
+      </li>
+      <li>ตั้ง <strong>Default Compiler</strong> ด้านบนเป็น <code>txs:///user0</code> แล้วกด <strong>OK</strong></li>
+      <li>ตอนแก้ไขทั่วไปกด <strong>F5 (Build &amp; View)</strong> ได้เลย และกด <code>Ctrl + คลิก</code> บน PDF เพื่อกระโดดกลับไปบรรทัดต้นฉบับได้ตามปกติ</li>
+    </ol>
+
+    <h4>🅲️ VS Code (ส่วนขยาย LaTeX Workshop)</h4>
+    <p>เพิ่มโค้ดนี้ลงใน <code>settings.json</code> ของ VS Code (เปลี่ยน path ให้ตรงกับเครื่องของคุณ — ใน JSON ต้องใช้ <code>\\</code> สองตัว):</p>
+    <div class="code-wrap">
+      <button class="copy-btn" type="button">Copy</button>
+      <pre><code>"latex-workshop.latex.tools": [
+  {
+    "name": "ThaiLATTE",
+    "command": "C:\\Users\\&lt;ชื่อผู้ใช้&gt;\\Desktop\\portable-thai-latex-win\\thai-latex-latte-win\\compile_thai_latte.bat",
+    "args": ["%DOCFILE%.tex"]
+  },
+  {
+    "name": "ThaiLATTE-Fast",
+    "command": "C:\\Users\\&lt;ชื่อผู้ใช้&gt;\\Desktop\\portable-thai-latex-win\\thai-latex-latte-win\\compile_thai_latte.bat",
+    "args": ["-f", "%DOCFILE%.tex"]
+  }
+],
+"latex-workshop.latex.recipes": [
+  { "name": "ThaiLATTE (Full)", "tools": ["ThaiLATTE"] },
+  { "name": "ThaiLATTE (Fast 1-pass)", "tools": ["ThaiLATTE-Fast"] }
+]</code></pre>
+    </div>
+
+    <h4>🅳️ Command Prompt / PowerShell</h4>
+    <table class="cmd-table">
+      <thead>
+        <tr><th>คำสั่ง</th><th>การทำงาน</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>compile_thai_latte.bat path\to\main.tex</code></td><td>คอมไพล์เต็มทั้งระบบพร้อม AI ตัดคำ + บรรณานุกรม/ดัชนีอัตโนมัติ</td></tr>
+        <tr><td><code>compile_thai_latte.bat -f path\to\main.tex</code></td><td>คอมไพล์เร็ว <strong>1 รอบ</strong> พร้อม AI ตัดคำ (เหมาะตอนแก้เนื้อหาบ่อย ๆ)</td></tr>
+        <tr><td><code>compile_thai_latte.bat --audit path\to\main.pdf</code></td><td>ให้ AI สแกน PDF ว่ามีคำภาษาไทยถูกตัดฉีกหรือ <code>Overfull \hbox</code> หรือไม่</td></tr>
+        <tr><td><code>compile_thai_latte.bat --no-ai path\to\main.tex</code></td><td>คอมไพล์ด้วยตัวตัดคำ ICU แบบเดิม (เผื่อเปรียบเทียบผล)</td></tr>
+        <tr><td><code>compile_thai_latte.bat --clean path\to\main.tex</code></td><td>ล้างไฟล์ชั่วคราวใน <code>.thai_build\</code> (เก็บแคชตัดคำไว้ให้)</td></tr>
+      </tbody>
+    </table>
+
+    <h3>4. การเพิ่มคำศัพท์เฉพาะที่ไม่ต้องการให้ตัด (<code>thai_dict.txt</code>)</h3>
+    <ul>
+      <li>เปิดไฟล์ <strong><code>thai_dict.txt</code></strong> ในโฟลเดอร์ <code>thai-latex-latte-win</code> แล้วพิมพ์เพิ่มลงไป (1 คำต่อ 1 บรรทัด)</li>
+      <li>หรือสร้างไฟล์ <code>thai_dict.txt</code> แยกไว้ในโฟลเดอร์โปรเจกต์ของงานนั้น ๆ เองก็ได้ (ระบบจะดึงคำจากทั้งสองที่มารวมกันให้อัตโนมัติ)</li>
+      <li>บันทึกแล้วกดคอมไพล์ใหม่ ระบบจะอัปเดตแคชให้อัตโนมัติโดยไม่ต้องใส่ <code>\mbox{}</code> ในโค้ด LaTeX</li>
+    </ul>
+
+    <h3>5. การแก้ปัญหาเบื้องต้น (FAQ)</h3>
+    <ul>
+      <li><strong>ขึ้นว่า <code>Python 3.9 or newer was not found</code>:</strong> ติดตั้ง Python 3 จาก <a href="https://www.python.org/downloads/" target="_blank" rel="noopener">python.org</a> และอย่าลืมติ๊กถูก <strong>"Add python.exe to PATH"</strong> จากนั้นดับเบิลคลิก <code>setup.bat</code> อีกครั้ง</li>
+      <li><strong>ขึ้นว่า <code>xelatex not found</code>:</strong> ตรวจสอบว่าติดตั้ง <strong>TeX Live</strong> หรือ <strong>MiKTeX</strong> แล้ว และรีสตาร์ทเครื่อง 1 ครั้งหลังติดตั้ง</li>
+      <li><strong>Windows Defender / SmartScreen เตือนตอนดับเบิลคลิก <code>.bat</code>:</strong> กด <strong>More info → Run anyway</strong></li>
+    </ul>
+
+    <div class="guide-nav-footer">
+      <button class="nav-step-btn" data-go="guide-1">← ก่อนหน้า: 1. ภาพรวม</button>
+      <button class="nav-step-btn" data-go="guide-3">ถัดไป: 3. คู่มือเทมเพลตหนังสือ →</button>
+    </div>
+  </article>
+
+  <!-- ==================== GUIDE 3 ==================== -->
+  <article id="guide-3" class="guide-panel" role="tabpanel">
+    <span class="guide-badge">คู่มือที่ 3 / 3 • thai-book-template-win\README.md</span>
+    <h2>เทมเพลตหนังสือวิชาการภาษาไทย (XeLaTeX — 16 หน้ายกพิเศษ)</h2>
+    <p>
+      เทมเพลตพร้อมใช้งานสำหรับเขียนหนังสือหรือตำราวิชาการภาษาไทยบนคลาส <code>memoir</code> ขนาด <strong>16 หน้ายกพิเศษ (165 × 240 มม.)</strong> มาพร้อม:
+    </p>
+    <ul>
+      <li>ฟอนต์ภาษาอังกฤษทั้ง 3 ตระกูลครบทุกน้ำหนักในโฟลเดอร์ <code>fonts\</code> (<strong>TeX Gyre Termes</strong>, <strong>TeX Gyre Heros</strong>, <strong>TeX Gyre Cursor</strong>) — โหลดใช้งานจากโฟลเดอร์ <code>fonts\</code> โดยตรง <strong>ไม่ต้องติดตั้งฟอนต์เพิ่ม</strong></li>
+      <li>กล่องข้อความสวยงามสำหรับ <code>definition</code>, <code>theorem</code>, <code>lemma</code>, <code>proposition</code>, <code>corollary</code>, <code>remark</code></li>
+      <li>บรรณานุกรมแบบ <strong>APA (<code>biblatex</code> + <code>biber</code>)</strong></li>
+      <li>ระบบดัชนีคำศัพท์ 2 ภาษา (<strong>ภาษาไทยเรียง ก–ฮ</strong> + <strong>ภาษาอังกฤษ</strong>)</li>
+      <li>ออกแบบให้ใช้งานคู่กับเครื่องมือตัดคำ AI <strong><code>thai-latex-latte-win</code></strong> ได้ทันที</li>
+    </ul>
+
+    <h3>วิธีเริ่มต้นใช้งาน</h3>
+    <ol>
+      <li><strong>แก้ข้อมูลหนังสือ:</strong> เปิด <code>main.tex</code> แล้วแก้ <code>\authorname</code>, <code>\booktitle</code>, <code>\subtitle</code>, <code>\publisher</code>, <code>\editionyear</code></li>
+      <li><strong>ฟอนต์ภาษาไทย:</strong> ตั้งค่าเริ่มต้นไว้ที่ <code>TH SarabunPSK</code> (หากในเครื่องใช้ชื่ออื่น เช่น <code>TH Sarabun New</code> หรือ <code>Angsana New</code> ให้แก้ที่บรรทัดฟอนต์ภาษาไทยใน <code>settings\lang_settings.tex</code> โดยคง <code>Script=Default</code> ไว้สำหรับ TH SarabunPSK เพื่อไม่ให้สระลอย)</li>
+      <li>
+        <strong>คอมไพล์หนังสือ (ใช้ร่วมกับ <code>thai-latex-latte-win</code>):</strong>
+        <ul>
+          <li>ใน <strong>TeXworks</strong>: เปิด <code>main.tex</code> เลือก <strong><code>ThaiLATTE</code></strong> แล้วกด <strong>Typeset (<code>Ctrl+T</code>)</strong></li>
+          <li>ใน <strong>TeXstudio</strong>: กด <strong>F5</strong> ตามที่ตั้งค่าไว้ในคู่มือที่ 2</li>
+          <li>ใน <strong>Command Prompt / PowerShell</strong>:
+            <div class="code-wrap">
+              <button class="copy-btn" type="button">Copy</button>
+              <pre><code>"C:\Users\&lt;ชื่อผู้ใช้&gt;\Desktop\portable-thai-latex-win\thai-latex-latte-win\compile_thai_latte.bat" main.tex</code></pre>
+            </div>
+          </li>
+        </ul>
+      </li>
+      <li><strong>เพิ่มบทใหม่:</strong> สร้างไฟล์ <code>content\chapter2.tex</code> แล้วเพิ่ม <code>\include{content/chapter2}</code> ใน <code>main.tex</code> (ตอนแก้เฉพาะบทสามารถเอา <code>%</code> หน้า <code>\includeonly{content/chapter1}</code> ออกเพื่อให้รันเร็วขึ้นได้)</li>
+    </ol>
+
+    <h3>การปรับขนาดกระดาษและระยะขอบ (<code>settings\layout_settings.tex</code>)</h3>
+    <p>เทมเพลตนี้ตั้งค่าเริ่มต้นเป็นขนาด <strong>16 หน้ายกพิเศษ (165 × 240 มม.)</strong>:</p>
+    <ul>
+      <li>ขนาดกระดาษ: <code>165mm × 240mm</code></li>
+      <li>พื้นที่พิมพ์ (Typeblock): กว้าง <code>122mm</code> × สูง <code>185mm</code></li>
+      <li>ระยะขอบ: ขอบใน (สันเล่ม) <code>24mm</code> / ขอบนอก <code>19mm</code> / ขอบบน <code>23mm</code> / ขอบล่าง <code>32mm</code></li>
+    </ul>
+    <p>หากต้องการเปลี่ยนเป็นขนาดกระดาษอื่น ให้แก้เฉพาะ 5 บรรทัดแรกในไฟล์ <code>settings\layout_settings.tex</code> ตามตัวอย่างด้านล่างครับ:</p>
+
+    <h4>ตัวอย่าง 1: ขนาด A4 (210 × 297 มม.)</h4>
+    <div class="code-wrap">
+      <button class="copy-btn" type="button">Copy</button>
+      <pre><code>\setstocksize{297mm}{210mm}
+\settrimmedsize{297mm}{210mm}{*}
+\settypeblocksize{240mm}{156mm}{*}
+\setlrmargins{30mm}{*}{*}   % ขอบใน 30 มม. / ขอบนอกอัตโนมัติ 24 มม.
+\setulmargins{25mm}{*}{*}   % ขอบบน 25 มม. / ขอบล่างอัตโนมัติ 32 มม.</code></pre>
+    </div>
+
+    <h4>ตัวอย่าง 2: ขนาด B5 (176 × 250 มม.)</h4>
+    <div class="code-wrap">
+      <button class="copy-btn" type="button">Copy</button>
+      <pre><code>\setstocksize{250mm}{176mm}
+\settrimmedsize{250mm}{176mm}{*}
+\settypeblocksize{195mm}{130mm}{*}
+\setlrmargins{25mm}{*}{*}   % ขอบใน 25 มม. / ขอบนอกอัตโนมัติ 21 มม.
+\setulmargins{23mm}{*}{*}   % ขอบบน 23 มม. / ขอบล่างอัตโนมัติ 32 มม.</code></pre>
+    </div>
+
+    <h4>ตัวอย่าง 3: ขนาด A5 (148 × 210 มม.)</h4>
+    <div class="code-wrap">
+      <button class="copy-btn" type="button">Copy</button>
+      <pre><code>\setstocksize{210mm}{148mm}
+\settrimmedsize{210mm}{148mm}{*}
+\settypeblocksize{162mm}{108mm}{*}
+\setlrmargins{22mm}{*}{*}   % ขอบใน 22 มม. / ขอบนอกอัตโนมัติ 18 มม.
+\setulmargins{20mm}{*}{*}   % ขอบบน 20 มม. / ขอบล่างอัตโนมัติ 28 มม.</code></pre>
+    </div>
+
+    <blockquote>
+      <p><strong>ข้อควรจำสำหรับคลาส <code>memoir</code>:</strong> ใช้คำสั่ง <code>\setlrmargins</code> และ <code>\setulmargins</code> (ไม่ต้องเติม <code>andblock</code>) เพื่อให้ยึดขนาดพื้นที่พิมพ์จาก <code>\settypeblocksize</code> และคำนวณขอบอีกฝั่งให้โดยอัตโนมัติครับ</p>
+    </blockquote>
+
+    <div class="guide-nav-footer">
+      <button class="nav-step-btn" data-go="guide-2">← ก่อนหน้า: 2. คู่มือติดตั้ง AI ตัดคำ (LATTE)</button>
+      <a class="btn-download" href="/thai_latex_win/portable-thai-latex-win.zip" download>⬇️ ดาวน์โหลดไฟล์ .zip</a>
+    </div>
+  </article>
+</main>
+
+<footer class="site-footer"><p>© <span id="y"></span> Nareupanat Lekkoksung</p></footer>
+
+<script>
+  document.getElementById('y').textContent = new Date().getFullYear();
+
+  function activateGuide(targetId) {
+    document.querySelectorAll('.guide-tab').forEach(function(btn) {
+      var isTarget = btn.getAttribute('data-target') === targetId;
+      btn.classList.toggle('active', isTarget);
+      btn.setAttribute('aria-selected', isTarget ? 'true' : 'false');
+    });
+    document.querySelectorAll('.guide-panel').forEach(function(panel) {
+      panel.classList.toggle('active', panel.id === targetId);
+    });
+    window.scrollTo({ top: document.querySelector('.guide-tabs').offsetTop - 16, behavior: 'smooth' });
+  }
+
+  document.querySelectorAll('.guide-tab').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      activateGuide(btn.getAttribute('data-target'));
+    });
+  });
+
+  document.querySelectorAll('.nav-step-btn').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      activateGuide(btn.getAttribute('data-go'));
+    });
+  });
+
+  document.querySelectorAll('.copy-btn').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      var code = btn.parentElement.querySelector('pre code').innerText;
+      navigator.clipboard.writeText(code).then(function() {
+        var orig = btn.textContent;
+        btn.textContent = 'Copied!';
+        setTimeout(function() { btn.textContent = orig; }, 1400);
+      });
+    });
+  });
+</script>
+</body>
+</html>

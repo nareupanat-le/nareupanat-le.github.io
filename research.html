@@ -283,6 +283,9 @@
   <p class="justify" style="text-align: center; margin-top: 16px; font-size: 1.1rem;">
     👉 Download &amp; Guide: <a href="/thai_latex_mac/" style="font-weight: bold; text-decoration: underline;">Portable Thai LaTeX Kit for macOS (LATTE AI Word-Breaking &amp; Book Template)</a>
   </p>
+  <p class="justify" style="text-align: center; margin-top: 16px; font-size: 1.1rem;">
+    👉 Download &amp; Guide: <a href="/thai_latex_win/" style="font-weight: bold; text-decoration: underline;">Portable Thai LaTeX Kit for Windows (LATTE AI Word-Breaking &amp; Book Template)</a>
+  </p>
 </main>
 <footer class="site-footer"><p>© <span id="y"></span> Nareupanat Lekkoksung</p></footer>
 <!-- Scripts ควรอยู่ท้ายสุดของ body เพื่อโหลดหน้าเว็บให้เสร็จก่อน -->
@@ -291,18 +294,4 @@
   document.getElementById('y').textContent = new Date().getFullYear();
 
   // Script สำหรับ Highlight เมนูปัจจุบัน
-  document.addEventListener("DOMContentLoaded", function() {
-    var currentUrl = window.location.pathname; 
-    var navLinks = document.querySelectorAll('.nav a');
-    
-    navLinks.forEach(function(link) {
-      var linkUrl = link.getAttribute('href');
-      
-      // ตรวจสอบทั้งแบบปกติ และกรณี index.html (บาง Server home คือ / บางทีคือ /index.html)
-      if (linkUrl === currentUrl || (linkUrl === '/' && currentUrl === '/index.html')) {
-        link.classList.add('active');
-      }
-    });
-  });
-</script>
-</body></html>
+  document.addEventListe
