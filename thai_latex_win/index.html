@@ -354,20 +354,23 @@
 
     <h4>🅱️ TeXstudio</h4>
     <ol>
+      <li><strong>ก๊อปปี้ตำแหน่ง (Path) ของไฟล์สคริปต์ก่อน:</strong> เปิดโฟลเดอร์ <code>thai-latex-latte-win</code> ใน File Explorer คลิกเลือกไฟล์ <code>compile_thai_latte.bat</code> แล้วกด <strong><code>Ctrl + Shift + C</code></strong> <em>(หรือคลิกขวาที่ไฟล์ → เลือก <strong>Copy as path</strong>; บน Windows 10 ให้กด <code>Shift</code> ค้างไว้แล้วคลิกขวา → <strong>Copy as path</strong> ซึ่ง Windows จะใส่เครื่องหมาย <code>"..."</code> ครอบมาให้เรียบร้อยแล้ว)</em></li>
       <li>เปิด <strong>TeXstudio → Options → Configure TeXstudio → Build</strong></li>
-      <li>ที่หัวข้อ <strong>User Commands</strong> กดปุ่ม <strong><code>+ Add</code></strong> เพิ่ม 2 บรรทัด (เปลี่ยน <code>&lt;ชื่อผู้ใช้&gt;</code> และ path ให้ตรงกับตำแหน่งโฟลเดอร์ของคุณ):
+      <li>ที่หัวข้อ <strong>User Commands</strong> กดปุ่ม <strong><code>+ Add</code></strong> เพิ่ม 2 บรรทัด โดย<strong>กดวาง (<code>Ctrl+V</code>)</strong> path ที่ก๊อปไว้ แล้วเติมข้อความต่อท้ายดังนี้:
         <ul>
-          <li><strong><code>user0:ThaiLATTE-Fast</code></strong> <em>(ใช้เป็นตัวหลักสำหรับกด F5)</em>:
+          <li><strong><code>user0:ThaiLATTE-Fast</code></strong> <em>(ใช้เป็นตัวหลักสำหรับกด F5)</em> — วาง path แล้วเติมต่อท้ายด้วย <code> -f "%.tex"</code>:
             <div class="code-wrap">
               <button class="copy-btn" type="button">Copy</button>
-              <pre><code>"C:\Users\&lt;ชื่อผู้ใช้&gt;\Desktop\portable-thai-latex-win\thai-latex-latte-win\compile_thai_latte.bat" -f "%.tex"</code></pre>
+              <pre><code>&lt;วาง path ที่ก๊อปด้วย Copy as path&gt; -f "%.tex"</code></pre>
             </div>
+            <small class="file-meta">ตัวอย่าง: <code>"C:\Users\somchai\Documents\portable-thai-latex-win\thai-latex-latte-win\compile_thai_latte.bat" -f "%.tex"</code></small>
           </li>
-          <li><strong><code>user1:ThaiLATTE-Full</code></strong> <em>(เรียกจากเมนู Tools → User เมื่อต้องการรวมเล่มเต็ม)</em>:
+          <li><strong><code>user1:ThaiLATTE-Full</code></strong> <em>(เรียกจากเมนู Tools → User เมื่อต้องการรวมเล่มเต็ม)</em> — วาง path แล้วเติมต่อท้ายด้วย <code> "%.tex"</code>:
             <div class="code-wrap">
               <button class="copy-btn" type="button">Copy</button>
-              <pre><code>"C:\Users\&lt;ชื่อผู้ใช้&gt;\Desktop\portable-thai-latex-win\thai-latex-latte-win\compile_thai_latte.bat" "%.tex"</code></pre>
+              <pre><code>&lt;วาง path ที่ก๊อปด้วย Copy as path&gt; "%.tex"</code></pre>
             </div>
+            <small class="file-meta">ตัวอย่าง: <code>"C:\Users\somchai\Documents\portable-thai-latex-win\thai-latex-latte-win\compile_thai_latte.bat" "%.tex"</code></small>
           </li>
         </ul>
       </li>

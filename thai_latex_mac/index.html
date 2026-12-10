@@ -353,20 +353,23 @@
 
     <h4>🅱️ TeXstudio</h4>
     <ol>
+      <li><strong>ก๊อปปี้ตำแหน่ง (Path) ของไฟล์สคริปต์ก่อน:</strong> เปิดโฟลเดอร์ <code>thai-latex-latte-mac</code> ใน Finder คลิกเลือกไฟล์ <code>compile_thai_latte.sh</code> แล้วกดปุ่ม <strong><code>Option + ⌘ + C</code></strong> <em>(หรือคลิกขวาที่ไฟล์ → กด <code>Option</code> ค้างไว้ → เลือก <strong>Copy "compile_thai_latte.sh" as Pathname</strong>)</em></li>
       <li>เปิด <strong>TeXstudio → Settings (Preferences) → Build</strong></li>
-      <li>ที่หัวข้อ <strong>User Commands</strong> กดปุ่ม <strong><code>+ Add</code></strong> เพิ่ม 2 บรรทัด (เปลี่ยน <code>&lt;ชื่อผู้ใช้&gt;</code> และ path ให้ตรงกับตำแหน่งโฟลเดอร์ของคุณ):
+      <li>ที่หัวข้อ <strong>User Commands</strong> กดปุ่ม <strong><code>+ Add</code></strong> เพิ่ม 2 บรรทัด โดย<strong>กดวาง (<code>⌘V</code>)</strong> path ที่ก๊อปไว้ แล้วเติมข้อความต่อท้ายดังนี้ <em>(หาก path มีเว้นวรรคให้ใส่เครื่องหมาย <code>"..."</code> ครอบ path ไว้ด้วย)</em>:
         <ul>
-          <li><strong><code>user0:ThaiLATTE-Fast</code></strong> <em>(ใช้เป็นตัวหลักสำหรับกด F5)</em>:
+          <li><strong><code>user0:ThaiLATTE-Fast</code></strong> <em>(ใช้เป็นตัวหลักสำหรับกด F5)</em> — วาง path แล้วเติมต่อท้ายด้วย <code> -f "%.tex"</code>:
             <div class="code-wrap">
               <button class="copy-btn" type="button">Copy</button>
-              <pre><code>/Users/&lt;ชื่อผู้ใช้&gt;/Desktop/portable-thai-latex-mac/thai-latex-latte-mac/compile_thai_latte.sh -f "%.tex"</code></pre>
+              <pre><code>"&lt;วาง path ที่ก๊อปด้วย ⌥⌘C&gt;" -f "%.tex"</code></pre>
             </div>
+            <small class="file-meta">ตัวอย่าง: <code>"/Users/somchai/Documents/portable-thai-latex-mac/thai-latex-latte-mac/compile_thai_latte.sh" -f "%.tex"</code></small>
           </li>
-          <li><strong><code>user1:ThaiLATTE-Full</code></strong> <em>(เรียกจากเมนู Tools → User เมื่อต้องการรวมเล่มเต็ม)</em>:
+          <li><strong><code>user1:ThaiLATTE-Full</code></strong> <em>(เรียกจากเมนู Tools → User เมื่อต้องการรวมเล่มเต็ม)</em> — วาง path แล้วเติมต่อท้ายด้วย <code> "%.tex"</code>:
             <div class="code-wrap">
               <button class="copy-btn" type="button">Copy</button>
-              <pre><code>/Users/&lt;ชื่อผู้ใช้&gt;/Desktop/portable-thai-latex-mac/thai-latex-latte-mac/compile_thai_latte.sh "%.tex"</code></pre>
+              <pre><code>"&lt;วาง path ที่ก๊อปด้วย ⌥⌘C&gt;" "%.tex"</code></pre>
             </div>
+            <small class="file-meta">ตัวอย่าง: <code>"/Users/somchai/Documents/portable-thai-latex-mac/thai-latex-latte-mac/compile_thai_latte.sh" "%.tex"</code></small>
           </li>
         </ul>
       </li>
@@ -515,45 +518,4 @@
   </article>
 </main>
 
-<footer class="site-footer"><p>© <span id="y"></span> Nareupanat Lekkoksung</p></footer>
-
-<script>
-  document.getElementById('y').textContent = new Date().getFullYear();
-
-  function activateGuide(targetId) {
-    document.querySelectorAll('.guide-tab').forEach(function(btn) {
-      var isTarget = btn.getAttribute('data-target') === targetId;
-      btn.classList.toggle('active', isTarget);
-      btn.setAttribute('aria-selected', isTarget ? 'true' : 'false');
-    });
-    document.querySelectorAll('.guide-panel').forEach(function(panel) {
-      panel.classList.toggle('active', panel.id === targetId);
-    });
-    window.scrollTo({ top: document.querySelector('.guide-tabs').offsetTop - 16, behavior: 'smooth' });
-  }
-
-  document.querySelectorAll('.guide-tab').forEach(function(btn) {
-    btn.addEventListener('click', function() {
-      activateGuide(btn.getAttribute('data-target'));
-    });
-  });
-
-  document.querySelectorAll('.nav-step-btn').forEach(function(btn) {
-    btn.addEventListener('click', function() {
-      activateGuide(btn.getAttribute('data-go'));
-    });
-  });
-
-  document.querySelectorAll('.copy-btn').forEach(function(btn) {
-    btn.addEventListener('click', function() {
-      var code = btn.parentElement.querySelector('pre code').innerText;
-      navigator.clipboard.writeText(code).then(function() {
-        var orig = btn.textContent;
-        btn.textContent = 'Copied!';
-        setTimeout(function() { btn.textContent = orig; }, 1400);
-      });
-    });
-  });
-</script>
-</body>
-</html>
+<footer class="site-footer"><p>© <span id="y"></
