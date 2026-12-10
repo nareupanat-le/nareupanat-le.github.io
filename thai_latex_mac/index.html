@@ -1,0 +1,556 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Portable Thai LaTeX Kit for macOS — Nareupanat Lekkoksung</title>
+  <link rel="stylesheet" href="/assets/style.css">
+  <style>
+    .hero-box {
+      background: rgba(122, 92, 58, 0.06);
+      border: 1px solid rgba(122, 92, 58, 0.22);
+      border-radius: var(--radius);
+      padding: 24px;
+      margin: 16px 0 28px;
+    }
+    .hero-box h1 {
+      margin-top: 0;
+      font-size: clamp(22px, 2.4vw, 30px);
+    }
+    .download-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      margin-top: 16px;
+    }
+    .btn-download {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--link);
+      color: #fff !important;
+      text-decoration: none;
+      font-weight: 600;
+      padding: 11px 20px;
+      border-radius: 10px;
+      transition: background 0.2s ease, transform 0.15s ease;
+    }
+    .btn-download:hover {
+      background: var(--link-hover);
+      transform: translateY(-1px);
+    }
+    .file-meta {
+      font-size: 0.92rem;
+      color: var(--muted);
+    }
+
+    /* Guide Tabs */
+    .guide-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 24px 0 18px;
+      border-bottom: 2px solid rgba(122, 92, 58, 0.18);
+      padding-bottom: 12px;
+    }
+    .guide-tab {
+      appearance: none;
+      background: rgba(122, 92, 58, 0.06);
+      border: 1px solid rgba(122, 92, 58, 0.25);
+      border-radius: 10px;
+      padding: 9px 15px;
+      font: inherit;
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--link);
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .guide-tab:hover {
+      background: rgba(122, 92, 58, 0.13);
+    }
+    .guide-tab.active {
+      background: var(--link);
+      color: #fff;
+      border-color: var(--link);
+    }
+
+    .guide-panel {
+      display: none;
+      animation: fadeIn 0.2s ease;
+    }
+    .guide-panel.active {
+      display: block;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .guide-badge {
+      display: inline-block;
+      font-size: 0.82rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--link);
+      background: rgba(122, 92, 58, 0.1);
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-bottom: 6px;
+    }
+
+    /* Code blocks with copy button */
+    .code-wrap {
+      position: relative;
+      margin: 12px 0 16px;
+    }
+    pre {
+      background: #1e1e1e;
+      color: #f4f4f4;
+      padding: 14px 16px;
+      border-radius: 10px;
+      overflow-x: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.88rem;
+      line-height: 1.55;
+      margin: 0;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.9em;
+      background: rgba(122, 92, 58, 0.1);
+      padding: 1px 5px;
+      border-radius: 5px;
+    }
+    pre code {
+      background: transparent;
+      padding: 0;
+      font-size: inherit;
+    }
+    .copy-btn {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      background: rgba(255, 255, 255, 0.14);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 0.78rem;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .copy-btn:hover {
+      background: rgba(255, 255, 255, 0.28);
+    }
+
+    blockquote {
+      margin: 14px 0;
+      padding: 10px 16px;
+      border-left: 4px solid var(--link);
+      background: rgba(122, 92, 58, 0.06);
+      border-radius: 0 8px 8px 0;
+    }
+    blockquote p { margin: 4px 0; }
+
+    table.cmd-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 14px 0 18px;
+      font-size: 0.94rem;
+    }
+    table.cmd-table th, table.cmd-table td {
+      border: 1px solid rgba(122, 92, 58, 0.22);
+      padding: 9px 12px;
+      text-align: left;
+      vertical-align: top;
+    }
+    table.cmd-table th {
+      background: rgba(122, 92, 58, 0.09);
+      font-weight: 700;
+    }
+
+    .guide-nav-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-top: 32px;
+      padding-top: 18px;
+      border-top: 1px solid rgba(122, 92, 58, 0.2);
+      flex-wrap: wrap;
+    }
+    .nav-step-btn {
+      appearance: none;
+      background: rgba(122, 92, 58, 0.08);
+      border: 1px solid rgba(122, 92, 58, 0.3);
+      border-radius: 10px;
+      padding: 9px 16px;
+      font: inherit;
+      font-weight: 600;
+      color: var(--link);
+      cursor: pointer;
+    }
+    .nav-step-btn:hover {
+      background: var(--link);
+      color: #fff;
+    }
+    .back-link {
+      display: inline-block;
+      margin-bottom: 8px;
+      font-size: 0.95rem;
+    }
+  </style>
+</head>
+<body>
+<header class="site-header">
+  <a class="brand" href="/">Home</a>
+  <nav class="nav">
+    <a href="/cv.html">CV</a>
+    <a href="/publications.html">Publications</a>
+    <a href="/talks.html">Talks</a>
+    <a href="/research.html" class="active">Research Interests</a>
+    <a href="/teaching.html">Teaching</a>
+  </nav>
+</header>
+
+<main>
+  <a class="back-link" href="/research.html">← กลับไปหน้า Research Interests</a>
+
+  <section class="hero-box">
+    <h1>Portable Thai LaTeX Kit for macOS (LATTE AI)</h1>
+    <p>
+      ชุดเครื่องมือช่วยตัดคำภาษาไทยอัตโนมัติสำหรับ <strong>XeLaTeX บน macOS</strong> ด้วยโมเดล AI
+      <strong>OpenThai2.0-LATTE-WordSeg-Lite</strong> (ไม่ต้องใส่ <code>\mbox{}</code> ตลอดทั้งเอกสาร)
+      มาพร้อมระบบจัดเรียงดัชนีภาษาไทย ก–ฮ และเทมเพลตหนังสือวิชาการขนาด 16 หน้ายกพิเศษพร้อมฟอนต์ภาษาอังกฤษ TeX Gyre ครบชุด
+    </p>
+    <div class="download-row">
+      <a class="btn-download" href="/thai_latex_mac/portable-thai-latex-mac.zip" download>
+        ⬇️ ดาวน์โหลด portable-thai-latex-mac.zip
+      </a>
+      <span class="file-meta">ขนาดประมาณ 884 KB • สำหรับ macOS (Apple Silicon &amp; Intel)</span>
+    </div>
+  </section>
+
+  <!-- Step Tabs for the 3 READMEs in order -->
+  <div class="guide-tabs" role="tablist" aria-label="คู่มือการใช้งานทั้ง 3 ส่วน">
+    <button class="guide-tab active" role="tab" aria-selected="true" data-target="guide-1">
+      1. ภาพรวมชุดเครื่องมือ (README หลัก)
+    </button>
+    <button class="guide-tab" role="tab" aria-selected="false" data-target="guide-2">
+      2. คู่มือติดตั้งและใช้งาน AI ตัดคำ (LATTE)
+    </button>
+    <button class="guide-tab" role="tab" aria-selected="false" data-target="guide-3">
+      3. คู่มือเทมเพลตหนังสือ &amp; ขนาดกระดาษ
+    </button>
+  </div>
+
+  <!-- ==================== GUIDE 1 ==================== -->
+  <article id="guide-1" class="guide-panel active" role="tabpanel">
+    <span class="guide-badge">คู่มือที่ 1 / 3 • portable-thai-latex-mac/README.md</span>
+    <h2>ภาพรวมชุดเครื่องมือ (<code>portable-thai-latex-mac</code>)</h2>
+    <p>
+      ชุดเครื่องมือพร้อมเทมเพลตสำหรับเขียนหนังสือและเอกสารวิชาการภาษาไทยด้วย <strong>XeLaTeX บน macOS</strong>
+      ที่ใช้ AI <strong>LATTE</strong> ช่วยตัดคำภาษาไทยอัตโนมัติ (ไม่ต้องนั่งใส่ <code>\mbox{}</code>)
+    </p>
+
+    <h3>โครงสร้างภายในโฟลเดอร์เมื่อแตกไฟล์ <code>.zip</code></h3>
+    <ol>
+      <li>
+        <strong><code>thai-latex-latte-mac/</code></strong> — ชุดเครื่องมือคอมไพล์และตัดคำภาษาไทยด้วย AI (LATTE) + จัดเรียงดัชนีภาษาไทย ก–ฮ
+        <ul>
+          <li>เริ่มต้นโดยทำตาม <strong>คู่มือที่ 2</strong> เพื่อตั้งค่าครั้งแรก (ทำครั้งเดียว ใช้ได้กับทุกไฟล์ <code>.tex</code> บนเครื่อง ทั้ง TeXShop, TeXstudio, VS Code และ Terminal)</li>
+        </ul>
+      </li>
+      <li>
+        <strong><code>thai-book-template-mac/</code></strong> — เทมเพลตหนังสือวิชาการภาษาไทยพร้อมใช้งาน (16 หน้ายกพิเศษ, กล่องทฤษฎีบท, APA, ดัชนี 2 ภาษา, และมีฟอนต์ภาษาอังกฤษ TeX Gyre ทั้ง 3 ตระกูลในโฟลเดอร์ <code>fonts/</code> พร้อมใช้ทันที)
+        <ul>
+          <li>อ่านวิธีแก้ข้อมูลหนังสือและปรับขนาดกระดาษได้ที่ <strong>คู่มือที่ 3</strong></li>
+        </ul>
+      </li>
+    </ol>
+
+    <div class="guide-nav-footer">
+      <span></span>
+      <button class="nav-step-btn" data-go="guide-2">ถัดไป: 2. คู่มือติดตั้ง AI ตัดคำ (LATTE) →</button>
+    </div>
+  </article>
+
+  <!-- ==================== GUIDE 2 ==================== -->
+  <article id="guide-2" class="guide-panel" role="tabpanel">
+    <span class="guide-badge">คู่มือที่ 2 / 3 • thai-latex-latte-mac/README.md</span>
+    <h2>Thai LaTeX AI Word-Breaking (LATTE) สำหรับ macOS</h2>
+    <p>
+      ชุดเครื่องมือช่วยตัดคำภาษาไทยอัตโนมัติสำหรับ <strong>XeLaTeX</strong> ด้วยโมเดล AI <strong>OpenThai2.0-LATTE-WordSeg-Lite</strong>
+      ช่วยแก้ปัญหาตัวตัดคำเดิมของ XeTeX (ICU) ที่มักตัดคำผิดบริบท เช่น <code>"หาส | มาชิก"</code> หรือตัดกลางคำศัพท์เฉพาะทาง
+      โดย<strong>ไม่ต้องนั่งใส่ <code>\mbox{}</code> ไล่แก้ทีละจุด</strong> และ<strong>ไม่แก้ไขไฟล์ <code>.tex</code> ต้นฉบับของคุณเลย</strong>
+    </p>
+    <p>
+      รองรับทั้ง <strong>เอกสารไฟล์เดียว</strong> และ <strong>หนังสือ/วิทยานิพนธ์หลายไฟล์ (<code>\input</code>, <code>\include</code>, <code>\includeonly</code>)</strong>,
+      รองรับบรรณานุกรม (<code>biber</code> / <code>bibtex</code>), ดัชนีไทยเรียง ก–ฮ และ SyncTeX (กดกระโดดไปมาระหว่าง PDF กับโค้ดได้ปกติ)
+    </p>
+
+    <h3>1. สิ่งที่ต้องเตรียมก่อนเริ่ม</h3>
+    <ol>
+      <li><strong>MacTeX</strong> (ที่มี <code>xelatex</code>)</li>
+      <li>
+        <strong>Python 3</strong> — แนะนำให้ดาวน์โหลดตัวติดตั้งสำหรับ macOS จาก
+        <a href="https://www.python.org/downloads/" target="_blank" rel="noopener">https://www.python.org/downloads/</a>
+        และติดตั้งให้เรียบร้อยก่อน (ทำครั้งเดียว)
+        <ul>
+          <li><strong>ไม่ต้องติดตั้งแพ็กเกจ AI เอง!</strong> สคริปต์จะสร้าง Virtual Environment ส่วนตัวไว้ที่ <code>~/.thai_latex_latte_venv</code> และติดตั้ง <code>openthai2.0-latte-wordseg-lite</code> + <code>pypdf</code> ให้อัตโนมัติในการรันครั้งแรก (ไม่ยุ่งกับ Python ของระบบ)</li>
+        </ul>
+      </li>
+    </ol>
+
+    <h3>2. การติดตั้งครั้งแรก (ทำครั้งเดียว)</h3>
+    <ol>
+      <li>ย้ายโฟลเดอร์ <code>portable-thai-latex-mac</code> (หรือเฉพาะ <code>thai-latex-latte-mac</code>) ไปเก็บไว้ในที่ถาวรที่สะดวก เช่น <code>Documents</code> หรือ <code>Desktop</code></li>
+      <li><strong>คลิกขวาที่โฟลเดอร์ <code>thai-latex-latte-mac</code></strong> แล้วเลือก <strong>New Terminal at Folder</strong> <em>(หากไม่เห็นเมนูนี้ ให้เลือก <strong>Services → New Terminal at Folder</strong>)</em></li>
+      <li>ก๊อปคำสั่ง 2 บรรทัดนี้ไปวางในหน้าต่าง Terminal ที่เปิดขึ้นมา แล้วกด <strong>Enter</strong>:</li>
+    </ol>
+    <div class="code-wrap">
+      <button class="copy-btn" type="button">Copy</button>
+      <pre><code>chmod +x compile_thai_latte.sh thai_wordseg.py
+./compile_thai_latte.sh --setup</code></pre>
+    </div>
+    <p>รอสักครู่ให้สคริปต์สร้าง environment และดาวน์โหลดโมเดล AI เสร็จ (ทำแค่ครั้งแรกครั้งเดียว ต่อไประบบจะรันแบบออฟไลน์และมีแคชทำให้เร็วมาก)</p>
+
+    <h3>3. วิธีใช้งานกับ Editor ต่าง ๆ บน macOS</h3>
+
+    <h4>🅰️ TeXShop (โปรแกรมที่ติดมากับ MacTeX — แนะนำ)</h4>
+    <ol>
+      <li>รันคำสั่งติดตั้ง Engine เข้า TeXShop ใน Terminal (ทำครั้งเดียว):
+        <div class="code-wrap">
+          <button class="copy-btn" type="button">Copy</button>
+          <pre><code>./compile_thai_latte.sh --install-texshop</code></pre>
+        </div>
+        คำสั่งนี้จะสร้าง Engine 2 ตัวใน <code>~/Library/TeXShop/Engines/</code> ให้อัตโนมัติ:
+        <ul>
+          <li><strong><code>ThaiLATTE</code></strong> — คอมไพล์เต็ม (อัปเดตสารบัญ, <code>\ref</code>, บรรณานุกรม <code>biber</code>/<code>bibtex</code>, ดัชนี ครบ)</li>
+          <li><strong><code>ThaiLATTE-Fast</code></strong> — คอมไพล์เร็ว 1 รอบ (สำหรับตอนกำลังพิมพ์/แก้ไขบ่อย ๆ)</li>
+        </ul>
+      </li>
+      <li><strong>ปิดแล้วเปิดโปรแกรม TeXShop ใหม่ 1 ครั้ง</strong></li>
+      <li>เปิดไฟล์ <code>.tex</code> หลักของคุณ เลือก <strong><code>ThaiLATTE</code></strong> หรือ <strong><code>ThaiLATTE-Fast</code></strong> จากเมนูแบบเลื่อนลงข้างปุ่ม <strong>Typeset</strong> แล้วกด <strong>Typeset (<code>⌘T</code>)</strong> ได้เลย!</li>
+    </ol>
+    <blockquote>
+      <p><strong>ทิปสำหรับ TeXShop:</strong> หากไม่อยากต้องคอยกดเลือก Engine ทุกครั้งที่เปิดไฟล์ ให้ใส่บรรทัดนี้ไว้ <strong>บรรทัดแรกสุด</strong> ของไฟล์ <code>.tex</code> หลัก:</p>
+      <div class="code-wrap">
+        <button class="copy-btn" type="button">Copy</button>
+        <pre><code>% !TEX TS-program = ThaiLATTE</code></pre>
+      </div>
+      <p><em>(หรือ <code>% !TEX TS-program = ThaiLATTE-Fast</code> ตอนกำลังเขียนดราฟต์)</em></p>
+    </blockquote>
+    <blockquote>
+      <p><strong>หมายเหตุ:</strong> หากภายหลังคุณย้ายโฟลเดอร์ <code>thai-latex-latte-mac</code> ไปไว้ที่อื่น แค่คลิกขวาที่โฟลเดอร์ใหม่ → <strong>New Terminal at Folder</strong> แล้วรัน <code>./compile_thai_latte.sh --install-texshop</code> ซ้ำ 1 ครั้งเพื่ออัปเดต path ครับ</p>
+    </blockquote>
+
+    <h4>🅱️ TeXstudio</h4>
+    <ol>
+      <li>เปิด <strong>TeXstudio → Settings (Preferences) → Build</strong></li>
+      <li>ที่หัวข้อ <strong>User Commands</strong> กดปุ่ม <strong><code>+ Add</code></strong> เพิ่ม 2 บรรทัด (เปลี่ยน <code>&lt;ชื่อผู้ใช้&gt;</code> และ path ให้ตรงกับตำแหน่งโฟลเดอร์ของคุณ):
+        <ul>
+          <li><strong><code>user0:ThaiLATTE-Fast</code></strong> <em>(ใช้เป็นตัวหลักสำหรับกด F5)</em>:
+            <div class="code-wrap">
+              <button class="copy-btn" type="button">Copy</button>
+              <pre><code>/Users/&lt;ชื่อผู้ใช้&gt;/Desktop/portable-thai-latex-mac/thai-latex-latte-mac/compile_thai_latte.sh -f "%.tex"</code></pre>
+            </div>
+          </li>
+          <li><strong><code>user1:ThaiLATTE-Full</code></strong> <em>(เรียกจากเมนู Tools → User เมื่อต้องการรวมเล่มเต็ม)</em>:
+            <div class="code-wrap">
+              <button class="copy-btn" type="button">Copy</button>
+              <pre><code>/Users/&lt;ชื่อผู้ใช้&gt;/Desktop/portable-thai-latex-mac/thai-latex-latte-mac/compile_thai_latte.sh "%.tex"</code></pre>
+            </div>
+          </li>
+        </ul>
+      </li>
+      <li>ตั้ง <strong>Default Compiler</strong> ด้านบนเป็น <code>txs:///user0</code> แล้วกด <strong>OK</strong></li>
+      <li>ตอนแก้ไขทั่วไปกด <strong>F5 (Build &amp; View)</strong> ได้เลย และสามารถกด <code>⌘ + คลิก</code> บน PDF เพื่อกระโดดกลับไปบรรทัดต้นฉบับได้ตามปกติ</li>
+    </ol>
+
+    <h4>🅲️ VS Code (ส่วนขยาย LaTeX Workshop)</h4>
+    <p>เพิ่มโค้ดนี้ลงใน <code>settings.json</code> ของ VS Code (เปลี่ยน path ให้ตรงกับตำแหน่งโฟลเดอร์ของคุณ):</p>
+    <div class="code-wrap">
+      <button class="copy-btn" type="button">Copy</button>
+      <pre><code>"latex-workshop.latex.tools": [
+  {
+    "name": "ThaiLATTE",
+    "command": "/Users/&lt;ชื่อผู้ใช้&gt;/Desktop/portable-thai-latex-mac/thai-latex-latte-mac/compile_thai_latte.sh",
+    "args": ["%DOCFILE%.tex"]
+  },
+  {
+    "name": "ThaiLATTE-Fast",
+    "command": "/Users/&lt;ชื่อผู้ใช้&gt;/Desktop/portable-thai-latex-mac/thai-latex-latte-mac/compile_thai_latte.sh",
+    "args": ["-f", "%DOCFILE%.tex"]
+  }
+],
+"latex-workshop.latex.recipes": [
+  { "name": "ThaiLATTE (Full)", "tools": ["ThaiLATTE"] },
+  { "name": "ThaiLATTE (Fast 1-pass)", "tools": ["ThaiLATTE-Fast"] }
+]</code></pre>
+    </div>
+
+    <h4>🅳️ Terminal (บรรทัดคำสั่ง)</h4>
+    <table class="cmd-table">
+      <thead>
+        <tr><th>คำสั่ง</th><th>การทำงาน</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>./compile_thai_latte.sh /path/to/main.tex</code></td><td>คอมไพล์เต็มทั้งระบบพร้อม AI ตัดคำ + บรรณานุกรม/ดัชนีอัตโนมัติ</td></tr>
+        <tr><td><code>./compile_thai_latte.sh -f /path/to/main.tex</code></td><td>คอมไพล์เร็ว <strong>1 รอบ</strong> พร้อม AI ตัดคำ (เหมาะตอนแก้เนื้อหาบ่อย ๆ)</td></tr>
+        <tr><td><code>./compile_thai_latte.sh --audit /path/to/main.pdf</code></td><td>ให้ AI สแกน PDF ว่ามีคำภาษาไทยถูกตัดฉีกหรือ <code>Overfull \hbox</code> หรือไม่</td></tr>
+        <tr><td><code>./compile_thai_latte.sh --no-ai /path/to/main.tex</code></td><td>คอมไพล์ด้วยตัวตัดคำ ICU แบบเดิม (เผื่อเปรียบเทียบผล)</td></tr>
+        <tr><td><code>./compile_thai_latte.sh --clean /path/to/main.tex</code></td><td>ล้างไฟล์ชั่วคราวใน <code>.thai_build/</code> (เก็บแคชตัดคำไว้ให้)</td></tr>
+      </tbody>
+    </table>
+
+    <h3>4. การเพิ่มคำศัพท์เฉพาะที่ไม่ต้องการให้ตัด (<code>thai_dict.txt</code>)</h3>
+    <ul>
+      <li>เปิดไฟล์ <strong><code>thai_dict.txt</code></strong> ในโฟลเดอร์ <code>thai-latex-latte-mac</code> แล้วพิมพ์เพิ่มลงไป (1 คำต่อ 1 บรรทัด)</li>
+      <li>หรือสร้างไฟล์ <code>thai_dict.txt</code> แยกไว้ในโฟลเดอร์โปรเจกต์ของงานนั้น ๆ เองก็ได้ (ระบบจะดึงคำจากทั้งสองที่มารวมกันให้อัตโนมัติ)</li>
+      <li>บันทึกแล้วกดคอมไพล์ใหม่ ระบบจะอัปเดตแคชให้อัตโนมัติโดยไม่ต้องใส่ <code>\mbox{}</code> ในโค้ด LaTeX</li>
+    </ul>
+
+    <h3>5. การแก้ปัญหาเบื้องต้น (FAQ)</h3>
+    <ul>
+      <li><strong>ขึ้นว่า <code>ไม่พบ Python 3.9 ขึ้นไปบนเครื่อง Mac นี้</code>:</strong> ติดตั้ง Python 3 จาก <a href="https://www.python.org/downloads/" target="_blank" rel="noopener">python.org</a> หรือรัน <code>brew install python</code> จากนั้นรัน <code>./compile_thai_latte.sh --setup</code> ใหม่</li>
+      <li><strong>TeXShop ขึ้นข้อความ <code>Permission denied</code>:</strong> คลิกขวาที่โฟลเดอร์ <code>thai-latex-latte-mac</code> → <strong>New Terminal at Folder</strong> แล้วรัน <code>chmod +x compile_thai_latte.sh thai_wordseg.py</code> และ <code>./compile_thai_latte.sh --install-texshop</code> อีกครั้ง</li>
+      <li><strong>ไม่พบไฟล์ <code>main.pdf</code> หลังคอมไพล์:</strong> ตรวจสอบข้อความ error ในแท็บ Console ของ TeXShop หรือเปิดดูไฟล์ <code>.log</code> ในโฟลเดอร์โปรเจกต์</li>
+    </ul>
+
+    <div class="guide-nav-footer">
+      <button class="nav-step-btn" data-go="guide-1">← ก่อนหน้า: 1. ภาพรวม</button>
+      <button class="nav-step-btn" data-go="guide-3">ถัดไป: 3. คู่มือเทมเพลตหนังสือ →</button>
+    </div>
+  </article>
+
+  <!-- ==================== GUIDE 3 ==================== -->
+  <article id="guide-3" class="guide-panel" role="tabpanel">
+    <span class="guide-badge">คู่มือที่ 3 / 3 • thai-book-template-mac/README.md</span>
+    <h2>เทมเพลตหนังสือวิชาการภาษาไทย (XeLaTeX — 16 หน้ายกพิเศษ)</h2>
+    <p>
+      เทมเพลตพร้อมใช้งานสำหรับเขียนหนังสือหรือตำราวิชาการภาษาไทยบนคลาส <code>memoir</code> ขนาด <strong>16 หน้ายกพิเศษ (165 × 240 มม.)</strong> มาพร้อม:
+    </p>
+    <ul>
+      <li>ฟอนต์ภาษาอังกฤษทั้ง 3 ตระกูลครบทุกน้ำหนักในโฟลเดอร์ <code>fonts/</code> (<strong>TeX Gyre Termes</strong>, <strong>TeX Gyre Heros</strong>, <strong>TeX Gyre Cursor</strong>) — โหลดใช้งานจากโฟลเดอร์ <code>fonts/</code> โดยตรง <strong>ไม่ต้องติดตั้งฟอนต์เพิ่ม</strong></li>
+      <li>กล่องข้อความสวยงามสำหรับ <code>definition</code>, <code>theorem</code>, <code>lemma</code>, <code>proposition</code>, <code>corollary</code>, <code>remark</code></li>
+      <li>บรรณานุกรมแบบ <strong>APA (<code>biblatex</code> + <code>biber</code>)</strong></li>
+      <li>ระบบดัชนีคำศัพท์ 2 ภาษา (<strong>ภาษาไทยเรียง ก–ฮ</strong> + <strong>ภาษาอังกฤษ</strong>)</li>
+      <li>ออกแบบให้ใช้งานคู่กับเครื่องมือตัดคำ AI <strong><code>thai-latex-latte-mac</code></strong> ได้ทันที</li>
+    </ul>
+
+    <h3>วิธีเริ่มต้นใช้งาน</h3>
+    <ol>
+      <li><strong>แก้ข้อมูลหนังสือ:</strong> เปิด <code>main.tex</code> แล้วแก้ <code>\authorname</code>, <code>\booktitle</code>, <code>\subtitle</code>, <code>\publisher</code>, <code>\editionyear</code></li>
+      <li><strong>ฟอนต์ภาษาไทย:</strong> ตั้งค่าเริ่มต้นไว้ที่ <code>TH SarabunPSK</code> (หากในเครื่องใช้ชื่ออื่น เช่น <code>TH Sarabun New</code> หรือ <code>Thonburi</code> ให้แก้ที่บรรทัดฟอนต์ภาษาไทยใน <code>settings/lang_settings.tex</code> โดยคง <code>Script=Default</code> ไว้สำหรับ TH SarabunPSK เพื่อไม่ให้สระลอย)</li>
+      <li>
+        <strong>คอมไพล์หนังสือ (ใช้ร่วมกับ <code>thai-latex-latte-mac</code>):</strong>
+        <ul>
+          <li>ใน <strong>TeXShop</strong>: เปิด <code>main.tex</code> เลือก Engine <strong><code>ThaiLATTE</code></strong> แล้วกด <strong>Typeset (<code>⌘T</code>)</strong></li>
+          <li>ใน <strong>TeXstudio</strong>: กด <strong>F5</strong> ตามที่ตั้งค่าไว้ในคู่มือที่ 2</li>
+          <li>ใน <strong>Terminal</strong>:
+            <div class="code-wrap">
+              <button class="copy-btn" type="button">Copy</button>
+              <pre><code>~/Desktop/portable-thai-latex-mac/thai-latex-latte-mac/compile_thai_latte.sh main.tex</code></pre>
+            </div>
+          </li>
+        </ul>
+      </li>
+      <li><strong>เพิ่มบทใหม่:</strong> สร้างไฟล์ <code>content/chapter2.tex</code> แล้วเพิ่ม <code>\include{content/chapter2}</code> ใน <code>main.tex</code> (ตอนแก้เฉพาะบทสามารถเอา <code>%</code> หน้า <code>\includeonly{content/chapter1}</code> ออกเพื่อให้รันเร็วขึ้นได้)</li>
+    </ol>
+
+    <h3>การปรับขนาดกระดาษและระยะขอบ (<code>settings/layout_settings.tex</code>)</h3>
+    <p>เทมเพลตนี้ตั้งค่าเริ่มต้นเป็นขนาด <strong>16 หน้ายกพิเศษ (165 × 240 มม.)</strong>:</p>
+    <ul>
+      <li>ขนาดกระดาษ: <code>165mm × 240mm</code></li>
+      <li>พื้นที่พิมพ์ (Typeblock): กว้าง <code>122mm</code> × สูง <code>185mm</code></li>
+      <li>ระยะขอบ: ขอบใน (สันเล่ม) <code>24mm</code> / ขอบนอก <code>19mm</code> / ขอบบน <code>23mm</code> / ขอบล่าง <code>32mm</code></li>
+    </ul>
+    <p>หากต้องการเปลี่ยนเป็นขนาดกระดาษอื่น ให้แก้เฉพาะ 5 บรรทัดแรกในไฟล์ <code>settings/layout_settings.tex</code> ตามตัวอย่างด้านล่างครับ:</p>
+
+    <h4>ตัวอย่าง 1: ขนาด A4 (210 × 297 มม.)</h4>
+    <div class="code-wrap">
+      <button class="copy-btn" type="button">Copy</button>
+      <pre><code>\setstocksize{297mm}{210mm}
+\settrimmedsize{297mm}{210mm}{*}
+\settypeblocksize{240mm}{156mm}{*}
+\setlrmargins{30mm}{*}{*}   % ขอบใน 30 มม. / ขอบนอกอัตโนมัติ 24 มม.
+\setulmargins{25mm}{*}{*}   % ขอบบน 25 มม. / ขอบล่างอัตโนมัติ 32 มม.</code></pre>
+    </div>
+
+    <h4>ตัวอย่าง 2: ขนาด B5 (176 × 250 มม.)</h4>
+    <div class="code-wrap">
+      <button class="copy-btn" type="button">Copy</button>
+      <pre><code>\setstocksize{250mm}{176mm}
+\settrimmedsize{250mm}{176mm}{*}
+\settypeblocksize{195mm}{130mm}{*}
+\setlrmargins{25mm}{*}{*}   % ขอบใน 25 มม. / ขอบนอกอัตโนมัติ 21 มม.
+\setulmargins{23mm}{*}{*}   % ขอบบน 23 มม. / ขอบล่างอัตโนมัติ 32 มม.</code></pre>
+    </div>
+
+    <h4>ตัวอย่าง 3: ขนาด A5 (148 × 210 มม.)</h4>
+    <div class="code-wrap">
+      <button class="copy-btn" type="button">Copy</button>
+      <pre><code>\setstocksize{210mm}{148mm}
+\settrimmedsize{210mm}{148mm}{*}
+\settypeblocksize{162mm}{108mm}{*}
+\setlrmargins{22mm}{*}{*}   % ขอบใน 22 มม. / ขอบนอกอัตโนมัติ 18 มม.
+\setulmargins{20mm}{*}{*}   % ขอบบน 20 มม. / ขอบล่างอัตโนมัติ 28 มม.</code></pre>
+    </div>
+
+    <blockquote>
+      <p><strong>ข้อควรจำสำหรับคลาส <code>memoir</code>:</strong> ใช้คำสั่ง <code>\setlrmargins</code> และ <code>\setulmargins</code> (ไม่ต้องเติม <code>andblock</code>) เพื่อให้ยึดขนาดพื้นที่พิมพ์จาก <code>\settypeblocksize</code> และคำนวณขอบอีกฝั่งให้โดยอัตโนมัติครับ</p>
+    </blockquote>
+
+    <div class="guide-nav-footer">
+      <button class="nav-step-btn" data-go="guide-2">← ก่อนหน้า: 2. คู่มือติดตั้ง AI ตัดคำ (LATTE)</button>
+      <a class="btn-download" href="/thai_latex_mac/portable-thai-latex-mac.zip" download>⬇️ ดาวน์โหลดไฟล์ .zip</a>
+    </div>
+  </article>
+</main>
+
+<footer class="site-footer"><p>© <span id="y"></span> Nareupanat Lekkoksung</p></footer>
+
+<script>
+  document.getElementById('y').textContent = new Date().getFullYear();
+
+  function activateGuide(targetId) {
+    document.querySelectorAll('.guide-tab').forEach(function(btn) {
+      var isTarget = btn.getAttribute('data-target') === targetId;
+      btn.classList.toggle('active', isTarget);
+      btn.setAttribute('aria-selected', isTarget ? 'true' : 'false');
+    });
+    document.querySelectorAll('.guide-panel').forEach(function(panel) {
+      panel.classList.toggle('active', panel.id === targetId);
+    });
+    window.scrollTo({ top: document.querySelector('.guide-tabs').offsetTop - 16, behavior: 'smooth' });
+  }
+
+  document.querySelectorAll('.guide-tab').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      activateGuide(btn.getAttribute('data-target'));
+    });
+  });
+
+  document.querySelectorAll('.nav-step-btn').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      activateGuide(btn.getAttribute('data-go'));
+    });
+  });
+
+  document.querySelectorAll('.copy-btn').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      var code = btn.parentElement.querySelector('pre code').innerText;
+      navigator.clipboard.writeText(code).then(function() {
+        var orig = btn.textContent;
+        btn.textContent = 'Copied!';
+        setTimeout(function() { btn.textContent = orig; }, 1400);
+      });
+    });
+  });
+</script>
+</body>
+</html>
