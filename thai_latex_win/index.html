@@ -525,39 +525,4 @@
   document.getElementById('y').textContent = new Date().getFullYear();
 
   function activateGuide(targetId) {
-    document.querySelectorAll('.guide-tab').forEach(function(btn) {
-      var isTarget = btn.getAttribute('data-target') === targetId;
-      btn.classList.toggle('active', isTarget);
-      btn.setAttribute('aria-selected', isTarget ? 'true' : 'false');
-    });
-    document.querySelectorAll('.guide-panel').forEach(function(panel) {
-      panel.classList.toggle('active', panel.id === targetId);
-    });
-    window.scrollTo({ top: document.querySelector('.guide-tabs').offsetTop - 16, behavior: 'smooth' });
-  }
-
-  document.querySelectorAll('.guide-tab').forEach(function(btn) {
-    btn.addEventListener('click', function() {
-      activateGuide(btn.getAttribute('data-target'));
-    });
-  });
-
-  document.querySelectorAll('.nav-step-btn').forEach(function(btn) {
-    btn.addEventListener('click', function() {
-      activateGuide(btn.getAttribute('data-go'));
-    });
-  });
-
-  document.querySelectorAll('.copy-btn').forEach(function(btn) {
-    btn.addEventListener('click', function() {
-      var code = btn.parentElement.querySelector('pre code').innerText;
-      navigator.clipboard.writeText(code).then(function() {
-        var orig = btn.textContent;
-        btn.textContent = 'Copied!';
-        setTimeout(function() { btn.textContent = orig; }, 1400);
-      });
-    });
-  });
-</script>
-</body>
-</html>
+    document.querySelectorAll('.guide-tab').forEa
