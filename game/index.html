@@ -737,12 +737,4 @@
     var navLinks = document.querySelectorAll('.nav a');
     navLinks.forEach(function(link) {
       var linkUrl = link.getAttribute('href');
-      if (linkUrl === currentUrl || (linkUrl === '/' && currentUrl === '/index.html')) {
-        link.classList.add('active');
-      }
-    });
-  });
-</script>
-
-</body>
-</html>
+      if (linkUrl === currentUrl || (linkUrl === '/' && currentUrl === '/index.html
