@@ -1671,3 +1671,257 @@ function renderInteractiveGraph(mode) {
         if (set.origin_type === 'initial') continue; // already added as G(i+1)
         let nId = set.node_id || `S${j+1}`;
         if (!nodeMap[nId]) {
+            let isRep = set.origin_type === 'replacement';
+            let bg = isRep ? 'var(--accent-pink)' : 'var(--accent-purple)';
+            let border = isRep ? 'var(--accent-pink)' : 'var(--accent-purple)';
+            let hlBg = isRep ? '#d97706' : '#7e22ce';
+            let hlBorder = isRep ? 'var(--text-secondary)' : '#e9d5ff';
+            let shadowCol = isRep ? 'rgba(251, 191, 36, 0.5)' : 'rgba(192, 132, 252, 0.5)';
+            
+            nodeMap[nId] = {
+                id: nId,
+                label: `S${j+1}\n${isRep ? '[Replacement]' : '[Concatenation]'}`,
+                title: `Stabilizer Set S${j+1}\nOrigin: ${set.origin_label || ''}\nWords: ${set.join(', ')}`,
+                color: { background: bg, border: border, highlight: { background: hlBg, border: hlBorder } },
+                font: { color: '#111111', face: 'ui-monospace, monospace', size: 14 },
+                shape: 'box', margin: 12,
+                shadow: { enabled: true, color: shadowCol, size: 12 },
+                set_type: isRep ? 'Surviving Replacement Set' : 'Surviving Concatenation Set',
+                display_label: `S_{${j+1}}`,
+                origin_label: set.origin_label || '',
+                survived: true,
+                words: set,
+                step_k: set.step_k || 1,
+                parent_ids: set.parent_ids || []
+            };
+        }
+    }
+    
+    // 3. Optionally add Absorbed Candidates
+    if (showAbsorbedNodes) {
+        for (let item of log) {
+            if (!item.survived && item.node_id && !nodeMap[item.node_id]) {
+                nodeMap[item.node_id] = {
+                    id: item.node_id,
+                    label: `[Absorbed]\n${item.type}`,
+                    title: `Absorbed Candidate (${item.type})\nOrigin: ${item.label}\nAbsorbed by: ${item.absorbed_by}\nWords: ${(item.words||[]).join(', ')}`,
+                    color: { background: '#ffffff', border: '#7A5C3A', highlight: { background: '#faf8f5', border: '#4E3A29' } },
+                    font: { color: 'var(--text-secondary)', face: 'Outfit', size: 12 },
+                    shape: 'box', margin: 8,
+                    shapeProperties: { borderDashes: [4, 4] },
+                    set_type: `Absorbed Candidate (${item.type})`,
+                    display_label: item.label || 'Candidate',
+                    origin_label: item.label || '',
+                    survived: false,
+                    absorbed_by: item.absorbed_by || 'E',
+                    words: item.words || [],
+                    step_k: item.step_k || 1,
+                    parent_ids: item.parent_ids || []
+                };
+            }
+        }
+    }
+    
+    let nodesArray = Object.values(nodeMap);
+    
+    // 4. Build Edges based on Mode
+    if (currentGraphMode === 'lineage') {
+        for (let node of nodesArray) {
+            if (node.parent_ids && node.parent_ids.length > 0) {
+                for (let pId of node.parent_ids) {
+                    if (nodeMap[pId]) {
+                        let isRep = node.set_type.includes('Replacement');
+                        let isCat = node.set_type.includes('Concatenation');
+                        edges.push({
+                            from: pId,
+                            to: node.id,
+                            label: isRep ? 'rep' : (isCat ? 'cat' : 'gen'),
+                            font: { align: 'middle', size: 11, color: 'var(--text-secondary)', background: 'rgba(15,23,42,0.85)', strokeWidth: 0 },
+                            color: { color: isRep ? 'var(--accent-pink)' : (isCat ? 'var(--accent-purple)' : 'var(--accent-blue)'), highlight: 'var(--text-primary)' },
+                            arrows: { to: { enabled: true, scaleFactor: 1.1 } },
+                            smooth: { type: 'cubicBezier', forceDirection: 'vertical', roundness: 0.35 },
+                            width: 2
+                        });
+                    }
+                }
+            }
+            if (!node.survived && node.absorbed_by && node.words) {
+                let targetId = null;
+                for (let tId in nodeMap) {
+                    if (tId !== node.id && nodeMap[tId].survived && set_ll(nodeMap[tId].words, node.words)) {
+                        targetId = tId;
+                        break;
+                    }
+                }
+                if (targetId) {
+                    edges.push({
+                        from: node.id,
+                        to: targetId,
+                        label: '<< absorbed by',
+                        font: { align: 'middle', size: 10, color: 'var(--error)', background: 'rgba(15,23,42,0.85)', strokeWidth: 0 },
+                        color: { color: 'var(--error)', highlight: 'var(--error)' },
+                        arrows: { to: { enabled: true, scaleFactor: 1.0 } },
+                        dashes: [5, 5],
+                        width: 1.5
+                    });
+                }
+            }
+        }
+    } else if (currentGraphMode === 'wqo') {
+        for (let i = 0; i < nodesArray.length; i++) {
+            for (let j = 0; j < nodesArray.length; j++) {
+                if (i === j) continue;
+                let A = nodesArray[i];
+                let B = nodesArray[j];
+                if (set_ll(A.words, B.words)) {
+                    if (set_ll(B.words, A.words) && A.id > B.id) continue;
+                    
+                    let isDirectCover = true;
+                    for (let k = 0; k < nodesArray.length; k++) {
+                        if (k === i || k === j) continue;
+                        let C = nodesArray[k];
+                        if (set_ll(A.words, C.words) && set_ll(C.words, B.words)) {
+                            if (!set_ll(C.words, A.words) && !set_ll(B.words, C.words)) {
+                                isDirectCover = false;
+                                break;
+                            }
+                        }
+                    }
+                    if (isDirectCover) {
+                        edges.push({
+                            from: A.id,
+                            to: B.id,
+                            label: '<< reduces',
+                            font: { align: 'middle', size: 11, color: '#a5f3fc', background: 'rgba(15,23,42,0.85)', strokeWidth: 0 },
+                            color: { color: '#06b6d4', highlight: '#22d3ee' },
+                            arrows: { to: { enabled: true, scaleFactor: 1.2 } },
+                            width: 2.5,
+                            dashes: true
+                        });
+                    }
+                }
+            }
+        }
+    }
+    
+    let data = {
+        nodes: new vis.DataSet(nodesArray),
+        edges: new vis.DataSet(edges)
+    };
+    
+    let options = {
+        layout: {
+            hierarchical: {
+                enabled: currentGraphMode === 'lineage',
+                direction: 'UD',
+                sortMethod: 'directed',
+                levelSeparation: 120,
+                nodeSpacing: 170
+            }
+        },
+        physics: {
+            enabled: currentGraphMode !== 'lineage',
+            barnesHut: {
+                gravitationalConstant: -5000,
+                centralGravity: 0.35,
+                springLength: 160,
+                springConstant: 0.04
+            },
+            stabilization: { iterations: 150 }
+        },
+        interaction: {
+            hover: true,
+            tooltipDelay: 150,
+            zoomView: true,
+            dragView: true,
+            navigationButtons: false
+        }
+    };
+    
+    if (networkInstance) {
+        networkInstance.destroy();
+    }
+    
+    networkInstance = new vis.Network(container, data, options);
+    
+    let defaultInspectNode = nodesArray.find(n => n.set_type.includes('Replacement')) || 
+                             nodesArray.find(n => n.set_type.includes('Concatenation')) || 
+                             nodesArray[0];
+    if (defaultInspectNode) {
+        inspectNode(defaultInspectNode);
+        networkInstance.selectNodes([defaultInspectNode.id]);
+    }
+    
+    networkInstance.on("selectNode", function (params) {
+        if (params.nodes && params.nodes.length > 0) {
+            let nId = params.nodes[0];
+            if (nodeMap[nId]) {
+                inspectNode(nodeMap[nId]);
+            }
+        }
+    });
+}
+
+// Attach UI Event Listeners for Interactive Graph
+document.addEventListener('DOMContentLoaded', () => {
+    let btnLin = document.getElementById('btn-graph-lineage');
+    let btnWqo = document.getElementById('btn-graph-wqo');
+    let btnAbs = document.getElementById('btn-graph-absorbed');
+    let btnFit = document.getElementById('btn-graph-fit');
+    let btnFull = document.getElementById('btn-graph-fullscreen');
+    let btnExitFull = document.getElementById('btn-exit-fullscreen');
+    let gridContainer = document.querySelector('.graph-grid-container');
+    
+    if (btnLin) btnLin.addEventListener('click', () => renderInteractiveGraph('lineage'));
+    if (btnWqo) btnWqo.addEventListener('click', () => renderInteractiveGraph('wqo'));
+    if (btnAbs) btnAbs.addEventListener('click', () => {
+        showAbsorbedNodes = !showAbsorbedNodes;
+        renderInteractiveGraph(currentGraphMode);
+    });
+    if (btnFit) btnFit.addEventListener('click', () => {
+        if (networkInstance) networkInstance.fit({ animation: { duration: 500, easingFunction: 'easeInOutQuad' } });
+    });
+    
+    function toggleFullscreenCanvas() {
+        if (!gridContainer) return;
+        let isFull = gridContainer.classList.toggle('fullscreen-mode');
+        if (btnFull) {
+            if (isFull) {
+                btnFull.innerHTML = '❌ Exit Fullscreen';
+                btnFull.style.background = 'rgba(239, 68, 68, 0.25)';
+                btnFull.style.borderColor = '#fca5a5';
+                btnFull.style.color = '#fecaca';
+                try {
+                    if (document.documentElement.requestFullscreen) {
+                        document.documentElement.requestFullscreen();
+                    }
+                } catch(e) {}
+            } else {
+                btnFull.innerHTML = '⛶ Fullscreen Canvas';
+                btnFull.style.background = 'rgba(59, 130, 246, 0.2)';
+                btnFull.style.borderColor = 'rgba(59, 130, 246, 0.5)';
+                btnFull.style.color = 'var(--accent-blue)';
+                try {
+                    if (document.fullscreenElement && document.exitFullscreen) {
+                        document.exitFullscreen();
+                    }
+                } catch(e) {}
+            }
+        }
+        if (networkInstance) {
+            setTimeout(() => {
+                networkInstance.redraw();
+                networkInstance.fit({ animation: { duration: 400, easingFunction: 'easeInOutQuad' } });
+            }, 300);
+        }
+    }
+    
+    if (btnFull) btnFull.addEventListener('click', toggleFullscreenCanvas);
+    if (btnExitFull) btnExitFull.addEventListener('click', toggleFullscreenCanvas);
+    
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && gridContainer && gridContainer.classList.contains('fullscreen-mode')) {
+            toggleFullscreenCanvas();
+        }
+    });
+});
