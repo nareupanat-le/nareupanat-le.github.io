@@ -1171,7 +1171,7 @@
 
         let html = `
             <div class="result-card" style="margin-top: 16px;">
-                <h4>Current Semigroup \(\\mathcal{P}\)-Simplicity Verification</h4>
+                <h4>Current Semigroup \\(\\mathcal{P}\\)-Simplicity Verification</h4>
                 <p><strong>LE-Semigroup:</strong> n=${entry.n}, Index=#${entry.index}, Order No=#${entry.order_no}, Top e=${entry.top}</p>
                 <p><strong>Ideal Elements:</strong> \\(\\mathcal{I}_{\\mathcal{P}}(S) = \\{${p_ideals.join(', ') || '\\emptyset'}\\}\\)</p>
                 <div style="padding:14px; border-radius:8px; border:1px solid ${isSimple ? 'var(--success)' : 'var(--glass-border)'}; background:${isSimple ? 'rgba(21, 128, 61, 0.08)' : 'var(--bg-secondary)'};">
@@ -1366,7 +1366,7 @@
                 <h4>\\(\\mathcal{R}\\)-Regularity Analysis</h4>
                 <p><strong>Full Words \\(R\\):</strong> {${raw.join(', ')}}</p>
                 <div style="background:var(--bg-secondary); padding:14px; border-radius:8px;">
-                    <strong>\\(\\mathcal{R}\\)-Regular Elements (\(a \\le \\bar{\\alpha}(a)\) for all \(\\alpha \\in R\)):</strong>
+                    <strong>\\(\\mathcal{R}\\)-Regular Elements (\\(a \\le \\bar{\\alpha}(a)\\) for all \\(\\alpha \\in R\\)):</strong>
                     <div style="font-size:1.2rem; color:var(--accent-purple); font-weight:700; margin-top:6px;">
                         \\(\\{${a_regs.join(', ') || '\\emptyset'}\\}\\)
                     </div>

@@ -121,76 +121,238 @@ function is_valid_partition_antichain(blocks) {
     return true;
 }
 
-// Get minimal sets under << from a collection of sets
+// Canonical deduplicated sorted word list
+function canonical_words(words) {
+    return Array.from(new Set(words)).sort();
+}
+
+function total_word_len(words) {
+    let sum = 0;
+    for (let w of words) sum += w.length;
+    return sum;
+}
+
+// Deterministic tie-breaker for <<-equivalent sets:
+// Prefer earlier step_k (keeps initial blocks & earlier survivors), fewer words,
+// shorter total length, fewer replacers used, then lexicographical order.
+function compare_set_rank(A, B) {
+    let ka = A.step_k || 999;
+    let kb = B.step_k || 999;
+    if (ka !== kb) return ka - kb;
+    // Keep initial blocks in user-defined order (\Gamma_1, \Gamma_2, ...)
+    let ia = (A.initial_idx !== undefined) ? A.initial_idx : 999999;
+    let ib = (B.initial_idx !== undefined) ? B.initial_idx : 999999;
+    if (ia !== ib) return ia - ib;
+    if (A.length !== B.length) return A.length - B.length;
+    let la = total_word_len(A);
+    let lb = total_word_len(B);
+    if (la !== lb) return la - lb;
+    let ua = A.used_count || 0;
+    let ub = B.used_count || 0;
+    if (ua !== ub) return ua - ub;
+    let ja = A.join(',');
+    let jb = B.join(',');
+    return ja < jb ? -1 : (ja > jb ? 1 : 0);
+}
+
+// Get minimal sets under << from a collection of sets (exact up to <<-equivalence)
 function get_minimal_sets(collection_of_sets) {
-    let unique_sets = [];
-    let seen_keys = new Set();
+    let by_key = new Map();
     for (let s of collection_of_sets) {
-        let sorted = [...s].sort().join(',');
-        if (!seen_keys.has(sorted)) {
-            seen_keys.add(sorted);
-            unique_sets.push(s);
+        let sorted = canonical_words(s);
+        // Preserve attached metadata onto normalized copy if needed
+        let norm = sorted;
+        if (s.step_k !== undefined) norm.step_k = s.step_k;
+        if (s.initial_idx !== undefined) norm.initial_idx = s.initial_idx;
+        if (s.origin_type !== undefined) norm.origin_type = s.origin_type;
+        if (s.origin_label !== undefined) norm.origin_label = s.origin_label;
+        if (s.short_label !== undefined) norm.short_label = s.short_label;
+        if (s.node_id !== undefined) norm.node_id = s.node_id;
+        if (s.parent_ids !== undefined) norm.parent_ids = s.parent_ids;
+        if (s.used_count !== undefined) norm.used_count = s.used_count;
+
+        let key = norm.join(',');
+        if (!by_key.has(key) || compare_set_rank(norm, by_key.get(key)) < 0) {
+            by_key.set(key, norm);
         }
     }
-    
+
+    let unique_sets = Array.from(by_key.values());
+    unique_sets.sort(compare_set_rank);
+
     let min_sets = [];
     for (let X of unique_sets) {
-        let is_min = true;
-        for (let Y of unique_sets) {
-            if (X === Y) continue;
-            if (set_ll(Y, X) && !set_ll(X, Y)) {
-                is_min = false;
+        let dominated = false;
+        for (let Y of min_sets) {
+            if (set_ll(Y, X)) {
+                dominated = true;
                 break;
             }
-            if (set_ll(Y, X) && set_ll(X, Y)) {
-                if (Y.join(',') < X.join(',')) {
-                    is_min = false;
-                    break;
-                }
+        }
+        if (dominated) continue;
+
+        let filtered = [];
+        for (let Y of min_sets) {
+            if (!(set_ll(X, Y) && !set_ll(Y, X))) {
+                filtered.push(Y);
             }
         }
-        if (is_min) {
-            min_sets.push(X);
-        }
+        filtered.push(X);
+        min_sets = filtered;
     }
     return min_sets;
 }
 
-// Replace each '1' in word alpha with elements from set Y (each '1' can either be replaced by an element of Y or left as '1', excluding trivial all-'1' retention)
-function rep_word(alpha, Y) {
-    let options = [];
-    for (let char of alpha) {
-        if (char === '1') {
-            options.push(Array.from(new Set(['1', ...Y])));
-        } else {
-            options.push(['0']);
+// Compare { words, usedIdx } candidates for prefix/cross-union min_ll pruning
+function compare_cand_rank(A, B) {
+    if (A.words.length !== B.words.length) return A.words.length - B.words.length;
+    let la = total_word_len(A.words);
+    let lb = total_word_len(B.words);
+    if (la !== lb) return la - lb;
+    if (A.usedIdx.size !== B.usedIdx.size) return A.usedIdx.size - B.usedIdx.size;
+    let ja = A.words.join(',');
+    let jb = B.words.join(',');
+    return ja < jb ? -1 : (ja > jb ? 1 : 0);
+}
+
+// Incremental min_ll over { words, usedIdx } candidates
+function min_ll_candidates(cands) {
+    let by_key = new Map();
+    for (let c of cands) {
+        let key = c.words.join(',');
+        if (!by_key.has(key) || compare_cand_rank(c, by_key.get(key)) < 0) {
+            by_key.set(key, c);
         }
     }
-    
-    let current_combos = [""];
-    for (let i = 0; i < options.length; i++) {
-        let next_combos = [];
-        for (let prefix of current_combos) {
-            for (let opt of options[i]) {
-                next_combos.push(prefix + opt);
-                if (next_combos.length > 20000) {
-                    throw new Error("Combinatorial explosion: replacement set exceeded 20,000 words.");
+    let unique = Array.from(by_key.values());
+    unique.sort(compare_cand_rank);
+
+    let mins = [];
+    for (let X of unique) {
+        let dominated = false;
+        for (let Y of mins) {
+            if (set_ll(Y.words, X.words)) {
+                dominated = true;
+                break;
+            }
+        }
+        if (dominated) continue;
+
+        let filtered = [];
+        for (let Y of mins) {
+            if (!(set_ll(X.words, Y.words) && !set_ll(Y.words, X.words))) {
+                filtered.push(Y);
+            }
+        }
+        filtered.push(X);
+        mins = filtered;
+    }
+    return mins;
+}
+
+// Exact prefix-pruned min_ll(rep^r(alpha, Y_list)) according to Definition of rep^r.
+// Soundness: <= is compatible with left/right concatenation on {0,1}^+, so
+// U1 << U2 => U1 V << U2 V for every suffix set V.
+function min_rep_r_word(alpha, Y_list, max_candidates = 6000) {
+    let cur = [{ words: [''], usedIdx: new Set() }];
+    let choices_1 = [{ words: ['1'], replIdx: -1 }];
+    for (let idx = 0; idx < Y_list.length; idx++) {
+        choices_1.push({ words: Y_list[idx], replIdx: idx });
+    }
+
+    for (let p = 0; p < alpha.length; p++) {
+        let ch = alpha[p];
+        if (ch === '0') {
+            for (let item of cur) {
+                item.words = item.words.map(w => w + '0');
+            }
+        } else {
+            let nxt = [];
+            for (let item of cur) {
+                for (let choice of choices_1) {
+                    let prodSet = new Set();
+                    for (let pre of item.words) {
+                        for (let suf of choice.words) {
+                            prodSet.add(pre + suf);
+                        }
+                    }
+                    let used = new Set(item.usedIdx);
+                    if (choice.replIdx >= 0) used.add(choice.replIdx);
+                    nxt.push({ words: Array.from(prodSet).sort(), usedIdx: used });
+                    if (nxt.length > max_candidates) {
+                        throw new Error(`Combinatorial limit exceeded while computing rep^r(${alpha}, Y) (>${max_candidates} intermediate sets). Try shorter words or fewer 1s.`);
+                    }
+                }
+            }
+            cur = min_ll_candidates(nxt);
+        }
+    }
+    return cur;
+}
+
+// Exact pruned RepSet(A, Y_list) = cross-union over alpha in A of rep^r(alpha, Y_list),
+// pruning any partial union W already reduced by some T in reducers_to_prune (since T << W => T << W U V).
+function compute_pruned_repset(A, Y_list, reducers_to_prune = null, options = {}) {
+    let maxAbsorbed = options.maxAbsorbed || 0;
+    let maxIntermediate = options.maxIntermediate || 6000;
+    let wordsA = canonical_words(A);
+    let wordReps = wordsA.map(alpha => min_rep_r_word(alpha, Y_list, maxIntermediate));
+
+    let cur = [{ words: [], usedIdx: new Set() }];
+    let absorbed_samples = [];
+    let absorbed_keys = new Set();
+
+    for (let wi = 0; wi < wordReps.length; wi++) {
+        let reps = wordReps[wi];
+        let remainingFixed = wordsA.slice(wi + 1);
+        let nxt = [];
+        for (let U of cur) {
+            for (let S of reps) {
+                let merged = canonical_words([...U.words, ...S.words]);
+                let used = new Set(U.usedIdx);
+                for (let idx of S.usedIdx) used.add(idx);
+
+                let reducer = null;
+                if (reducers_to_prune) {
+                    for (let T of reducers_to_prune) {
+                        if (set_ll(T, merged)) {
+                            reducer = T;
+                            break;
+                        }
+                    }
+                }
+
+                if (reducer) {
+                    if (used.size > 0 && absorbed_samples.length < maxAbsorbed) {
+                        let fullWords = remainingFixed.length > 0
+                            ? canonical_words([...merged, ...remainingFixed])
+                            : merged;
+                        let fkey = fullWords.join(',');
+                        if (!absorbed_keys.has(fkey)) {
+                            absorbed_keys.add(fkey);
+                            absorbed_samples.push({
+                                words: fullWords,
+                                usedIdx: used,
+                                absorbedBy: reducer
+                            });
+                        }
+                    }
+                    continue;
+                }
+
+                nxt.push({ words: merged, usedIdx: used });
+                if (nxt.length > maxIntermediate) {
+                    throw new Error(`Combinatorial limit exceeded while computing RepSet (>${maxIntermediate} unreduced sets). Try shorter words or fewer 1s.`);
                 }
             }
         }
-        current_combos = next_combos;
+        if (nxt.length === 0) {
+            return { survivors: [], absorbed_samples };
+        }
+        cur = min_ll_candidates(nxt);
     }
-    let results = current_combos.filter(w => w !== alpha);
-    return Array.from(new Set(results)).sort();
-}
 
-// Replace each '1' in words of X with elements from Y: rep(X, Y)
-function rep_set(X, Y) {
-    let all_words = [];
-    for (let alpha of X) {
-        all_words.push(...rep_word(alpha, Y));
-    }
-    return Array.from(new Set(all_words)).sort();
+    return { survivors: cur, absorbed_samples };
 }
 
 // Compute RepSet(Gamma_i, {Gamma_j}) according to Definition 5.4.1:
@@ -322,22 +484,40 @@ function verify_admissibility(P) {
             let cond2_satisfied = false;
             let repset_list = [];
             let violating_sets = [];
+            let repset_count = 0;
+            let repset_pruned = false;
             
             if (cond2_a) {
                 cond2_satisfied = true;
             } else {
-                repset_list = compute_exact_repset(Gamma_i, Gamma_j);
-                for (let S of repset_list) {
-                    let has_reducer = false;
-                    for (let k = 0; k < n; k++) {
-                        if (set_ll(P[k], S)) {
-                            has_reducer = true;
-                            break;
+                // Estimate raw RepSet size to avoid combinatorial freeze on words with many 1s
+                let est_size = 1;
+                for (let alpha of Gamma_i) {
+                    let ones = 0;
+                    for (let ch of alpha) if (ch === '1') ones++;
+                    est_size *= Math.pow(2, ones);
+                }
+                if (est_size <= 2048) {
+                    repset_list = compute_exact_repset(Gamma_i, Gamma_j);
+                    repset_count = repset_list.length;
+                    for (let S of repset_list) {
+                        let has_reducer = false;
+                        for (let k = 0; k < n; k++) {
+                            if (set_ll(P[k], S)) {
+                                has_reducer = true;
+                                break;
+                            }
+                        }
+                        if (!has_reducer) {
+                            violating_sets.push(S);
                         }
                     }
-                    if (!has_reducer) {
-                        violating_sets.push(S);
-                    }
+                } else {
+                    repset_pruned = true;
+                    repset_count = est_size;
+                    let pruned = compute_pruned_repset(Gamma_i, [Gamma_j], P);
+                    violating_sets = pruned.survivors.map(x => x.words);
+                    repset_list = violating_sets;
                 }
                 cond2_b = (violating_sets.length === 0);
                 cond2_satisfied = cond2_b;
@@ -363,7 +543,8 @@ function verify_admissibility(P) {
                 cond2_a,
                 cond2_b,
                 violating_sets,
-                repset_count: repset_list.length,
+                repset_count: repset_count,
+                repset_pruned: repset_pruned,
                 repset_preview: repset_list.slice(0, 4),
                 concat_words: C_ij,
                 is_admissible: pair_admissible
@@ -377,19 +558,31 @@ function verify_admissibility(P) {
     };
 }
 
-// Compute WQO Stabilizer Family E = min_ll R(P)
+// Compute exact WQO Stabilizer Family E = min_ll R(P)
+// Uses Lemma (RepSet monotonicity under <<) and Theorem 5.3.17 (Stabilizer Termination):
+//   E_1 = min_ll(P U U_{i!=j} C(Gamma_i, Gamma_j))
+//   E_k = min_ll(E_{k-1} U U_{A in E_{k-1}} RepSet(A, E_{k-1}))
+// Terminates at k* as soon as every Z in RepSet(A, E_{k*}) has some U in E_{k*} with U << Z.
 function compute_stabilizer_family(P) {
     reduction_cache.clear();
     current_checked_log = [];
 
-    // 1. Theoretical Optimization: For a single block P = {Gamma_1}, no cross-block interaction exists.
-    // Thus R(P) = P and E = min_ll R(P) is simply P itself! No calculation needed!
+    // Normalize blocks to canonical sorted unique arrays
+    for (let i = 0; i < P.length; i++) {
+        P[i] = canonical_words(P[i]);
+    }
+
+    // Single-block fast path: by Theorem (set replacement basic properties), Gamma_1 << Z
+    // for every Z in RepSet(Gamma_1, {Gamma_1}), so E(P) = {Gamma_1}.
     if (P.length === 1) {
         P[0].step_k = 1;
+        P[0].initial_idx = 0;
         P[0].origin_type = 'initial';
         P[0].origin_label = '\\Gamma_1';
+        P[0].short_label = '\\Gamma_1';
         P[0].node_id = 'G1';
         P[0].parent_ids = [];
+        P[0].used_count = 0;
         current_checked_log.push({
             label: '\\Gamma_1',
             type: 'Initial Block',
@@ -403,15 +596,16 @@ function compute_stabilizer_family(P) {
         return [...P];
     }
 
-    let all_words_in_P = [];
     for (let i = 0; i < P.length; i++) {
         let block = P[i];
         block.step_k = 1;
+        block.initial_idx = i;
         block.origin_type = 'initial';
         block.origin_label = `\\Gamma_{${i+1}}`;
+        block.short_label = `\\Gamma_{${i+1}}`;
         block.node_id = `G${i+1}`;
         block.parent_ids = [];
-        all_words_in_P.push(...block);
+        block.used_count = 0;
         current_checked_log.push({
             label: `\\Gamma_{${i+1}}`,
             type: 'Initial Block',
@@ -423,10 +617,10 @@ function compute_stabilizer_family(P) {
             parent_ids: []
         });
     }
-    
+
     let current_collection = [...P];
-    
-    // R^(1)(P) = P U { C(Gamma_i, Gamma_j) : i != j }
+
+    // Step k = 1: R^(1)(P) = P U U_{i != j} C(Gamma_i, Gamma_j)
     for (let i = 0; i < P.length; i++) {
         for (let j = 0; j < P.length; j++) {
             if (i === j) continue;
@@ -436,7 +630,7 @@ function compute_stabilizer_family(P) {
                     concats.push(w1 + w2);
                 }
             }
-            let C_ij = Array.from(new Set(concats)).sort();
+            let C_ij = canonical_words(concats);
             let reducer_label = null;
             for (let k = 0; k < P.length; k++) {
                 if (set_ll(P[k], C_ij)) {
@@ -462,63 +656,94 @@ function compute_stabilizer_family(P) {
                 C_ij.step_k = 1;
                 C_ij.origin_type = 'concatenation';
                 C_ij.origin_label = `\\Gamma_{${i+1}} \\cdot \\Gamma_{${j+1}}`;
+                C_ij.short_label = `\\Gamma_{${i+1}}\\Gamma_{${j+1}}`;
+                C_ij.used_count = 0;
                 current_collection.push(C_ij);
             }
         }
     }
-    
-    current_collection = get_minimal_sets(current_collection);
-    
-    // Iteratively generate replacement sets rep(X, Y) ONLY for DISTINCT sets X != Y and NEW pairs
-    let old_keys = new Set();
-    let iteration = 0;
-    while (true) {
-        iteration++;
-        if (iteration > 12) {
-            // Safety break if complex multi-block interactions exceed 12 iterations
-            break;
-        }
-        
-        let new_sets = [];
-        for (let i = 0; i < current_collection.length; i++) {
-            let X = current_collection[i];
-            let key_X = X.join(',');
-            for (let j = 0; j < current_collection.length; j++) {
-                if (i === j) continue;
-                let Y = current_collection[j];
-                let key_Y = Y.join(',');
-                if (old_keys.has(key_X) && old_keys.has(key_Y)) continue; // Skip already-evaluated pairs!
 
-                let Z = rep_set(X, Y);
-                if (Z.length > 0) {
-                    Z.step_k = iteration + 1;
-                    Z.origin_type = 'replacement';
-                    Z.origin_label = `\\operatorname{rep}(${current_collection[i].origin_label || 'S_{' + (i+1) + '}'}, ${current_collection[j].origin_label || 'S_{' + (j+1) + '}'})`;
-                    Z.node_id = `R_${i+1}_${j+1}_it${iteration}`;
-                    Z.parent_ids = [current_collection[i].node_id || `S${i+1}`, current_collection[j].node_id || `S${j+1}`];
-                    new_sets.push(Z);
-                }
+    current_collection = get_minimal_sets(current_collection);
+
+    // Step k >= 2: exact RepSet(A, E_{k-1}) iteration until Theorem 5.3.17 termination
+    let repCounter = 0;
+    let absCounter = 0;
+    const MAX_ABSORBED_LOG = 30;
+    const MAX_STEPS = 15;
+
+    for (let step_k = 2; step_k <= MAX_STEPS; step_k++) {
+        let new_sets = [];
+        let seen_step_keys = new Set();
+
+        for (let i = 0; i < current_collection.length; i++) {
+            let A = current_collection[i];
+            let A_short = A.short_label || A.origin_label || `S_{${i+1}}`;
+            let A_node = A.node_id || `S${i+1}`;
+
+            let remainingAbsQuota = Math.max(0, Math.min(2, MAX_ABSORBED_LOG - absCounter));
+            let res = compute_pruned_repset(A, current_collection, current_collection, {
+                maxAbsorbed: remainingAbsQuota
+            });
+
+            for (let cand of res.survivors) {
+                let ckey = cand.words.join(',');
+                if (seen_step_keys.has(ckey)) continue;
+                seen_step_keys.add(ckey);
+
+                let usedIndices = Array.from(cand.usedIdx).sort((a, b) => a - b);
+                let usedBlocks = usedIndices.map(idx => current_collection[idx]);
+                let replLabels = usedBlocks.map((b, bi) => b.short_label || b.origin_label || `S_{${usedIndices[bi]+1}}`);
+                let parentIds = Array.from(new Set([A_node, ...usedBlocks.map((b, bi) => b.node_id || `S${usedIndices[bi]+1}`)]));
+
+                repCounter++;
+                let Z = cand.words.slice();
+                Z.step_k = step_k;
+                Z.origin_type = 'replacement';
+                Z.origin_label = `\\operatorname{RepSet}(${A_short}, \\{${replLabels.join(', ')}\\})`;
+                Z.short_label = `R^{(${step_k})}_{${repCounter}}`;
+                Z.node_id = `R_k${step_k}_${repCounter}`;
+                Z.parent_ids = parentIds;
+                Z.used_count = cand.usedIdx.size;
+                new_sets.push(Z);
+            }
+
+            for (let abs of res.absorbed_samples) {
+                if (absCounter >= MAX_ABSORBED_LOG) break;
+                absCounter++;
+                let usedIndices = Array.from(abs.usedIdx).sort((a, b) => a - b);
+                let usedBlocks = usedIndices.map(idx => current_collection[idx]);
+                let replLabels = usedBlocks.map((b, bi) => b.short_label || b.origin_label || `S_{${usedIndices[bi]+1}}`);
+                let parentIds = Array.from(new Set([A_node, ...usedBlocks.map((b, bi) => b.node_id || `S${usedIndices[bi]+1}`)]));
+                let reducerLabel = abs.absorbedBy ? (abs.absorbedBy.short_label || abs.absorbedBy.origin_label || '\\mathbb{E}') : '\\mathbb{E}';
+
+                current_checked_log.push({
+                    label: `\\operatorname{RepSet}(${A_short}, \\{${replLabels.join(', ')}\\})`,
+                    type: 'Replacement',
+                    words: abs.words,
+                    step_k: step_k,
+                    survived: false,
+                    absorbed_by: reducerLabel,
+                    node_id: `Abs_k${step_k}_${absCounter}`,
+                    parent_ids: parentIds
+                });
             }
         }
-        
-        for (let s of current_collection) {
-            old_keys.add(s.join(','));
-        }
-        
+
+        // Theorem 5.3.17 termination: no set in RepSet(A, E_{k-1}) escaped reduction by E_{k-1}
         if (new_sets.length === 0) {
-            return current_collection;
+            break;
         }
-        
-        let candidate_collection = [...current_collection, ...new_sets];
-        let min_candidate = get_minimal_sets(candidate_collection);
-        
+
+        let next_collection = get_minimal_sets([...current_collection, ...new_sets]);
+
         for (let Z of new_sets) {
-            let survived = min_candidate.some(ms => ms.join(',') === Z.join(','));
-            let reducer_label = null;
-            if (!survived) {
-                for (let ms_idx = 0; ms_idx < min_candidate.length; ms_idx++) {
-                    if (set_ll(min_candidate[ms_idx], Z)) {
-                        reducer_label = min_candidate[ms_idx].origin_label || `S_{${ms_idx+1}}`;
+            let zkey = Z.join(',');
+            let survivedNow = next_collection.some(ms => ms.join(',') === zkey);
+            let reducerLabel = null;
+            if (!survivedNow) {
+                for (let ms_idx = 0; ms_idx < next_collection.length; ms_idx++) {
+                    if (set_ll(next_collection[ms_idx], Z)) {
+                        reducerLabel = next_collection[ms_idx].short_label || next_collection[ms_idx].origin_label || `S_{${ms_idx+1}}`;
                         break;
                     }
                 }
@@ -527,29 +752,53 @@ function compute_stabilizer_family(P) {
                 label: Z.origin_label,
                 type: 'Replacement',
                 words: Z,
-                step_k: iteration + 1,
-                survived: survived,
-                absorbed_by: reducer_label || 'another minimal set in \\(\\mathbb{E}\\)',
+                step_k: step_k,
+                survived: survivedNow,
+                absorbed_by: reducerLabel || 'None',
                 node_id: Z.node_id,
                 parent_ids: Z.parent_ids
             });
         }
-        
-        if (min_candidate.length === current_collection.length) {
-            let same = true;
-            for (let s of min_candidate) {
-                let key = s.join(',');
-                if (!current_collection.some(cs => cs.join(',') === key)) {
+
+        let same = (next_collection.length === current_collection.length);
+        if (same) {
+            let curKeys = new Set(current_collection.map(s => s.join(',')));
+            for (let s of next_collection) {
+                if (!curKeys.has(s.join(','))) {
                     same = false;
                     break;
                 }
             }
-            if (same) {
-                return min_candidate;
-            }
         }
-        current_collection = min_candidate;
+        current_collection = next_collection;
+        if (same) {
+            break;
+        }
     }
+
+    // Reconcile final survived/absorbed_by status across the entire log against final E
+    // (handles cases where a step-1 concatenation or earlier survivor is absorbed in a later step)
+    let finalKeys = new Set(current_collection.map(s => s.join(',')));
+    for (let entry of current_checked_log) {
+        let ekey = canonical_words(entry.words).join(',');
+        if (finalKeys.has(ekey)) {
+            entry.survived = true;
+            entry.absorbed_by = 'None';
+        } else {
+            entry.survived = false;
+            let reducerLabel = null;
+            for (let idx = 0; idx < current_collection.length; idx++) {
+                if (set_ll(current_collection[idx], entry.words)) {
+                    reducerLabel = current_collection[idx].origin_type === 'initial'
+                        ? current_collection[idx].origin_label
+                        : `S_{${idx+1}}`;
+                    break;
+                }
+            }
+            entry.absorbed_by = reducerLabel || '\\mathbb{E}';
+        }
+    }
+
     return current_collection;
 }
 
@@ -793,6 +1042,14 @@ document.getElementById('btn-preset-ex2').addEventListener('click', () => {
     document.getElementById('btn-compute').click();
 });
 
+let btnPresetEx5414 = document.getElementById('btn-preset-ex5414');
+if (btnPresetEx5414) {
+    btnPresetEx5414.addEventListener('click', () => {
+        load_blocks_to_ui([['0001010', '01100'], ['0000001'], ['1010000']]);
+        document.getElementById('btn-compute').click();
+    });
+}
+
 document.getElementById('btn-preset-quasi').addEventListener('click', () => {
     load_blocks_to_ui([['10', '01']]);
     document.getElementById('btn-compute').click();
@@ -885,7 +1142,7 @@ document.getElementById('btn-export-latex').addEventListener('click', (e) => {
         ? `According to Definition 5.4.7, every distinct index pair $i \\neq j$ satisfies both the concatenation and set replacement conditions; hence $\\mathcal{P}$ is an admissible partition ideal assignment (Admissible Ideal Assignment Set).`
         : `Note: The partition ideal assignment $\\mathcal{P}$ does not satisfy all conditions of Definition 5.4.7 and is therefore not an admissible assignment.`;
     
-    let fullLatex = `\\begin{example}\nConsider the partition ideal assignment $\\mathcal{P} = \\{ \\Gamma_1, \\dots, \\Gamma_{${current_P.length}} \\}$ on $\\mathsf{F}$ where\n\\[ ${P_latex} \\]\n${adm_note}\n\nBy Theorem 5.4.12 and Higman's Lemma, the stabilizer family $\\mathbb{E} = \\min_{\\ll} \\mathcal{R}(\\mathcal{P})$ consists of the following minimal elements:\n\\begin{align*}\n${E_latex}\n\\end{align*}\nand the principal generator formula of the partition ideal element $\\langle a \\rangle_{\\mathcal{P}}$ in an ordered $le$-semigroup is given by:\n\\[ ${formula_latex} \\]\n\\end{example}`;
+    let fullLatex = `\\begin{example}\nConsider the partition ideal assignment $\\mathcal{P} = \\{ \\Gamma_1, \\dots, \\Gamma_{${current_P.length}} \\}$ on $\\mathsf{F}$ where\n\\[ ${P_latex} \\]\n${adm_note}\n\nBy Theorem 5.4.13 and Higman's Lemma, the stabilizer family $\\mathbb{E}(\\mathcal{P}) = \\min_{\\ll} \\mathcal{R}(\\mathcal{P})$ consists of the following minimal elements:\n\\begin{align*}\n${E_latex}\n\\end{align*}\nand the principal generator formula of the partition ideal element $\\langle a \\rangle_{\\mathcal{P}}$ in an ordered $le$-semigroup is given by:\n\\[ ${formula_latex} \\]\n\\end{example}`;
     
     navigator.clipboard.writeText(fullLatex);
     let oldBtnText = e.currentTarget.innerHTML;
@@ -925,7 +1182,7 @@ document.getElementById('btn-compute').addEventListener('click', () => {
                 }
                 all_words_flat.push(w);
             }
-            P.push(Array.from(new Set(words)));
+            P.push(canonical_words(words));
         });
         
         // Validate strict antichain property of F across all blocks (Paper Definition / Section 5)
@@ -989,7 +1246,7 @@ document.getElementById('btn-compute').addEventListener('click', () => {
         // Render Step 1 Summary
         document.getElementById('result-summary').innerHTML = `
             \\[ \\mathcal{P} = \\{ ${P.map((b, idx) => `\\Gamma_{${idx+1}} = \\{ ${b.join(', ')} \\}`).join(',\\quad ')} \\} \\]
-            <p>Total blocks \\(|\\mathcal{P}| = ${P.length}\\), maximum word length is \\(${l_gamma + 1}\\), giving length parameter \\(l_\\Gamma = ${l_gamma}\\).</p>
+            <p>Total blocks \\(|\\mathcal{P}| = ${P.length}\\), maximum word length is \\(${l_gamma + 1}\\), giving length parameter \\(l_{\\mathcal{P}} = ${l_gamma}\\).</p>
             <p style="color: var(--success); font-weight:600; font-size:0.95rem;">✅ Verified: All blocks are mutually disjoint and their union forms a strict antichain on \\((\\mathsf{F}, \\le)\\).</p>
         `;
         
@@ -1024,12 +1281,12 @@ document.getElementById('btn-compute').addEventListener('click', () => {
                     <div id="pair-detail-${idx}" class="pair-detail-content hidden">
                         <div><strong>Concatenation \\(\\Gamma_${p.i}\\Gamma_${p.j}\\) (${p.concat_words.length} words):</strong> \\(\\{ ${p.concat_words.join(', ')} \\}\\)</div>
                         ${p.cond2_a ? '<div style="margin-top:4px; color:var(--text-secondary);">Replacement: RepSet generation bypassed because the replacing block is a singleton (Condition 2(a)).</div>' : `
-                            <div style="margin-top:4px;"><strong>Replacement \\(\\operatorname{RepSet}(\\Gamma_${p.i}, \\{\\Gamma_${p.j}\\})\\) (${p.repset_count} sets):</strong></div>
+                            <div style="margin-top:4px;"><strong>Replacement \\(\\operatorname{RepSet}(\\Gamma_${p.i}, \\{\\Gamma_${p.j}\\})\\) (${p.repset_count.toLocaleString()} sets${p.repset_pruned ? ' — verified via exact pruned RepSet' : ''}):</strong></div>
                             <ul style="margin: 4px 0 0 16px; padding: 0;">
                                 ${p.repset_preview.map((s, s_idx) => `<li>\\(S_{${s_idx+1}} = \\{ ${s.join(', ')} \\}\\)</li>`).join('')}
-                                ${p.repset_count > 4 ? `<li>...and ${p.repset_count - 4} more sets</li>` : ''}
+                                ${!p.repset_pruned && p.repset_count > 4 ? `<li>...and ${p.repset_count - 4} more sets</li>` : ''}
                             </ul>
-                            ${p.violating_sets.length > 0 ? `<div style="color:var(--error); margin-top:4px;"><strong>Violating sets (no reducing \\(\\Gamma_k\\)):</strong> ${p.violating_sets.map(vs => `\\(\\{${vs.join(',')}\\}\\)`).join('; ')}</div>` : ''}
+                            ${p.violating_sets.length > 0 ? `<div style="color:var(--error); margin-top:4px;"><strong>Violating sets (no reducing \\(\\Gamma_k\\)):</strong> ${p.violating_sets.slice(0, 6).map(vs => `\\(\\{${vs.join(',')}\\}\\)`).join('; ')}${p.violating_sets.length > 6 ? ` ... (+${p.violating_sets.length - 6} more)` : ''}</div>` : ''}
                         `}
                     </div>
                 `;
@@ -1065,7 +1322,7 @@ document.getElementById('btn-compute').addEventListener('click', () => {
         
         // Render Stabilizer Family
         let e_items = E.map((set, idx) => {
-            let is_initial = P.some(pb => pb.sort().join(',') === [...set].sort().join(','));
+            let is_initial = P.some(pb => [...pb].sort().join(',') === [...set].sort().join(','));
             let badge = '';
             if (set.origin_type === 'initial' || is_initial) {
                 badge = `<span style="font-size:0.85em;font-weight:600;">[Initial Block]</span>`;
@@ -1142,7 +1399,7 @@ document.getElementById('btn-compute').addEventListener('click', () => {
             let label = `S_{${idx+1}}`;
             let color = 'var(--accent-cyan)';
             let typeName = 'Initial Block';
-            let arrow = ` <-- \\(\\Gamma_{${idx+1}}\\)`;
+            let arrow = ` <-- \\(${set.origin_label || `\\Gamma_{${idx+1}}`}\\)`;
             if (set.origin_type === 'concatenation') {
                 color = 'var(--accent-purple)';
                 typeName = 'Concatenation';
