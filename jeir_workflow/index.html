@@ -1,0 +1,1106 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JEIR Editorial Workflow — คู่มือปฏิบัติงานแบบจับมือทำ</title>
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #1d4ed8;
+      --primary-soft: #eff6ff;
+      --primary-border: #bfdbfe;
+      --amber: #b45309;
+      --amber-soft: #fffbeb;
+      --amber-border: #fde68a;
+      --green: #047857;
+      --green-soft: #ecfdf5;
+      --green-border: #a7f3d0;
+      --red: #b91c1c;
+      --red-soft: #fef2f2;
+      --red-border: #fecaca;
+      --shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "TH Sarabun New", "Sarabun", "Helvetica Neue", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+      padding-bottom: 90px;
+    }
+
+    /* Top Header */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px;
+    }
+    .topbar-inner {
+      max-width: 980px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 16px;
+      color: var(--text);
+    }
+    .brand-badge {
+      background: var(--primary);
+      color: #fff;
+      font-size: 12px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      letter-spacing: 0.4px;
+    }
+    .quick-nav {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .quick-nav a {
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+      padding: 5px 10px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      transition: all 0.15s ease;
+    }
+    .quick-nav a:hover {
+      background: var(--primary-soft);
+      color: var(--primary);
+      border-color: var(--primary-border);
+    }
+
+    .container {
+      max-width: 980px;
+      margin: 24px auto;
+      padding: 0 18px;
+    }
+
+    /* Hero / Diagram Card */
+    .diagram-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 22px 24px 18px;
+      margin-bottom: 28px;
+      scroll-margin-top: 76px;
+    }
+    .diagram-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .diagram-header h1 {
+      margin: 0 0 4px;
+      font-size: 22px;
+      color: var(--text);
+    }
+    .diagram-header p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .legend {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: var(--muted);
+      align-items: center;
+    }
+    .legend span {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      display: inline-block;
+    }
+
+    .svg-wrap {
+      width: 100%;
+      overflow-x: auto;
+      text-align: center;
+      padding: 6px 0;
+    }
+    svg.flow {
+      width: 100%;
+      max-width: 880px;
+      height: auto;
+      display: inline-block;
+      user-select: none;
+    }
+    .node {
+      cursor: pointer;
+      transition: filter 0.15s ease, transform 0.15s ease;
+    }
+    .node:hover rect, .node:hover polygon {
+      filter: drop-shadow(0 4px 8px rgba(29, 78, 216, 0.22));
+      stroke-width: 2.4;
+    }
+    .node text {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "TH Sarabun New", sans-serif;
+      pointer-events: none;
+    }
+    .edge-label {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "TH Sarabun New", sans-serif;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    /* Step Cards */
+    .step-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 22px 24px;
+      margin-bottom: 18px;
+      scroll-margin-top: 78px;
+      transition: box-shadow 0.25s ease, border-color 0.25s ease;
+    }
+    .step-card.highlight {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 4px rgba(29, 78, 216, 0.16), var(--shadow);
+    }
+    .step-card.decision {
+      border-left: 5px solid #f59e0b;
+    }
+    .step-card.action {
+      border-left: 5px solid var(--primary);
+    }
+    .step-card.danger {
+      border-left: 5px solid #dc2626;
+    }
+    .step-card.success {
+      border-left: 5px solid #059669;
+    }
+
+    .step-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .step-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .step-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 44px;
+      height: 30px;
+      padding: 0 10px;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 14px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      border: 1px solid var(--primary-border);
+    }
+    .decision .step-num {
+      background: var(--amber-soft);
+      color: var(--amber);
+      border-color: var(--amber-border);
+    }
+    .danger .step-num {
+      background: var(--red-soft);
+      color: var(--red);
+      border-color: var(--red-border);
+    }
+    .success .step-num {
+      background: var(--green-soft);
+      color: var(--green);
+      border-color: var(--green-border);
+    }
+    .step-head h2 {
+      margin: 0;
+      font-size: 18px;
+    }
+    .back-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      padding: 5px 11px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .back-btn:hover {
+      background: var(--primary-soft);
+      color: var(--primary);
+      border-color: var(--primary-border);
+    }
+
+    .step-body ol, .step-body ul {
+      margin: 8px 0 12px;
+      padding-left: 22px;
+    }
+    .step-body li {
+      margin-bottom: 7px;
+    }
+    .step-body p {
+      margin: 8px 0;
+    }
+
+    .note {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 14px;
+      color: #334155;
+      margin: 10px 0;
+    }
+    .note.warn {
+      background: var(--amber-soft);
+      border-color: var(--amber-border);
+      color: #78350f;
+    }
+    .note.good {
+      background: var(--green-soft);
+      border-color: var(--green-border);
+      color: #065f46;
+    }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 13px;
+      background: #f1f5f9;
+      padding: 2px 6px;
+      border-radius: 5px;
+      color: #0f172a;
+    }
+
+    /* Copyable Command Box */
+    .cmd-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: #0f172a;
+      color: #f8fafc;
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin: 10px 0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 13.5px;
+      overflow-x: auto;
+    }
+    .cmd-box code {
+      background: transparent;
+      color: #e2e8f0;
+      padding: 0;
+      white-space: nowrap;
+    }
+    .copy-btn {
+      flex-shrink: 0;
+      background: #1e293b;
+      color: #e2e8f0;
+      border: 1px solid #334155;
+      border-radius: 7px;
+      padding: 5px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .copy-btn:hover { background: #334155; }
+    .copy-btn.copied {
+      background: #059669;
+      border-color: #059669;
+      color: #fff;
+    }
+
+    /* Jump / Decision Buttons */
+    .actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px dashed var(--border);
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: 600;
+      padding: 9px 15px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .btn:hover { transform: translateY(-1px); box-shadow: 0 3px 8px rgba(15, 23, 42, 0.08); }
+    .btn.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .btn.amber { background: var(--amber-soft); color: var(--amber); border-color: var(--amber-border); }
+    .btn.green { background: var(--green); color: #fff; border-color: var(--green); }
+    .btn.red { background: var(--red-soft); color: var(--red); border-color: var(--red-border); }
+
+    /* Table */
+    table.qa-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 10px 0;
+      font-size: 14px;
+    }
+    table.qa-table th, table.qa-table td {
+      border: 1px solid var(--border);
+      padding: 9px 12px;
+      text-align: left;
+      vertical-align: top;
+    }
+    table.qa-table th {
+      background: #f8fafc;
+      font-weight: 700;
+    }
+
+    /* Interactive Checklist */
+    .checklist {
+      list-style: none;
+      padding-left: 0 !important;
+      margin: 10px 0;
+    }
+    .checklist li {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 8px 12px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      margin-bottom: 7px;
+      background: #fcfdff;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .checklist li:hover { background: #f8fafc; }
+    .checklist li.checked {
+      background: var(--green-soft);
+      border-color: var(--green-border);
+      color: #065f46;
+    }
+    .checklist input[type="checkbox"] {
+      margin-top: 4px;
+      width: 17px;
+      height: 17px;
+      accent-color: var(--green);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .check-status {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    /* Floating Return-to-Flowchart Button */
+    .fab-top {
+      position: fixed;
+      right: 22px;
+      bottom: 22px;
+      z-index: 60;
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 999px;
+      padding: 11px 18px;
+      font-size: 14px;
+      font-weight: 700;
+      box-shadow: 0 8px 20px rgba(29, 78, 216, 0.32);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(10px);
+      transition: all 0.2s ease;
+    }
+    .fab-top.visible {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0);
+    }
+    .fab-top:hover { background: #1e40af; }
+  </style>
+</head>
+<body>
+
+  <!-- Sticky Top Navigation -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-badge">JEIR</span>
+        <span>คู่มือปฏิบัติงานบรรณาธิการ (Interactive)</span>
+      </div>
+      <nav class="quick-nav">
+        <a href="#flowchart" onclick="jumpTo('flowchart'); return false;">ผัง Workflow</a>
+        <a href="#step-1" onclick="jumpTo('step-1'); return false;">1. รับไฟล์</a>
+        <a href="#step-2" onclick="jumpTo('step-2'); return false;">2. จัดเก็บ</a>
+        <a href="#step-3" onclick="jumpTo('step-3'); return false;">3. เตรียม .tex</a>
+        <a href="#step-4" onclick="jumpTo('step-4'); return false;">4. คอมไพล์</a>
+        <a href="#step-5" onclick="jumpTo('step-5'); return false;">5. ตรวจตาเปล่า</a>
+        <a href="#step-6" onclick="jumpTo('step-6'); return false;">6. ส่งโรงพิมพ์</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <!-- Interactive Flowchart Card -->
+    <section id="flowchart" class="diagram-card">
+      <div class="diagram-header">
+        <div>
+          <h1>ผังขั้นตอนจัดการบทความ JEIR (คลิกที่กล่องเพื่อกระโดดไปทำทีละข้อ)</h1>
+          <p>กดที่กล่องใดก็ได้ในแผนผังเพื่อข้ามไปยังคำแนะนำของขั้นตอนนั้น และกดปุ่ม <strong>↑ กลับไปผัง Workflow</strong> เพื่อกลับมาได้ตลอดเวลา</p>
+        </div>
+        <div class="legend">
+          <span><i class="dot" style="background:#f59e0b"></i>จุดตัดสินใจ</span>
+          <span><i class="dot" style="background:#2563eb"></i>ขั้นตอนปฏิบัติ</span>
+          <span><i class="dot" style="background:#dc2626"></i>แก้ไขปัญหา</span>
+          <span><i class="dot" style="background:#059669"></i>ปิดงาน</span>
+        </div>
+      </div>
+
+      <div class="svg-wrap">
+        <svg class="flow" viewBox="0 0 880 710" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="JEIR Editorial Workflow Flowchart">
+          <defs>
+            <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b" />
+            </marker>
+            <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626" />
+            </marker>
+            <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669" />
+            </marker>
+          </defs>
+
+          <!-- ===== CONNECTORS / ARROWS ===== -->
+          <!-- Q1 -> 1.1 (No) -->
+          <path d="M 465 52 L 580 52" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)" />
+          <text x="522" y="44" text-anchor="middle" class="edge-label" fill="#b45309">ยังไม่ได้รับ</text>
+
+          <!-- Q1 -> Q2 (Yes) -->
+          <path d="M 300 84 L 300 132" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)" />
+          <text x="348" y="114" text-anchor="middle" class="edge-label" fill="#047857">ได้รับไฟล์แล้ว</text>
+
+          <!-- Q2 -> 2.1 (No folder) -->
+          <path d="M 210 198 L 210 236" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)" />
+          <text x="148" y="222" text-anchor="middle" class="edge-label" fill="#1d4ed8">ยังไม่มี (รอบแรก R0)</text>
+
+          <!-- Q2 -> 2.2 (Has folder) -->
+          <path d="M 390 198 L 390 214 L 585 214 L 585 236" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)" />
+          <text x="505" y="206" text-anchor="middle" class="edge-label" fill="#1d4ed8">มีแล้ว (รอบแก้ไข R1/R2)</text>
+
+          <!-- 2.1 -> 3 & 2.2 -> 3 -->
+          <path d="M 210 302 L 210 324 L 395 324 L 395 344" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)" />
+          <path d="M 585 302 L 585 324 L 395 324" stroke="#64748b" stroke-width="2" fill="none" />
+
+          <!-- 3 -> Q4 -->
+          <path d="M 395 406 L 395 442" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)" />
+
+          <!-- Q4 -> 4.1 (Reviewer) -->
+          <path d="M 275 474 L 160 474 L 160 518" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)" />
+          <text x="208" y="466" text-anchor="middle" class="edge-label" fill="#1d4ed8">ส่ง Reviewer</text>
+
+          <!-- Q4 -> 4.2 (Print shop) -->
+          <path d="M 515 474 L 585 474 L 585 518" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)" />
+          <text x="562" y="466" text-anchor="middle" class="edge-label" fill="#047857">ส่งโรงพิมพ์</text>
+
+          <!-- 4.2 -> 4.3 (FAILED) -->
+          <path d="M 710 550 L 750 550" stroke="#dc2626" stroke-width="2" fill="none" marker-end="url(#arrow-red)" />
+          <text x="730" y="542" text-anchor="middle" class="edge-label" fill="#dc2626">FAIL</text>
+
+          <!-- 4.3 -> 4.2 loop back -->
+          <path d="M 805 518 L 805 496 L 635 496 L 635 518" stroke="#dc2626" stroke-width="1.6" stroke-dasharray="4 3" fill="none" marker-end="url(#arrow-red)" />
+          <text x="735" y="489" text-anchor="middle" class="edge-label" fill="#dc2626">แก้แล้วรันใหม่</text>
+
+          <!-- 4.2 -> 5 (PASSED) -->
+          <path d="M 585 584 L 585 628" stroke="#059669" stroke-width="2" fill="none" marker-end="url(#arrow-green)" />
+          <text x="628" y="611" text-anchor="middle" class="edge-label" fill="#059669">PASSED</text>
+
+          <!-- 5 -> 6 -->
+          <path d="M 455 660 L 340 660" stroke="#059669" stroke-width="2" fill="none" marker-end="url(#arrow-green)" />
+          <text x="398" y="652" text-anchor="middle" class="edge-label" fill="#059669">เรียบร้อยทุกหน้า</text>
+
+          <!-- 4.1 -> back to 2.2 (dashed revision cycle) -->
+          <path d="M 50 550 L 22 550 L 22 165 L 130 165" stroke="#94a3b8" stroke-width="1.6" stroke-dasharray="5 4" fill="none" marker-end="url(#arrow)" />
+          <text x="74" y="360" text-anchor="middle" class="edge-label" fill="#64748b" transform="rotate(-90 74 360)">รอผู้แต่งส่งแก้ไข → กลับมาข้อ 2</text>
+
+          <!-- ===== CLICKABLE NODES ===== -->
+          <!-- Node 1: Question 1 -->
+          <g class="node" onclick="jumpTo('step-1')">
+            <rect x="135" y="20" width="330" height="64" rx="12" fill="#fffbeb" stroke="#f59e0b" stroke-width="2" />
+            <text x="300" y="47" text-anchor="middle" font-size="14" font-weight="700" fill="#92400e">ข้อ 1. ได้รับไฟล์จากผู้แต่งแล้วหรือยัง?</text>
+            <text x="300" y="67" text-anchor="middle" font-size="12" fill="#b45309">(คลิกเพื่อดูรายละเอียด)</text>
+          </g>
+
+          <!-- Node 1.1 -->
+          <g class="node" onclick="jumpTo('step-1-1')">
+            <rect x="582" y="20" width="265" height="64" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8" />
+            <text x="714" y="47" text-anchor="middle" font-size="14" font-weight="700" fill="#1e3a8a">ข้อ 1.1 ส่ง Template Zip</text>
+            <text x="714" y="67" text-anchor="middle" font-size="12" fill="#1d4ed8">JEIR_LaTeX_Template.zip</text>
+          </g>
+
+          <!-- Node 2: Question 2 -->
+          <g class="node" onclick="jumpTo('step-2')">
+            <rect x="135" y="134" width="330" height="64" rx="12" fill="#fffbeb" stroke="#f59e0b" stroke-width="2" />
+            <text x="300" y="161" text-anchor="middle" font-size="14" font-weight="700" fill="#92400e">ข้อ 2. มีโฟลเดอร์รหัสนี้ใน papers/ หรือยัง?</text>
+            <text x="300" y="181" text-anchor="middle" font-size="12" fill="#b45309">(เช่น papers/5234/)</text>
+          </g>
+
+          <!-- Node 2.1 -->
+          <g class="node" onclick="jumpTo('step-2-1')">
+            <rect x="95" y="238" width="230" height="64" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8" />
+            <text x="210" y="264" text-anchor="middle" font-size="14" font-weight="700" fill="#1e3a8a">ข้อ 2.1 บทความใหม่ (R0)</text>
+            <text x="210" y="284" text-anchor="middle" font-size="12" fill="#1d4ed8">สร้างโฟลเดอร์ + เก็บ .zip ใน archive/</text>
+          </g>
+
+          <!-- Node 2.2 -->
+          <g class="node" onclick="jumpTo('step-2-2')">
+            <rect x="465" y="238" width="240" height="64" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8" />
+            <text x="585" y="264" text-anchor="middle" font-size="14" font-weight="700" fill="#1e3a8a">ข้อ 2.2 รอบแก้ไข (R1 / R2)</text>
+            <text x="585" y="284" text-anchor="middle" font-size="12" fill="#1d4ed8">ซิปชุดใหม่เก็บคู่ของเดิมใน archive/</text>
+          </g>
+
+          <!-- Node 3 -->
+          <g class="node" onclick="jumpTo('step-3')">
+            <rect x="215" y="346" width="360" height="60" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8" />
+            <text x="395" y="372" text-anchor="middle" font-size="14" font-weight="700" fill="#1e3a8a">ข้อ 3. วางไฟล์ .tex ในโฟลเดอร์งาน + เช็คหัวไฟล์</text>
+            <text x="395" y="391" text-anchor="middle" font-size="12" fill="#1d4ed8">เช็ค \usepackage{jeir} และห้ามก๊อป jeir.sty เก่า</text>
+          </g>
+
+          <!-- Node 4: Question 4 -->
+          <g class="node" onclick="jumpTo('step-4')">
+            <rect x="275" y="444" width="240" height="60" rx="12" fill="#fffbeb" stroke="#f59e0b" stroke-width="2" />
+            <text x="395" y="470" text-anchor="middle" font-size="14" font-weight="700" fill="#92400e">ข้อ 4. เป้าหมายตอนนี้คืออะไร?</text>
+            <text x="395" y="489" text-anchor="middle" font-size="12" fill="#b45309">ส่งประเมิน หรือ ส่งโรงพิมพ์?</text>
+          </g>
+
+          <!-- Node 4.1 -->
+          <g class="node" onclick="jumpTo('step-4-1')">
+            <rect x="52" y="520" width="220" height="64" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8" />
+            <text x="162" y="546" text-anchor="middle" font-size="14" font-weight="700" fill="#1e3a8a">ข้อ 4.1 ส่ง Reviewer</text>
+            <text x="162" y="566" text-anchor="middle" font-size="12" fill="#1d4ed8">jeir blind → 5234_blinded.pdf</text>
+          </g>
+
+          <!-- Node 4.2 -->
+          <g class="node" onclick="jumpTo('step-4-2')">
+            <rect x="460" y="520" width="250" height="64" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8" />
+            <text x="585" y="546" text-anchor="middle" font-size="14" font-weight="700" fill="#1e3a8a">ข้อ 4.2 รัน jeir all + ตรวจอัตโนมัติ</text>
+            <text x="585" y="566" text-anchor="middle" font-size="12" fill="#1d4ed8">jeir all → เช็ค PASSED + เปิด PDF</text>
+          </g>
+
+          <!-- Node 4.3 -->
+          <g class="node" onclick="jumpTo('step-4-3')">
+            <rect x="752" y="520" width="116" height="64" rx="12" fill="#fef2f2" stroke="#dc2626" stroke-width="1.8" />
+            <text x="810" y="546" text-anchor="middle" font-size="13.5" font-weight="700" fill="#991b1b">ข้อ 4.3 แก้ไข</text>
+            <text x="810" y="565" text-anchor="middle" font-size="11.5" fill="#b91c1c">ดูจุดที่ฟ้อง</text>
+          </g>
+
+          <!-- Node 5 -->
+          <g class="node" onclick="jumpTo('step-5')">
+            <rect x="456" y="630" width="258" height="62" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8" />
+            <text x="585" y="656" text-anchor="middle" font-size="14" font-weight="700" fill="#1e3a8a">ข้อ 5. ตรวจกรอบแดง + ตรวจ 5 จุด</text>
+            <text x="585" y="675" text-anchor="middle" font-size="12" fill="#1d4ed8">เปิด _layout_check &amp; _camera_ready</text>
+          </g>
+
+          <!-- Node 6 -->
+          <g class="node" onclick="jumpTo('step-6')">
+            <rect x="92" y="630" width="246" height="62" rx="12" fill="#ecfdf5" stroke="#059669" stroke-width="2" />
+            <text x="215" y="656" text-anchor="middle" font-size="14" font-weight="700" fill="#065f46">ข้อ 6. ส่งโรงพิมพ์ &amp; ปิดงาน</text>
+            <text x="215" y="675" text-anchor="middle" font-size="12" fill="#047857">ส่ง camera_ready.pdf + อัปเดต tracker</text>
+          </g>
+        </svg>
+      </div>
+    </section>
+
+    <!-- ===== STEP 1 ===== -->
+    <section id="step-1" class="step-card decision">
+      <div class="step-head">
+        <div class="step-title-wrap">
+          <span class="step-num">ข้อ 1</span>
+          <h2>คุณได้รับไฟล์ต้นฉบับจากผู้แต่งแล้วหรือยัง?</h2>
+        </div>
+        <button class="back-btn" onclick="jumpTo('flowchart')">↑ กลับไปผัง Workflow</button>
+      </div>
+      <div class="step-body">
+        <p>เลือกสถานการณ์ที่ตรงกับตอนนี้ได้เลยครับ:</p>
+        <div class="actions">
+          <button class="btn amber" onclick="jumpTo('step-1-1')">ยังไม่ได้รับ (ผู้แต่งขอ Template) → ไปข้อ 1.1</button>
+          <button class="btn primary" onclick="jumpTo('step-2')">ได้รับไฟล์จากผู้แต่งแล้ว → ไปข้อ 2</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== STEP 1.1 ===== -->
+    <section id="step-1-1" class="step-card action">
+      <div class="step-head">
+        <div class="step-title-wrap">
+          <span class="step-num">ข้อ 1.1</span>
+          <h2>ส่งชุด LaTeX Template ให้ผู้แต่ง</h2>
+        </div>
+        <button class="back-btn" onclick="jumpTo('flowchart')">↑ กลับไปผัง Workflow</button>
+      </div>
+      <div class="step-body">
+        <ol>
+          <li>ตรวจสอบว่ามีการแก้ไขไฟล์ในโฟลเดอร์ <code>template/</code> ล่าสุดหรือไม่
+            <ul>
+              <li><strong>ถ้าไม่ได้แก้ไขอะไร:</strong> หยิบไฟล์ <code>template/JEIR_LaTeX_Template.zip</code> ส่งได้ทันที</li>
+              <li><strong>ถ้าเพิ่งแก้ <code>jeir.sty</code> หรือ <code>main_template.tex</code>:</strong> เปิด Terminal ที่โฟลเดอร์ <code>my_editor/</code> แล้วรันคำสั่งแพ็กไฟล์ใหม่ก่อน:</li>
+            </ul>
+          </li>
+        </ol>
+        <div class="cmd-box">
+          <code>jeir pack-template</code>
+          <button class="copy-btn" onclick="copyCmd(this, 'jeir pack-template')">Copy</button>
+        </div>
+        <ol start="2">
+          <li>ส่งไฟล์ <code>template/JEIR_LaTeX_Template.zip</code> ให้ผู้แต่ง (หรืออัปโหลดขึ้น ThaiJO) — ข้างในมี <code>jeir.sty</code>, <code>main_template.tex</code> และคู่มือผู้แต่ง <code>README_AUTHOR.md</code> ครบแล้ว ผู้แต่งรัน XeLaTeX ได้ทันที</li>
+        </ol>
+        <div class="actions">
+          <button class="btn primary" onclick="jumpTo('step-2')">ผู้แต่งส่งไฟล์กลับมาแล้ว → ไปข้อ 2</button>
+          <button class="btn" onclick="jumpTo('flowchart')">↑ กลับไปผัง Workflow</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== STEP 2 ===== -->
+    <section id="step-2" class="step-card decision">
+      <div class="step-head">
+        <div class="step-title-wrap">
+          <span class="step-num">ข้อ 2</span>
+          <h2>บทความรหัสนี้มีโฟลเดอร์ใน <code>papers/</code> แล้วหรือยัง?</h2>
+        </div>
+        <button class="back-btn" onclick="jumpTo('flowchart')">↑ กลับไปผัง Workflow</button>
+      </div>
+      <div class="step-body">
+        <p>ตัวอย่างต่อไปนี้สมมติรหัสบทความจาก ThaiJO คือ <code>5234</code> (ให้แทนด้วยรหัสจริงของบทความนั้น ๆ)</p>
+        <div class="actions">
+          <button class="btn primary" onclick="jumpTo('step-2-1')">ยังไม่มี (บทความใหม่ รอบแรก R0) → ไปข้อ 2.1</button>
+          <button class="btn amber" onclick="jumpTo('step-2-2')">มีโฟลเดอร์แล้ว (ฉบับแก้ไข R1 / R2 / Final) → ไปข้อ 2.2</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== STEP 2.1 ===== -->
+    <section id="step-2-1" class="step-card action">
+      <div class="step-head">
+        <div class="step-title-wrap">
+          <span class="step-num">ข้อ 2.1</span>
+          <h2>บทความใหม่ (R0): สร้างโฟลเดอร์และเก็บไฟล์ซิปต้นฉบับ</h2>
+        </div>
+        <button class="back-btn" onclick="jumpTo('flowchart')">↑ กลับไปผัง Workflow</button>
+      </div>
+      <div class="step-body">
+        <ol>
+          <li>นำไฟล์ทั้งหมดที่ผู้แต่งส่งมา <strong>ซิปเป็นไฟล์ <code>.zip</code> เอง</strong> (เช่น <code>5234_2026-02-21_R0.zip</code>)</li>
+          <li>เปิด Finder เข้าไปที่ <code>my_editor/papers/</code> → <strong>สร้างโฟลเดอร์ใหม่</strong> ตั้งชื่อด้วยรหัสบทความ เช่น <code>5234</code> หรือ <code>5234_solar_dryer</code></li>
+          <li>เข้าไปใน <code>papers/5234/</code> → สร้างโฟลเดอร์ชื่อ <code>archive</code> แล้วนำไฟล์ <code>.zip</code> ไปวางเก็บไว้ในนั้น <em>(สร้างโฟลเดอร์ย่อยข้างใน <code>archive/</code> ตามที่ถนัดได้ และไม่ต้องแตก <code>.zip</code> ทิ้งไว้ใน <code>archive/</code>)</em></li>
+        </ol>
+        <div class="note good"><strong>ไม่ต้องพิมพ์ <code>tracker.csv</code> เอง:</strong> เมื่อคุณรัน <code>jeir blind</code> หรือ <code>jeir all</code> ในข้อ 4 ระบบจะดึงชื่อเรื่องและชื่อผู้แต่งจากไฟล์ <code>.tex</code> ไปเพิ่มลง <code>tracker.csv</code> ให้อัตโนมัติ</div>
+        <div class="actions">
+          <button class="btn primary" onclick="jumpTo('step-3')">เก็บไฟล์เรียบร้อย → ไปข้อ 3</button>
+          <button class="btn" onclick="jumpTo('flowchart')">↑ กลับไปผัง Workflow</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== STEP 2.2 ===== -->
+    <section id="step-2-2" class="step-card action">
+      <div class="step-head">
+        <div class="step-title-wrap">
+          <span class="step-num">ข้อ 2.2</span>
+          <h2>รอบแก้ไข (R1 / R2 / Final): เก็บไฟล์ซิปรอบใหม่ใน <code>archive/</code></h2>
+        </div>
+        <button class="back-btn" onclick="jumpTo('flowchart')">↑ กลับไปผัง Workflow</button>
+      </div>
+      <div class="step-body">
+        <ol>
+          <li>นำไฟล์ชุดใหม่ทั้งหมดที่ผู้แต่งส่งมา <strong>ซิปเป็นไฟล์ <code>.zip</code> เอง</strong> (เช่น <code>5234_2026-05-27_R1.zip</code>)</li>
+          <li>นำไปวางเก็บใน <code>papers/5234/archive/</code> คู่กับไฟล์รอบเก่า <strong>(ห้ามลบหรือแก้ไขไฟล์รอบเก่า)</strong></li>
+        </ol>
+        <div class="note">ระบบจะอัปเดตวันที่และสถานะใน <code>tracker.csv</code> ให้เองตอนคุณรัน <code>jeir blind</code> หรือ <code>jeir all</code></div>
+        <div class="actions">
+          <button class="btn primary" onclick="jumpTo('step-3')">เก็บไฟล์เรียบร้อย → ไปข้อ 3</button>
+          <button class="btn" onclick="jumpTo('flowchart')">↑ กลับไปผัง Workflow</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== STEP 3 ===== -->
+    <section id="step-3" class="step-card action">
+      <div class="step-head">
+        <div class="step-title-wrap">
+          <span class="step-num">ข้อ 3</span>
+          <h2>วางไฟล์ <code>.tex</code> ในโฟลเดอร์งานและเช็ค 15 บรรทัดแรก</h2>
+        </div>
+        <button class="back-btn" onclick="jumpTo('flowchart')">↑ กลับไปผัง Workflow</button>
+      </div>
+      <div class="step-body">
+        <ol>
+          <li>วางเฉพาะ <strong>ไฟล์ <code>.tex</code> ล่าสุด + รูปภาพ (<code>.png/.jpg/.pdf</code>) + ไฟล์ <code>.bib</code> (ถ้ามี)</strong> ไว้ใน <code>papers/5234/</code> (อยู่นอก <code>archive/</code>)
+            <ul>
+              <li><strong>ถ้ามีไฟล์ <code>.tex</code> ไฟล์เดียว:</strong> ไม่ต้องเปลี่ยนชื่อเป็น <code>main.tex</code> ก็ได้ ระบบหาเจอเอง</li>
+              <li><strong>ถ้ามีหลายไฟล์ <code>.tex</code>:</strong> ตั้งชื่อไฟล์หลักเป็น <code>main.tex</code> แล้วย้ายไฟล์เก่ากลับเข้า <code>archive/</code></li>
+            </ul>
+          </li>
+          <li><strong>ห้ามก๊อป</strong> <code>jeir.sty</code>, <code>packages.tex</code> หรือไฟล์ขยะ <code>.aux/.log</code> ของผู้แต่งมาวางใน <code>papers/5234/</code></li>
+          <li>เปิดไฟล์ <code>.tex</code> ตรวจ 15 บรรทัดแรก:
+            <ul>
+              <li>บรรทัดแรกต้องเป็น <code>\documentclass[12pt,oneside]{memoir}</code></li>
+              <li>ถ้าเจอ <code>\usepackage{jeir}</code> อยู่แล้ว → <strong>ไม่ต้องแก้</strong></li>
+              <li>ถ้าเจอ <code>\usepackage[blind]{jeir}</code> หรือ <code>\usepackage[header]{jeir}</code> → <strong>แก้ให้เหลือแค่ <code>\usepackage{jeir}</code></strong></li>
+              <li>ถ้าเจอ <code>\input{packages}</code> หรือ <code>\include{packages}</code> → <strong>ลบออกแล้วแทนด้วย <code>\usepackage{jeir}</code></strong></li>
+            </ul>
+          </li>
+          <li>กด Save (<code>Cmd + S</code>)</li>
+        </ol>
+        <div class="actions">
+          <button class="btn primary" onclick="jumpTo('step-4')">เตรียมไฟล์ .tex เสร็จแล้ว → ไปข้อ 4</button>
+          <button class="btn" onclick="jumpTo('flowchart')">↑ กลับไปผัง Workflow</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== STEP 4 ===== -->
+    <section id="step-4" class="step-card decision">
+      <div class="step-head">
+        <div class="step-title-wrap">
+          <span class="step-num">ข้อ 4</span>
+          <h2>ตอนนี้คุณต้องการสร้างไฟล์ PDF เพื่อส่งใคร?</h2>
+        </div>
+        <button class="back-btn" onclick="jumpTo('flowchart')">↑ กลับไปผัง Workflow</button>
+      </div>
+      <div class="step-body">
+        <p>เลือกเป้าหมายของงานในรอบนี้:</p>
+        <div class="actions">
+          <button class="btn primary" onclick="jumpTo('step-4-1')">ส่ง Reviewer ประเมิน (ปิดชื่อ Double-Blind) → ไปข้อ 4.1</button>
+          <button class="btn green" onclick="jumpTo('step-4-2')">ส่งโรงพิมพ์ทำหัว-ท้าย (Camera-Ready) → ไปข้อ 4.2</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== STEP 4.1 ===== -->
+    <section id="step-4-1" class="step-card action">
+      <div class="step-head">
+        <div class="step-title-wrap">
+          <span class="step-num">ข้อ 4.1</span>
+          <h2>สร้างไฟล์ PDF ปิดชื่อสำหรับส่ง Reviewer (Double-Blind)</h2>
+        </div>
+        <button class="back-btn" onclick="jumpTo('flowchart')">↑ กลับไปผัง Workflow</button>
+      </div>
+      <div class="step-body">
+        <ol>
+          <li>เช็คในไฟล์ <code>.tex</code> ว่าส่วน <code>\author{\blinded{...}}</code>, <code>\address{\blinded{...}}</code> และเนื้อหาใน <code>\section{Acknowledgement}</code> ถูกครอบด้วย <code>\blinded{...}</code> ครบแล้ว</li>
+          <li>คลิกขวาที่โฟลเดอร์ <code>papers/5234/</code> → เลือก <strong>New Terminal at Folder</strong> แล้วรันคำสั่ง:</li>
+        </ol>
+        <div class="cmd-box">
+          <code>jeir blind</code>
+          <button class="copy-btn" onclick="copyCmd(this, 'jeir blind')">Copy</button>
+        </div>
+        <div class="note good"><strong>ทำงานให้อัตโนมัติ:</strong> สร้าง <code>output/5234_blinded.pdf</code> + อัปเดต <code>tracker.csv</code> เป็น <code>under_review</code> + เปิดไฟล์ PDF ขึ้นมาใน Preview ให้ตรวจทันที</div>
+        <ol start="3">
+          <li>ตรวจดู PDF ที่เปิดขึ้นมาว่าชื่อผู้แต่ง สังกัด และกิตติกรรมประกาศขึ้นกล่อง <code>[Double-blind review]</code> ครบถ้วน</li>
+          <li>ส่งไฟล์ <code>papers/5234/output/5234_blinded.pdf</code> ให้ Reviewer ผ่าน ThaiJO</li>
+        </ol>
+        <div class="actions">
+          <button class="btn amber" onclick="jumpTo('step-2-2')">ผู้แต่งส่งฉบับแก้ไขกลับมาแล้ว → ไปข้อ 2.2</button>
+          <button class="btn" onclick="jumpTo('flowchart')">↑ กลับไปผัง Workflow</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== STEP 4.2 ===== -->
+    <section id="step-4-2" class="step-card action">
+      <div class="step-head">
+        <div class="step-title-wrap">
+          <span class="step-num">ข้อ 4.2</span>
+          <h2>คอมไพล์ฉบับส่งโรงพิมพ์และตรวจ Format อัตโนมัติ</h2>
+        </div>
+        <button class="back-btn" onclick="jumpTo('flowchart')">↑ กลับไปผัง Workflow</button>
+      </div>
+      <div class="step-body">
+        <ol>
+          <li>คลิกขวาที่โฟลเดอร์ <code>papers/5234/</code> → เลือก <strong>New Terminal at Folder</strong> แล้วรันคำสั่งเดียวจบ:</li>
+        </ol>
+        <div class="cmd-box">
+          <code>jeir all</code>
+          <button class="copy-btn" onclick="copyCmd(this, 'jeir all')">Copy</button>
+        </div>
+        <div class="note good"><strong>ทำงานให้อัตโนมัติ:</strong> สร้าง <code>_camera_ready.pdf</code> + <code>_layout_check.pdf</code> + ตรวจระยะ + อัปเดต <code>tracker.csv</code> (<code>camera_ready</code>, <code>yes</code>, <code>yes</code>) + เปิดไฟล์ PDF ทั้ง 2 ฉบับขึ้นมาใน Preview ทันทีเมื่อผ่าน!</div>
+        <ol start="2">
+          <li>รอประมาณ 10–15 วินาที แล้วดูบรรทัดสุดท้ายบนหน้าจอ Terminal ว่าขึ้น <code>PASSED</code> หรือ <code>FAILED</code></li>
+        </ol>
+        <div class="actions">
+          <button class="btn green" onclick="jumpTo('step-5')">ขึ้น RESULT: PASSED → ไปข้อ 5</button>
+          <button class="btn red" onclick="jumpTo('step-4-3')">ขึ้น RESULT: FAILED → ไปข้อ 4.3 (วิธีแก้)</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== STEP 4.3 ===== -->
+    <section id="step-4-3" class="step-card danger">
+      <div class="step-head">
+        <div class="step-title-wrap">
+          <span class="step-num">ข้อ 4.3</span>
+          <h2>วิธีแก้เมื่อระบบแจ้ง <code>RESULT: FAILED</code></h2>
+        </div>
+        <button class="back-btn" onclick="jumpTo('flowchart')">↑ กลับไปผัง Workflow</button>
+      </div>
+      <div class="step-body">
+        <p>ดูข้อความ <code>[FAIL]</code> บนหน้าจอ Terminal แล้วแก้ตามตารางด้านล่าง:</p>
+        <table class="qa-table">
+          <thead>
+            <tr>
+              <th style="width: 42%;">ข้อความที่ฟ้อง (<code>[FAIL]</code>)</th>
+              <th>วิธีแก้ไข</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>still contains 'Double-blind review'</code> หรือ <code>JEIR_BLIND is true</code></td>
+              <td>เปิดไฟล์ <code>.tex</code> เอา <code>[blind]</code> ออกจาก <code>\usepackage[blind]{jeir}</code> และเช็คว่าไม่มี <code>\blindtrue</code> ค้างอยู่</td>
+            </tr>
+            <tr>
+              <td><code>Missing JEIR_LAYOUT_CHECK block</code></td>
+              <td>เปลี่ยน <code>\input{packages}</code> / <code>\include{packages}</code> เป็น <code>\usepackage{jeir}</code></td>
+            </tr>
+            <tr>
+              <td><code>still contains journal header text</code> หรือ <code>JEIR_HEADER must be false</code></td>
+              <td>เอา <code>[header]</code> ออกจาก <code>\usepackage{jeir}</code> และลบโค้ด <code>fancyhdr</code> ที่ผู้แต่งแทรกมาเอง</td>
+            </tr>
+            <tr>
+              <td><code>undefined references or citations</code></td>
+              <td>เปิด <code>build/5234_camera_ready.log</code> ค้นหาคำว่า <code>undefined</code> เพื่อดูชื่อ <code>\ref</code> หรือ <code>\cite</code> ที่สะกดผิดแล้วแก้ใน <code>.tex</code></td>
+            </tr>
+            <tr>
+              <td><code>พบไฟล์ .tex หลายไฟล์</code></td>
+              <td>ย้ายไฟล์ <code>.tex</code> เก่าเข้า <code>archive/</code> ให้เหลือไฟล์เดียว หรือระบุชื่อไฟล์ต่อท้าย เช่น <code>jeir all main.tex</code></td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="actions">
+          <button class="btn primary" onclick="jumpTo('step-4-2')">แก้ไขเสร็จแล้ว → กลับไปรันข้อ 4.2 ใหม่</button>
+          <button class="btn" onclick="jumpTo('flowchart')">↑ กลับไปผัง Workflow</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== STEP 5 ===== -->
+    <section id="step-5" class="step-card action">
+      <div class="step-head">
+        <div class="step-title-wrap">
+          <span class="step-num">ข้อ 5</span>
+          <h2>ตรวจด้วยสายตาก่อนส่งโรงพิมพ์ (คลิกติ๊กเช็คได้เลย)</h2>
+        </div>
+        <button class="back-btn" onclick="jumpTo('flowchart')">↑ กลับไปผัง Workflow</button>
+      </div>
+      <div class="step-body">
+        <p><strong>5.1 เปิดไฟล์ <code>papers/5234/output/5234_layout_check.pdf</code></strong> (ฉบับกรอบแดง + เส้นประสีน้ำเงิน) ไล่ดูครบทุกหน้า แล้วติ๊กยืนยัน:</p>
+        <ul class="checklist" id="qa-checklist">
+          <li onclick="toggleItem(this, event)">
+            <input type="checkbox" />
+            <span><strong>กรอบระยะ (<code>_layout_check.pdf</code>):</strong> ไม่มีสมการ ตาราง รูปภาพ หรือ URL ยื่นทะลุกรอบแดง (25/25/25/20 mm) หรือล้ำเส้นประสีน้ำเงิน (78 + 9 + 78 mm)</span>
+          </li>
+          <li onclick="toggleItem(this, event)">
+            <input type="checkbox" />
+            <span><strong>ด้านบนทุกหน้า (<code>_camera_ready.pdf</code>):</strong> ว่างสะอาด ไม่มีโลโก้ JEIR และไม่มีข้อความชื่อวารสารด้านบน</span>
+          </li>
+          <li onclick="toggleItem(this, event)">
+            <input type="checkbox" />
+            <span><strong>ด้านล่างทุกหน้า (<code>_camera_ready.pdf</code>):</strong> ว่างสะอาด ไม่มีเลขหน้า และไม่มีกรอบแดงติดมา</span>
+          </li>
+          <li onclick="toggleItem(this, event)">
+            <input type="checkbox" />
+            <span><strong>ข้อมูลผู้แต่งครบ:</strong> ชื่อผู้แต่งทุกคน, สังกัด, เครื่องหมาย <code>*</code> + อีเมล/เบอร์โทร Corresponding Author และกิตติกรรมประกาศแสดงครบ (ไม่ติด <code>[Double-blind review]</code>)</span>
+          </li>
+          <li onclick="toggleItem(this, event)">
+            <input type="checkbox" />
+            <span><strong>Keywords &amp; References:</strong> Keywords มี 3–5 คำคั่นด้วย <code>;</code> และหน้ารายการอ้างอิงเยื้องบรรทัดแรก <code>0.625 cm</code> บรรทัดถัดไปชิดขอบซ้ายคอลัมน์เรียบร้อย</span>
+          </li>
+        </ul>
+        <div class="check-status">
+          <span id="check-counter">ตรวจแล้ว 0 / 5 ข้อ</span>
+          <button class="back-btn" onclick="resetChecklist()">ล้างเครื่องหมายติ๊ก (สำหรับบทความถัดไป)</button>
+        </div>
+
+        <div class="actions">
+          <button class="btn green" onclick="jumpTo('step-6')">ตรวจผ่านครบทุกข้อ → ไปข้อ 6 (ส่งโรงพิมพ์)</button>
+          <button class="btn amber" onclick="jumpTo('step-4-2')">เจอจุดล้น/ต้องแก้ใน .tex → กลับไปรันข้อ 4.2 ใหม่</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== STEP 6 ===== -->
+    <section id="step-6" class="step-card success">
+      <div class="step-head">
+        <div class="step-title-wrap">
+          <span class="step-num">ข้อ 6</span>
+          <h2>ส่งไฟล์ให้โรงพิมพ์และปิดงาน</h2>
+        </div>
+        <button class="back-btn" onclick="jumpTo('flowchart')">↑ กลับไปผัง Workflow</button>
+      </div>
+      <div class="step-body">
+        <ol>
+          <li>ส่งเฉพาะไฟล์ <strong><code>papers/5234/output/5234_camera_ready.pdf</code></strong> ให้ร้านทำหัว-ท้ายกระดาษ
+            <div class="note warn"><strong>ระวัง:</strong> ห้ามหยิบไฟล์ <code>_layout_check.pdf</code> (มีกรอบแดง) หรือ <code>_blinded.pdf</code> (ปิดชื่อ) ส่งโรงพิมพ์</div>
+          </li>
+          <li>เปิดไฟล์ <code>my_editor/tracker.csv</code> เปลี่ยนเฉพาะช่อง <code>stage</code> จาก <code>camera_ready</code> เป็น <code>sent_to_press</code> <em>(ช่องอื่น ๆ เช่น ชื่อเรื่อง ผู้แต่ง <code>layout_checked=yes</code> <code>header_removed=yes</code> และพาธไฟล์ PDF ระบบเติมให้ครบแล้วอัตโนมัติ!)</em></li>
+          <li><em>(ทางเลือก)</em> ล้างไฟล์ขยะ <code>.aux/.log</code> ใน <code>build/</code> โดยรันใน <code>papers/5234/</code> (ไฟล์ PDF ใน <code>output/</code> และ <code>.zip</code> ใน <code>archive/</code> ยังอยู่ครบ):</li>
+        </ol>
+        <div class="cmd-box">
+          <code>jeir clean</code>
+          <button class="copy-btn" onclick="copyCmd(this, 'jeir clean')">Copy</button>
+        </div>
+        <div class="note good"><strong>เสร็จสิ้นกระบวนการสำหรับบทความนี้เรียบร้อยครับ!</strong></div>
+        <div class="actions">
+          <button class="btn primary" onclick="jumpTo('flowchart')">↑ กลับไปผัง Workflow (เริ่มบทความถัดไป)</button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Floating Back-to-Flowchart Button -->
+  <button id="fab-top" class="fab-top" onclick="jumpTo('flowchart')" aria-label="กลับไปผัง Workflow">
+    ↑ ผัง Workflow
+  </button>
+
+  <script>
+    let highlightTimer = null;
+
+    function jumpTo(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+      // Flash highlight on step cards
+      document.querySelectorAll('.step-card.highlight').forEach(c => c.classList.remove('highlight'));
+      if (el.classList.contains('step-card')) {
+        el.classList.add('highlight');
+        clearTimeout(highlightTimer);
+        highlightTimer = setTimeout(() => el.classList.remove('highlight'), 1800);
+      }
+      history.replaceState(null, '', '#' + id);
+    }
+
+    function copyCmd(btn, text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => markCopied(btn)).catch(() => fallbackCopy(btn, text));
+      } else {
+        fallbackCopy(btn, text);
+      }
+    }
+
+    function fallbackCopy(btn, text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); markCopied(btn); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+
+    function markCopied(btn) {
+      const prev = btn.textContent;
+      btn.textContent = 'Copied!';
+      btn.classList.add('copied');
+      setTimeout(() => {
+        btn.textContent = prev;
+        btn.classList.remove('copied');
+      }, 1400);
+    }
+
+    function toggleItem(li, ev) {
+      const cb = li.querySelector('input[type="checkbox"]');
+      if (ev.target !== cb) cb.checked = !cb.checked;
+      li.classList.toggle('checked', cb.checked);
+      updateCounter();
+    }
+
+    function updateCounter() {
+      const boxes = document.querySelectorAll('#qa-checklist input[type="checkbox"]');
+      const checked = Array.from(boxes).filter(b => b.checked).length;
+      const counter = document.getElementById('check-counter');
+      counter.textContent = checked === boxes.length
+        ? `ตรวจครบแล้ว ${checked} / ${boxes.length} ข้อ — พร้อมส่งโรงพิมพ์!`
+        : `ตรวจแล้ว ${checked} / ${boxes.length} ข้อ`;
+      counter.style.color = checked === boxes.length ? '#047857' : '#64748b';
+    }
+
+    function resetChecklist() {
+      document.querySelectorAll('#qa-checklist li').forEach(li => {
+        li.classList.remove('checked');
+        li.querySelector('input[type="checkbox"]').checked = false;
+      });
+      updateCounter();
+    }
+
+    // Show floating back-to-flowchart button when scrolled past the diagram
+    const fab = document.getElementById('fab-top');
+    window.addEventListener('scroll', () => {
+      if (window.scrollY > 360) {
+        fab.classList.add('visible');
+      } else {
+        fab.classList.remove('visible');
+      }
+    }, { passive: true });
+  </script>
+</body>
+</html>
