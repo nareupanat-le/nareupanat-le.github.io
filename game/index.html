@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Partition Ideal Generator &amp; Semigroups Explorer | Partition Ideal Theory</title>
     <link rel="stylesheet" href="/assets/style.css">
-    <link rel="stylesheet" href="style.css?v=20261224b">
+    <link rel="stylesheet" href="style.css?v=20261224c">
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
     
     <script>
@@ -750,25 +750,5 @@
             </div> <!-- exp-workspace-split -->
         </div> <!-- portal-pane-explorer -->
     </div>
-    <script src="app.js?v=20261224b"></script>
-    <script src="explorer.js?v=20261224b"></script>
-
-<footer class="site-footer">
-  <p>© <span id="y"></span> Nareupanat Lekkoksung</p>
-</footer>
-<script>
-  document.getElementById('y').textContent = new Date().getFullYear();
-  document.addEventListener("DOMContentLoaded", function() {
-    var currentUrl = window.location.pathname; 
-    var navLinks = document.querySelectorAll('.nav a');
-    navLinks.forEach(function(link) {
-      var linkUrl = link.getAttribute('href');
-      if (linkUrl === currentUrl || (linkUrl === '/' && currentUrl === '/index.html')) {
-        link.classList.add('active');
-      }
-    });
-  });
-</script>
-
-</body>
-</html>
+    <!-- Detailed Derivation & Reduction Proof Modal (on-demand) -->
+    <div id="proof-detail-modal" cl

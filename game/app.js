@@ -1510,7 +1510,7 @@ function executeComputeCore() {
         });
 
         // Render Candidate Filter Log
-        let logRows = current_checked_log.map(entry => {
+        let logRows = current_checked_log.map((entry, idx) => {
             let statusBadge = entry.survived
                 ? `<span style="font-weight:700;color:var(--success);">✅ Minimal (in \\(\\mathbb{E}\\))</span>`
                 : `<span style="font-weight:600;color:var(--error);">❌ Reduced by \\(${entry.absorbed_by}\\)</span>`;
@@ -1523,6 +1523,7 @@ function executeComputeCore() {
                 <td style="padding: 8px; text-align: center;">\\(k=${entry.step_k}\\)</td>
                 <td style="padding: 8px;">${statusBadge}</td>
                 <td style="padding: 8px; font-family: monospace; font-size: 0.8rem;">\\(\\{ ${wordsPreview} \\}\\)</td>
+                <td style="padding: 8px; text-align: center;"><button type="button" class="btn-log-detail" data-log-idx="${idx}">🔎 Proof</button></td>
             </tr>`;
         }).join('');
 
@@ -1536,10 +1537,18 @@ function executeComputeCore() {
                         <th style="padding: 8px; text-align: center;">Step</th>
                         <th style="padding: 8px;">\\(\\min_{\\ll}\\) Status</th>
                         <th style="padding: 8px;">Words Preview</th>
+                        <th style="padding: 8px; text-align: center;">Details</th>
                     </tr>
                 </thead>
                 <tbody>${logRows}</tbody>
             </table>`;
+            filterLogContainer.querySelectorAll('.btn-log-detail').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    let idx = parseInt(btn.getAttribute('data-log-idx'), 10);
+                    let entry = lastCheckedLog[idx];
+                    if (entry) openProofDetailModal(buildNodeFromLogEntry(entry));
+                });
+            });
         }
 
         let toggleBtn = document.getElementById('btn-toggle-filter-log');
@@ -2000,7 +2009,9 @@ function computeLineageSwimlaneLayout(nodes, primaryEdges) {
             nd.sy = yPos;
         });
 
-        let laneTitle = lk === 0 ? 'Initial Blocks' : (lk === 1 ? 'Step 1 · Concat' : `Step ${lk} · RepSet`);
+        let isVerifyOnlyLane = lk > 1 && current_stabilizer_meta && current_stabilizer_meta.terminated &&
+            lk === current_stabilizer_meta.k_star + 1 && row.every(nd => !nd.survived);
+        let laneTitle = lk === 0 ? 'Initial Blocks' : (lk === 1 ? 'Step 1 · Concat' : (isVerifyOnlyLane ? `Step ${lk} · Verify (k*=${lk - 1})` : `Step ${lk} · RepSet`));
         lanes.push({ key: lk, y: yPos, title: laneTitle });
     });
 
@@ -2185,6 +2196,7 @@ function inspectNode(node) {
         <div style="margin-top: 14px; border-top: 1px dashed var(--glass-border); padding-top: 12px; font-size:0.86rem; line-height: 1.65;">
             <div>⬆️ <strong>Reduces in \\(\\mathbb{E}\\) (\\(\\ll\\)):</strong> ${reduces.length > 0 ? `\\(${reduces.join(', ')}\\)` : 'None'}</div>
             <div>⬇️ <strong>Reduced by \\(\\mathbb{E}\\) (\\(\\gg\\)):</strong> ${reducedBy.length > 0 ? `\\(${reducedBy.join(', ')}\\)` : 'None (Minimal)'}</div>
+            <button id="btn-inspector-detailed-proof" type="button" class="btn-detailed-proof">🔎 Show Detailed Derivation &amp; Proof</button>
         </div>
     `;
 
@@ -2196,7 +2208,590 @@ function inspectNode(node) {
             setTimeout(() => { copyBtn.textContent = '📋 Copy'; }, 1200);
         });
     }
+    let detailBtn = document.getElementById('btn-inspector-detailed-proof');
+    if (detailBtn) {
+        detailBtn.addEventListener('click', () => openProofDetailModal(node));
+    }
     safeTypeset([panel]);
+}
+
+// ==========================================
+// 8b. On-Demand Detailed Derivation & Reduction Witness Proof Engine
+// ==========================================
+function max_consecutive_ones(word) {
+    let best = 0, cur = 0;
+    for (let ch of word) {
+        if (ch === '1') { cur++; if (cur > best) best = cur; }
+        else cur = 0;
+    }
+    return best;
+}
+
+function explain_non_reduction(alpha, beta) {
+    if (alpha.length > beta.length) {
+        return `Length obstruction: \\(|\\alpha| = ${alpha.length} > ${beta.length} = |\\beta|\\) (word reduction cannot shorten a word).`;
+    }
+    let onesA = (alpha.match(/1/g) || []).length;
+    let onesB = (beta.match(/1/g) || []).length;
+    if (onesA > onesB) {
+        return `Insufficient \\(1\\)s: \\(\\alpha\\) has ${onesA} ones while \\(\\beta\\) has only ${onesB} (every \\(1\\) in \\(\\alpha\\) must map to \\(1\\) in \\(\\beta\\)).`;
+    }
+    if (alpha[0] === '1' && beta[0] === '0') {
+        return `Leading letter mismatch: since \\(u_1 \\neq \\varepsilon\\), the leading \\(1\\) of \\(\\alpha\\) must align with the leading \\(0\\) of \\(\\beta\\), but \\(1 \\not\\le_{\\mathsf{C}} 0\\).`;
+    }
+    if (alpha[alpha.length - 1] === '1' && beta[beta.length - 1] === '0') {
+        return `Trailing \\(1\\) obstruction: \\(\\varepsilon\\) cannot follow \\(1\\), so the final \\(1\\) of \\(\\alpha\\) must align with the final \\(0\\) of \\(\\beta\\), but \\(1 \\not\\le_{\\mathsf{C}} 0\\).`;
+    }
+    let runA = max_consecutive_ones(alpha);
+    let runB = max_consecutive_ones(beta);
+    if (runA > runB) {
+        return `Consecutive \\(1\\)-block obstruction: \\(\\alpha\\) contains <code>${'1'.repeat(runA)}</code> (length ${runA}), whereas \\(\\beta\\) has at most ${runB} consecutive \\(1\\)${runB === 1 ? '' : 's'} — since \\(\\varepsilon\\) cannot follow \\(1\\), adjacent \\(1\\)s must stay adjacent.`;
+    }
+    return `Alignment obstruction: no valid tuple \\(\\mathbf{u} \\in \\mathsf{U}(\\alpha)\\) (with \\(u_1 \\neq \\varepsilon\\) and no \\(\\varepsilon\\) after \\(1\\)) satisfies \\(\\mathbf{u} \\le_{\\mathsf{C}} \\mathbf{c}_\\beta\\).`;
+}
+
+// Exact DP witness backtracker matching is_reduction(alpha, beta):
+// Returns { ok: true, tuple: ['0'|'1'|'ε', ...] } or { ok: false, reason: string }
+function find_reduction_witness(alpha, beta) {
+    let m = alpha.length;
+    let n = beta.length;
+    if (m > n) return { ok: false, reason: explain_non_reduction(alpha, beta) };
+
+    let strideB = (n + 1) * 3;
+    let total = (m + 1) * strideB;
+    let memo = new Int8Array(total).fill(-1);
+    let choice = new Int8Array(total).fill(0); // 1 = exact match, 2 = 0 <_C 1, 3 = eps
+
+    function solve(a_idx, b_idx, last_type) {
+        let key = a_idx * strideB + b_idx * 3 + last_type;
+        if (memo[key] !== -1) return memo[key] === 1;
+
+        if (b_idx === n) {
+            let ok = (a_idx === m);
+            memo[key] = ok ? 1 : 0;
+            return ok;
+        }
+
+        // Priority 1: exact character match
+        if (a_idx < m && alpha[a_idx] === beta[b_idx]) {
+            let next_type = (alpha[a_idx] === '1') ? 2 : 1;
+            if (solve(a_idx + 1, b_idx + 1, next_type)) {
+                memo[key] = 1;
+                choice[key] = 1;
+                return true;
+            }
+        }
+        // Priority 2: promote 0 <_C 1
+        if (a_idx < m && alpha[a_idx] === '0' && beta[b_idx] === '1') {
+            if (solve(a_idx + 1, b_idx + 1, 1)) {
+                memo[key] = 1;
+                choice[key] = 2;
+                return true;
+            }
+        }
+        // Priority 3: assign epsilon (allowed iff b_idx > 0 and last_type !== 2)
+        if (b_idx > 0 && last_type !== 2) {
+            if (solve(a_idx, b_idx + 1, 0)) {
+                memo[key] = 1;
+                choice[key] = 3;
+                return true;
+            }
+        }
+
+        memo[key] = 0;
+        return false;
+    }
+
+    if (!solve(0, 0, 0)) {
+        return { ok: false, reason: explain_non_reduction(alpha, beta) };
+    }
+
+    let tuple = [];
+    let a_idx = 0, b_idx = 0, last_type = 0;
+    while (b_idx < n) {
+        let key = a_idx * strideB + b_idx * 3 + last_type;
+        let ch = choice[key];
+        if (ch === 1 || ch === 2) {
+            tuple.push(alpha[a_idx]);
+            last_type = (alpha[a_idx] === '1') ? 2 : 1;
+            a_idx++;
+            b_idx++;
+        } else {
+            tuple.push('ε');
+            last_type = 0;
+            b_idx++;
+        }
+    }
+    return { ok: true, tuple };
+}
+
+// Reconstruct exact 1-position substitutions producing targetWord from baseWord using replacerSources
+function find_word_replacement_derivation(baseWord, targetWord, replacerSources) {
+    if (baseWord === targetWord) {
+        return {
+            baseWord,
+            targetWord,
+            unchanged: true,
+            segments: [{ type: 'keep', text: baseWord }],
+            replacedOnes: []
+        };
+    }
+
+    // Build flat replacer candidates list: [{ word, sourceLabel }]
+    let candidates = [];
+    let seenCand = new Set();
+    for (let src of replacerSources) {
+        for (let rw of src.words) {
+            let ck = rw + '|' + src.label;
+            if (!seenCand.has(ck)) {
+                seenCand.add(ck);
+                candidates.push({ word: rw, sourceLabel: src.label });
+            }
+        }
+    }
+
+    let m = baseWord.length;
+    let n = targetWord.length;
+    let dead = new Set();
+
+    function dfs(bi, ti, oneNum) {
+        if (bi === m) return ti === n ? [] : null;
+        if (ti > n) return null;
+        let stateKey = (bi << 12) | ti;
+        if (dead.has(stateKey)) return null;
+
+        let ch = baseWord[bi];
+        if (ch === '0') {
+            if (ti < n && targetWord[ti] === '0') {
+                let rest = dfs(bi + 1, ti + 1, oneNum);
+                if (rest !== null) return [{ type: 'zero', text: '0' }, ...rest];
+            }
+            dead.add(stateKey);
+            return null;
+        }
+
+        // ch === '1': try keeping '1' first, then trying each replacer word matching at targetWord[ti..]
+        if (ti < n && targetWord[ti] === '1') {
+            let rest = dfs(bi + 1, ti + 1, oneNum + 1);
+            if (rest !== null) return [{ type: 'one_keep', text: '1', oneNum }, ...rest];
+        }
+        for (let cand of candidates) {
+            if (targetWord.startsWith(cand.word, ti)) {
+                let rest = dfs(bi + 1, ti + cand.word.length, oneNum + 1);
+                if (rest !== null) {
+                    return [{ type: 'one_rep', text: cand.word, sourceLabel: cand.sourceLabel, oneNum }, ...rest];
+                }
+            }
+        }
+        dead.add(stateKey);
+        return null;
+    }
+
+    let rawSegs = dfs(0, 0, 1);
+    if (!rawSegs) return null;
+
+    // Merge consecutive 'zero' / 'one_keep' segments for crisp display
+    let merged = [];
+    let replacedOnes = [];
+    for (let seg of rawSegs) {
+        if (seg.type === 'one_rep') {
+            replacedOnes.push({ oneNum: seg.oneNum, word: seg.text, sourceLabel: seg.sourceLabel });
+            merged.push({ type: 'rep', text: seg.text, sourceLabel: seg.sourceLabel, oneNum: seg.oneNum });
+        } else {
+            if (merged.length > 0 && merged[merged.length - 1].type === 'keep') {
+                merged[merged.length - 1].text += seg.text;
+            } else {
+                merged.push({ type: 'keep', text: seg.text });
+            }
+        }
+    }
+    return {
+        baseWord,
+        targetWord,
+        unchanged: replacedOnes.length === 0,
+        segments: merged,
+        replacedOnes
+    };
+}
+
+function getAllKnownSetsById() {
+    let map = {};
+    for (let i = 0; i < lastComputedP.length; i++) {
+        let b = lastComputedP[i];
+        let id = b.node_id || `G${i + 1}`;
+        let sIdx = lastComputedE.findIndex(s => s.join(',') === b.join(','));
+        map[id] = {
+            id,
+            label: sIdx !== -1 ? `\\Gamma_{${i + 1}}` : `\\Gamma_{${i + 1}}`,
+            displayLabel: sIdx !== -1 ? `\\Gamma_{${i + 1}} \\equiv S_{${sIdx + 1}}` : `\\Gamma_{${i + 1}}`,
+            words: b
+        };
+    }
+    for (let j = 0; j < lastComputedE.length; j++) {
+        let s = lastComputedE[j];
+        let id = s.node_id || `S${j + 1}`;
+        if (!map[id]) {
+            map[id] = {
+                id,
+                label: `S_{${j + 1}}`,
+                displayLabel: `S_{${j + 1}}`,
+                words: s
+            };
+        }
+    }
+    for (let entry of lastCheckedLog) {
+        if (entry.node_id && !map[entry.node_id]) {
+            let eIdx = lastComputedE.findIndex(s => canonical_words(s).join(',') === canonical_words(entry.words || []).join(','));
+            map[entry.node_id] = {
+                id: entry.node_id,
+                label: eIdx !== -1 ? `S_{${eIdx + 1}}` : (entry.label || entry.node_id),
+                displayLabel: eIdx !== -1 ? `S_{${eIdx + 1}}` : (entry.label || entry.node_id),
+                words: entry.words || []
+            };
+        }
+    }
+    return map;
+}
+
+function buildNodeFromLogEntry(entry) {
+    let wkey = canonical_words(entry.words || []).join(',');
+    let eIdx = lastComputedE.findIndex(s => canonical_words(s).join(',') === wkey);
+    let originType = entry.type === 'Initial Block' ? 'initial' : (entry.type === 'Concatenation' ? 'concatenation' : 'replacement');
+    return {
+        id: entry.node_id || 'log_entry',
+        origin_type: originType,
+        set_type: entry.survived ? `${entry.type} (Minimal)` : `Absorbed Candidate (${entry.type})`,
+        display_label: eIdx !== -1 ? `S_{${eIdx + 1}}` : (entry.label || 'Candidate'),
+        origin_label: entry.label || '',
+        survived: !!entry.survived,
+        absorbed_by: entry.absorbed_by || '\\mathbb{E}',
+        words: entry.words || [],
+        step_k: entry.step_k || 1,
+        base_parent_id: entry.base_parent_id || (entry.parent_ids && entry.parent_ids[0]) || null,
+        replacer_parent_ids: entry.replacer_parent_ids || [],
+        parent_ids: entry.parent_ids || []
+    };
+}
+
+function renderBaseWordHighlighted(baseWord, replacedOneNums) {
+    let repSet = new Set(replacedOneNums);
+    let oneCounter = 0;
+    let out = '';
+    for (let ch of baseWord) {
+        if (ch === '1') {
+            oneCounter++;
+            if (repSet.has(oneCounter)) {
+                out += `<span class="deriv-base-one-rep" title="1 #${oneCounter} replaced">1</span>`;
+            } else {
+                out += '1';
+            }
+        } else {
+            out += ch;
+        }
+    }
+    return `<span class="deriv-base-chip">${out}</span>`;
+}
+
+function renderReplacementDerivationBlock(baseSet, replacerSets, targetWords, headerLatex) {
+    // Include replacerSets first, plus baseSet as fallback for self-replacement
+    let sources = [...replacerSets];
+    if (baseSet && !sources.some(s => s.id === baseSet.id)) {
+        sources.push(baseSet);
+    }
+
+    let rowsHtml = targetWords.map(w => {
+        let deriv = null;
+        if (baseSet && baseSet.words) {
+            // Prefer exact unchanged match first
+            if (baseSet.words.includes(w)) {
+                deriv = find_word_replacement_derivation(w, w, sources);
+            } else {
+                for (let alpha of baseSet.words) {
+                    deriv = find_word_replacement_derivation(alpha, w, sources);
+                    if (deriv) break;
+                }
+            }
+        }
+        if (!deriv) {
+            return `<div class="deriv-item"><div class="deriv-word-row"><span class="deriv-result-chip">${w}</span></div></div>`;
+        }
+        if (deriv.unchanged) {
+            return `<div class="deriv-item">
+                <div class="deriv-word-row">
+                    <span class="deriv-base-chip">${deriv.baseWord}</span>
+                    <span>→</span>
+                    <span class="deriv-result-chip">${w}</span>
+                </div>
+                <div class="deriv-note">Kept unchanged from \\(${baseSet.label}\\) (no \\(1\\) replaced).</div>
+            </div>`;
+        }
+        let segsHtml = deriv.segments.map(seg => {
+            if (seg.type === 'keep') return `<span class="deriv-seg-keep">${seg.text}</span>`;
+            return `<span class="deriv-seg-rep" title="Replaced 1 #${seg.oneNum} using ${seg.sourceLabel}">(${seg.text})</span>`;
+        }).join('<span>+</span>');
+        let repDesc = deriv.replacedOnes.map(r => `position #${r.oneNum} of \\(1\\) → <code>${r.word}</code> (from \\(${r.sourceLabel}\\))`).join('; ');
+        return `<div class="deriv-item">
+            <div class="deriv-word-row">
+                ${renderBaseWordHighlighted(deriv.baseWord, deriv.replacedOnes.map(r => r.oneNum))}
+                <span>→</span>
+                ${segsHtml}
+                <span>=</span>
+                <span class="deriv-result-chip">${w}</span>
+            </div>
+            <div class="deriv-note">From \\(${baseSet.label}\\): replaced ${repDesc}.</div>
+        </div>`;
+    }).join('');
+
+    return `
+        <div style="margin-bottom:10px;">
+            <div style="font-size:0.84rem; font-weight:700; margin-bottom:6px; color:var(--text-secondary);">${headerLatex}</div>
+            ${rowsHtml}
+        </div>
+    `;
+}
+
+function renderWitnessGridHtml(alpha, beta, tuple) {
+    let n = beta.length;
+    let idxCells = '';
+    let uCells = '';
+    let relCells = '';
+    let bCells = '';
+    for (let i = 0; i < n; i++) {
+        let u = tuple[i];
+        let b = beta[i];
+        let cls = u === 'ε' ? 'wg-eps' : (u === b ? 'wg-eq' : 'wg-prom');
+        let rel = u === b ? '=' : '<';
+        idxCells += `<th>${i + 1}</th>`;
+        uCells += `<td class="${cls}">${u === 'ε' ? '&varepsilon;' : u}</td>`;
+        relCells += `<td class="wg-rel">${rel}</td>`;
+        bCells += `<td>${b}</td>`;
+    }
+    return `
+        <div class="witness-grid-wrap">
+            <table class="witness-grid">
+                <thead><tr><th class="wg-row-label">Pos</th>${idxCells}</tr></thead>
+                <tbody>
+                    <tr><td class="wg-row-label">\\(\\mathbf{u} \\in \\mathsf{U}(\\alpha)\\)</td>${uCells}</tr>
+                    <tr><td class="wg-row-label">\\(\\le_{\\mathsf{C}}\\)</td>${relCells}</tr>
+                    <tr><td class="wg-row-label">\\(\\mathbf{c}_{\\beta}\\)</td>${bCells}</tr>
+                </tbody>
+            </table>
+        </div>
+    `;
+}
+
+function openProofDetailModal(node) {
+    let modal = document.getElementById('proof-detail-modal');
+    let kickerEl = document.getElementById('proof-modal-kicker');
+    let titleEl = document.getElementById('proof-modal-title');
+    let subEl = document.getElementById('proof-modal-subtitle');
+    let bodyEl = document.getElementById('proof-modal-body');
+    if (!modal || !bodyEl || !node) return;
+
+    let knownById = getAllKnownSetsById();
+    let targetWords = canonical_words(node.words || []);
+    let targetKey = targetWords.join(',');
+
+    kickerEl.textContent = node.set_type || 'Stabilizer Set Detail';
+    titleEl.innerHTML = `\\(${node.display_label}\\)`;
+    let statusChip = node.survived
+        ? `<span style="color:var(--success);font-weight:700;">✅ Minimal in \\(\\mathbb{E}(\\mathcal{P})\\)</span>`
+        : `<span style="color:var(--error);font-weight:700;">❌ Absorbed by \\(${node.absorbed_by || '\\mathbb{E}'}\\)</span>`;
+    subEl.innerHTML = `Origin: \\(${node.origin_label || 'Initial Block'}\\) · Step \\(k = ${node.step_k || 1}\\) · ${statusChip}`;
+
+    let sections = [];
+
+    // Section 0: Verification-step context callout when node sits in step k = k* + 1
+    if (!node.survived && current_stabilizer_meta && current_stabilizer_meta.terminated &&
+        node.step_k === current_stabilizer_meta.k_star + 1) {
+        let ks = current_stabilizer_meta.k_star;
+        sections.push(`
+            <div class="proof-verify-callout">
+                <strong>ℹ️ Why does Step \\(k = ${node.step_k}\\) appear when termination is certified at \\(k^* = ${ks}\\)?</strong><br>
+                Because Step \\(${ks}\\) added at least one new minimal set, the algorithm must execute one verification pass at Step \\(k = k^* + 1 = ${node.step_k}\\) over \\(\\operatorname{RepSet}(A, \\mathbb{E}_{${ks}})\\) to prove that <strong>0 new minimal sets escape</strong>. Every candidate in Step ${node.step_k} (including this one) was absorbed by \\(\\mathbb{E}_{${ks}}\\), which certifies termination at \\(k^* = ${ks}\\).
+            </div>
+        `);
+    }
+
+    // Section 1: Word-by-Word Derivation
+    let derivHtml = '';
+    if (node.origin_type === 'initial') {
+        derivHtml = targetWords.map(w => {
+            let zbOk = (targetWords.length === 1) || (w[0] === '0' && w[w.length - 1] === '0');
+            return `<div class="deriv-item">
+                <div class="deriv-word-row">
+                    <span class="deriv-result-chip">${w}</span>
+                    <span style="font-family:inherit;font-size:0.82rem;color:var(--text-secondary);">\\(\\operatorname{lm} = ${w[0]},\\; \\operatorname{rm} = ${w[w.length - 1]}\\) · ${zbOk ? '<span style="color:var(--success);font-weight:700;">✔ Zero-bordered OK</span>' : '<span style="color:var(--error);font-weight:700;">✖ Non-zero border</span>'}</span>
+                </div>
+            </div>`;
+        }).join('');
+    } else if (node.origin_type === 'concatenation') {
+        let leftSet = knownById[node.base_parent_id];
+        let rightId = (node.replacer_parent_ids && node.replacer_parent_ids[0]) || (node.parent_ids && node.parent_ids[1]);
+        let rightSet = knownById[rightId];
+        derivHtml = targetWords.map(w => {
+            let foundPair = null;
+            if (leftSet && rightSet) {
+                for (let u of leftSet.words) {
+                    for (let v of rightSet.words) {
+                        if (u + v === w) { foundPair = [u, v]; break; }
+                    }
+                    if (foundPair) break;
+                }
+            }
+            if (foundPair) {
+                return `<div class="deriv-item">
+                    <div class="deriv-word-row">
+                        <span class="deriv-seg-left">${foundPair[0]}</span>
+                        <span>·</span>
+                        <span class="deriv-seg-right">${foundPair[1]}</span>
+                        <span>=</span>
+                        <span class="deriv-result-chip">${w}</span>
+                    </div>
+                    <div class="deriv-note">Concatenated \\(${foundPair[0]} \\in ${leftSet.label}\\) with \\(${foundPair[1]} \\in ${rightSet.label}\\).</div>
+                </div>`;
+            }
+            return `<div class="deriv-item"><div class="deriv-word-row"><span class="deriv-result-chip">${w}</span></div></div>`;
+        }).join('');
+    } else {
+        // Replacement derivation (primary origin + any distinct alternative origin from checked log)
+        let baseSet = knownById[node.base_parent_id];
+        let replSets = (node.replacer_parent_ids || []).map(id => knownById[id]).filter(Boolean);
+        let replLabelStr = replSets.length > 0 ? replSets.map(s => s.label).join(', ') : (baseSet ? baseSet.label : '');
+        let primaryHeader = baseSet
+            ? `Primary derivation via \\(\\operatorname{RepSet}(${baseSet.label}, \\{${replLabelStr}\\})\\) (Step \\(k = ${node.step_k}\\)):`
+            : `Derivation via \\(${node.origin_label}\\):`;
+        derivHtml += renderReplacementDerivationBlock(baseSet, replSets, targetWords, primaryHeader);
+
+        // Check for alternative distinct derivations producing the exact same word set in lastCheckedLog
+        let seenDerivSig = new Set([`${node.base_parent_id || ''}|${(node.replacer_parent_ids || []).join(',')}`]);
+        let altCount = 0;
+        for (let entry of lastCheckedLog) {
+            if (altCount >= 2) break;
+            if (entry.type !== 'Replacement') continue;
+            if (canonical_words(entry.words || []).join(',') !== targetKey) continue;
+            let sig = `${entry.base_parent_id || ''}|${(entry.replacer_parent_ids || []).join(',')}`;
+            if (seenDerivSig.has(sig)) continue;
+            seenDerivSig.add(sig);
+            let altBase = knownById[entry.base_parent_id];
+            let altRepls = (entry.replacer_parent_ids || []).map(id => knownById[id]).filter(Boolean);
+            if (!altBase) continue;
+            altCount++;
+            let altReplStr = altRepls.length > 0 ? altRepls.map(s => s.label).join(', ') : altBase.label;
+            let altHeader = `Alternative derivation also generating the exact same set via \\(\\operatorname{RepSet}(${altBase.label}, \\{${altReplStr}\\})\\) (Step \\(k = ${entry.step_k}\\)):`;
+            derivHtml += renderReplacementDerivationBlock(altBase, altRepls, targetWords, altHeader);
+        }
+    }
+
+    sections.push(`
+        <div class="proof-section">
+            <h4 class="proof-section-title">🧩 1. Word-by-Word Derivation</h4>
+            ${derivHtml}
+        </div>
+    `);
+
+    // Section 2: Exact Reduction Witness Proof (every S_j in E that reduces this node)
+    let reducers = [];
+    let nonReducers = [];
+    for (let idx = 0; idx < lastComputedE.length; idx++) {
+        let s = lastComputedE[idx];
+        let sWords = canonical_words(s);
+        if (sWords.join(',') === targetKey) continue;
+        let sLabel = s.origin_type === 'initial' ? `${s.origin_label} \\equiv S_{${idx + 1}}` : `S_{${idx + 1}}`;
+        let sShort = s.origin_type === 'initial' ? s.origin_label : `S_{${idx + 1}}`;
+        if (set_ll(sWords, targetWords)) {
+            reducers.push({ idx, label: sLabel, shortLabel: sShort, words: sWords });
+        } else {
+            nonReducers.push({ idx, label: sLabel, shortLabel: sShort, words: sWords });
+        }
+    }
+
+    if (reducers.length > 0) {
+        let witnessCardsHtml = reducers.map(red => {
+            let pairsHtml = red.words.map(alpha => {
+                // Pick best beta in targetWords: exact match first, else shortest reducible word
+                let chosenBeta = targetWords.includes(alpha)
+                    ? alpha
+                    : targetWords.filter(b => is_reduction(alpha, b)).sort((a, b) => a.length - b.length)[0];
+                let wit = find_reduction_witness(alpha, chosenBeta);
+                let gridHtml = wit.ok ? renderWitnessGridHtml(alpha, chosenBeta, wit.tuple) : '';
+                let tupleLatex = wit.ok ? `(${wit.tuple.map(c => c === 'ε' ? '\\varepsilon' : c).join(', ')})` : '';
+                let exactTag = alpha === chosenBeta ? ' <span style="color:var(--success);font-weight:600;">(identical)</span>' : '';
+                return `
+                    <div class="witness-pair">
+                        <div class="witness-pair-label">
+                            • For \\(\\alpha = \\texttt{${alpha}} \\in ${red.shortLabel}\\), choose \\(\\beta = \\texttt{${chosenBeta}}\\) in this set${exactTag}:
+                            <span style="color:var(--text-secondary);">\\(\\mathbf{u} = ${tupleLatex} \\le_{\\mathsf{C}} \\mathbf{c}_{\\beta}\\)</span>
+                        </div>
+                        ${gridHtml}
+                    </div>
+                `;
+            }).join('');
+
+            return `
+                <div class="witness-card">
+                    <div class="witness-header">
+                        <span style="color:var(--success);">✔ Proof that \\(${red.label} \\ll ${node.display_label}\\):</span>
+                        <span style="font-weight:400;font-size:0.8rem;color:var(--text-secondary);">every \\(\\alpha \\in ${red.shortLabel}\\) has some \\(\\beta\\) here with \\(\\alpha \\le \\beta\\)</span>
+                    </div>
+                    ${pairsHtml}
+                </div>
+            `;
+        }).join('');
+
+        sections.push(`
+            <div class="proof-section">
+                <h4 class="proof-section-title">📐 2. Exact Reduction Witness Proof (\\(\\mathbf{u} \\le_{\\mathsf{C}} \\mathbf{c}_\\beta\\))</h4>
+                ${witnessCardsHtml}
+            </div>
+        `);
+    } else {
+        sections.push(`
+            <div class="proof-section">
+                <h4 class="proof-section-title">🏆 2. Minimality Certification</h4>
+                <div class="deriv-item" style="font-size:0.86rem;line-height:1.55;">
+                    No other set in \\(\\mathbb{E}(\\mathcal{P})\\) reduces this set under \\(\\ll\\), so it survives as a <strong>minimal element of \\(\\mathbb{E}(\\mathcal{P})\\)</strong>.
+                </div>
+            </div>
+        `);
+    }
+
+    // Section 3: Why other minimal sets in E do NOT reduce this node
+    if (nonReducers.length > 0) {
+        let nonRedHtml = nonReducers.map(nr => {
+            let obstructingWords = nr.words.filter(alpha => !targetWords.some(beta => is_reduction(alpha, beta)));
+            let details = obstructingWords.slice(0, 2).map(alpha => {
+                let perBeta = targetWords.slice(0, 3).map(beta => {
+                    let reason = explain_non_reduction(alpha, beta);
+                    return `<li>vs. <code>${beta}</code>: ${reason}</li>`;
+                }).join('');
+                let moreNote = targetWords.length > 3 ? `<li>…and ${targetWords.length - 3} more word(s) in this set also fail to reduce <code>${alpha}</code>.</li>` : '';
+                return `<div style="margin-top:4px;">Word <code>${alpha}</code> \\(\\in ${nr.shortLabel}\\) cannot be reduced by any word here:<ul class="nonred-reason-list">${perBeta}${moreNote}</ul></div>`;
+            }).join('');
+            return `
+                <div class="nonred-item">
+                    <div><strong>\\(${nr.label} \\not\\ll ${node.display_label}\\)</strong></div>
+                    ${details}
+                </div>
+            `;
+        }).join('');
+
+        sections.push(`
+            <div class="proof-section">
+                <h4 class="proof-section-title">🚫 3. Why Other Minimal Sets Do NOT Reduce This Set</h4>
+                ${nonRedHtml}
+            </div>
+        `);
+    }
+
+    bodyEl.innerHTML = sections.join('');
+    modal.classList.remove('hidden');
+    safeTypeset([modal]);
+}
+
+function closeProofDetailModal() {
+    let modal = document.getElementById('proof-detail-modal');
+    if (modal) modal.classList.add('hidden');
 }
 
 function renderInteractiveDiagram(mode) {
@@ -2693,9 +3288,24 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     if (btnExitFull) btnExitFull.addEventListener('click', () => setFullscreen(false));
 
+    let btnCloseModal = document.getElementById('btn-close-proof-modal');
+    let proofModalEl = document.getElementById('proof-detail-modal');
+    if (btnCloseModal) btnCloseModal.addEventListener('click', closeProofDetailModal);
+    if (proofModalEl) {
+        proofModalEl.addEventListener('click', (e) => {
+            if (e.target === proofModalEl) closeProofDetailModal();
+        });
+    }
+
     document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && gridContainer && gridContainer.classList.contains('fullscreen')) {
-            setFullscreen(false);
+        if (e.key === 'Escape') {
+            if (proofModalEl && !proofModalEl.classList.contains('hidden')) {
+                closeProofDetailModal();
+                return;
+            }
+            if (gridContainer && gridContainer.classList.contains('fullscreen')) {
+                setFullscreen(false);
+            }
         }
     });
 
