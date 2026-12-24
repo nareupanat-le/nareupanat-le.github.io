@@ -3,11 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Admissible Partition Ideal Calculator & Hunter | Algebraic Theory of Partition Ideal Elements</title>
+    <title>Partition Ideal Generator &amp; Semigroups Explorer | Partition Ideal Theory</title>
     <link rel="stylesheet" href="/assets/style.css">
     <link rel="stylesheet" href="style.css">
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
-    <script src="https://unpkg.com/vis-network/standalone/umd/vis-network.min.js"></script>
     
     <script>
     window.MathJax = {
@@ -36,14 +35,14 @@
         <header class="app-hero-header">
             <div class="glow-orb"></div>
             <h1>Partition Ideal Theory &amp; Semigroups Explorer</h1>
-            <p>Interactive mathematical research suite for Admissible Partition Ideals, WQO Stabilizer Families, and \(le\)-/\(poe\)-semigroup structures.</p>
+            <p>Interactive workspace for Zero-Bordered Ideal Assignment Sets, WQO Stabilizer Families, Termination Analysis, and \(le\)-/\(poe\)-semigroup structures.</p>
         </header>
 
         <!-- Main Portal Navigation Tabs -->
         <div class="portal-nav-bar">
             <button id="tab-btn-hunter" class="portal-nav-tab active" type="button">
                 <span>📘</span>
-                <span>Admissible Ideal Hunter &amp; WQO Generator</span>
+                <span>Zero-Bordered Ideal &amp; Stabilizer Calculator</span>
             </button>
             <button id="tab-btn-explorer" class="portal-nav-tab" type="button">
                 <span>🔬</span>
@@ -52,52 +51,56 @@
             </button>
         </div>
 
-        <!-- TAB 1: ADMISSIBLE PARTITION IDEAL HUNTER (100% ORIGINAL TOOL) -->
+        <!-- TAB 1: ZERO-BORDERED PARTITION IDEAL & STABILIZER CALCULATOR -->
         <div id="portal-pane-hunter" class="portal-pane active">
         <section class="card glass-panel">
-            <h2>1. Select Preset or Hunt Partition Ideal Assignment \(\mathcal{P}\)</h2>
+            <h2>1. Configure Partition Ideal Assignment \(\mathcal{P}\)</h2>
             
             <div class="presets-container">
-                <span class="preset-label">📘 Monograph Presets:</span>
-                <button id="btn-preset-ex1" class="btn-preset">📘 [2 Blocks]</button>
-                <button id="btn-preset-ex2" class="btn-preset">📘 [3 Blocks]</button>
-                <button id="btn-preset-ex5414" class="btn-preset">📘 [Ex. 5.4.14]</button>
-                <button id="btn-preset-quasi" class="btn-preset">📘 Quasi-ideal</button>
-                <button id="btn-preset-twosided" class="btn-preset">📘 Two-sided Ideal</button>
+                <span class="preset-label">📘 Presets:</span>
+                <button id="btn-preset-twosided" class="btn-preset" type="button">Two-sided Ideal</button>
+                <button id="btn-preset-quasi" class="btn-preset" type="button">Quasi-ideal</button>
+                <button id="btn-preset-ex1" class="btn-preset" type="button">Zero-Bordered (2 Blocks)</button>
+                <button id="btn-preset-ex2" class="btn-preset" type="button">Zero-Bordered (3 Blocks)</button>
+                <button id="btn-preset-rich3" class="btn-preset" type="button">Multi-Step Expansion</button>
+                <button id="btn-preset-nonzb" class="btn-preset" type="button" style="border-color: rgba(185, 28, 28, 0.35); color: var(--error);">Non-Zero-Bordered</button>
             </div>
             
             <div class="presets-container" style="margin-top: 10px;">
-                <span class="preset-label" style="color: var(--accent-cyan);">🎯 Admissible Hunters:</span>
-                <button id="btn-hunt-adm-2" class="btn-preset" style="border-color: var(--accent-purple); color: var(--accent-purple);">🎯 Hunt Admissible (2 Blocks)</button>
-                <button id="btn-hunt-adm-3" class="btn-preset" style="border-color: var(--accent-purple); color: var(--accent-purple);">🎯 Hunt Admissible (3 Blocks)</button>
-                <button id="btn-hunt-adm-4" class="btn-preset" style="border-color: var(--accent-purple); color: var(--accent-purple);">🎯 Hunt Admissible (4 Blocks)</button>
-                <button id="btn-hunt-rich-adm" class="btn-preset" style="border-color: var(--accent-pink); color: var(--accent-pink);">🌟 Hunt Rich Non-Singleton</button>
-                <button id="btn-random-antichain" class="btn-preset" style="border-color: var(--glass-border);">🎲 Random Antichain</button>
+                <span class="preset-label" style="color: var(--accent-cyan);">🎯 Zero-Bordered Hunters:</span>
+                <button id="btn-hunt-zb-2" class="btn-preset" type="button" style="border-color: var(--accent-purple); color: var(--accent-purple);">🎯 Hunt 2 Blocks</button>
+                <button id="btn-hunt-zb-3" class="btn-preset" type="button" style="border-color: var(--accent-purple); color: var(--accent-purple);">🎯 Hunt 3 Blocks</button>
+                <button id="btn-hunt-zb-4" class="btn-preset" type="button" style="border-color: var(--accent-purple); color: var(--accent-purple);">🎯 Hunt 4 Blocks</button>
+                <button id="btn-hunt-rich-zb" class="btn-preset" type="button" style="border-color: var(--accent-pink); color: var(--accent-pink);">🌟 Hunt Rich Non-Singleton</button>
+                <button id="btn-random-antichain" class="btn-preset" type="button" style="border-color: var(--glass-border);">🎲 Random Antichain</button>
             </div>
 
             <div id="blocks-container" class="blocks-container" style="margin-top: 16px;">
                 <!-- Dynamic block inputs go here -->
             </div>
+            <div class="keyboard-hint">
+                💡 <strong>Shortcuts:</strong> Press <kbd>Tab</kbd> / <kbd>Shift+Tab</kbd> to move directly between blocks, and press <kbd>Enter</kbd> to compute immediately. Words inside a block are comma-separated (e.g. <code>0100, 0010</code>).
+            </div>
 
             <div class="block-actions">
-                <button id="btn-add-block" class="btn btn-secondary">+ Add Block \(\Gamma_i\)</button>
-                <button id="btn-compute" class="btn btn-primary">🔍 Verify Admissibility &amp; Compute Generator Formula</button>
+                <button id="btn-add-block" class="btn btn-secondary" type="button">+ Add Block \(\Gamma_i\)</button>
+                <button id="btn-compute" class="btn btn-primary" type="button">🔍 Compute Stabilizer Family &amp; Generator Formula</button>
             </div>
             <div id="error-msg" class="error-msg"></div>
         </section>
 
         <section id="results" class="results-container hidden">
-            <!-- Admissibility Status Banner -->
+            <!-- Zero-Bordered & Generator Scope Status Banner -->
             <div id="admissible-banner-card" class="admissible-banner-card">
                 <div class="admissible-banner-header">
                     <div style="display: flex; align-items: center; gap: 12px;">
-                        <span id="admissible-banner-icon" style="font-size: 2.2rem;">🌟</span>
+                        <span id="admissible-banner-icon" style="font-size: 2.1rem;">🌟</span>
                         <div>
-                            <h3 id="admissible-banner-title" class="admissible-title">Admissible Partition Ideal Assignment Verification</h3>
+                            <h3 id="admissible-banner-title" class="admissible-title">Zero-Bordered Ideal Assignment Verification</h3>
                             <p id="admissible-banner-desc" style="color: var(--text-secondary); margin: 4px 0 0 0; font-size: 0.95rem;"></p>
                         </div>
                     </div>
-                    <span id="admissible-banner-badge" class="badge-status">Definition 5.4.7</span>
+                    <span id="admissible-banner-badge" class="badge-status">Zero-Bordered Check</span>
                 </div>
             </div>
 
@@ -107,16 +110,16 @@
                     <div style="display: flex; align-items: center; gap: 12px;">
                         <span id="rare-radar-icon" style="font-size: 2rem;">🏆</span>
                         <div>
-                            <h3 id="rare-radar-title" style="color: var(--accent-pink); margin: 0; font-size: 1.2rem;">Rare Mathematical Phenomenon Detected!</h3>
+                            <h3 id="rare-radar-title" style="color: var(--accent-pink); margin: 0; font-size: 1.2rem;">Interesting Stabilizer Expansion Detected</h3>
                             <p id="rare-radar-text" style="color: var(--text-secondary); margin: 4px 0 0 0; font-size: 0.95rem;"></p>
                         </div>
                     </div>
-                    <span id="rare-radar-badge" style="background: rgba(122,92,58,0.1); border: 1px solid var(--accent-pink); color: var(--accent-pink); padding: 4px 12px; border-radius: 20px; font-weight: bold; font-size: 0.85rem;">WQO Research Radar</span>
+                    <span id="rare-radar-badge" style="background: rgba(122,92,58,0.1); border: 1px solid var(--accent-pink); color: var(--accent-pink); padding: 4px 12px; border-radius: 20px; font-weight: bold; font-size: 0.85rem;">WQO Radar</span>
                 </div>
             </div>
 
             <div style="display: flex; justify-content: flex-end; margin-bottom: 16px;">
-                <button id="btn-export-latex" class="btn btn-secondary" style="background: linear-gradient(135deg, rgba(122,92,58,0.1), rgba(122,92,58,0.1)); border: 1px solid rgba(122,92,58,0.2); color: var(--text-primary); font-weight: 600;">📄 One-Click Copy LaTeX for Paper</button>
+                <button id="btn-export-latex" class="btn btn-secondary" type="button" style="flex: 0 0 auto; background: var(--bg-secondary); border: 1px solid rgba(122,92,58,0.3); color: var(--text-primary); font-weight: 600;">📄 Copy Full LaTeX Summary</button>
             </div>
 
             <div class="card glass-panel result-card">
@@ -127,57 +130,73 @@
                 <div id="result-summary" class="math-content"></div>
             </div>
 
-            <!-- STEP 2: PAIRWISE ADMISSIBILITY VERIFICATION TABLE -->
+            <!-- STEP 2: BLOCK-BY-BLOCK ZERO-BORDERED VERIFICATION -->
             <div class="card glass-panel result-card">
                 <div class="step-header">
                     <span class="step-num">Step 2</span>
-                    <h3>Admissibility Verification Matrix (Definition 5.4.7)</h3>
+                    <h3>Zero-Bordered Structure Check</h3>
                 </div>
                 <p class="desc-text">
-                    According to Definition 5.4.7, \(\mathcal{P}\) is an admissible partition ideal assignment if and only if every distinct index pair \(i \neq j\) satisfies both the <strong>Concatenation Condition (Condition 1)</strong> and the <strong>Set Replacement Condition (Condition 2)</strong>:
+                    An ideal assignment set \(\mathcal{P}\) is <strong>zero-bordered</strong> if every non-singleton block \(\Gamma \in \mathcal{P}\) (\(|\Gamma| \ge 2\)) consists solely of words beginning and ending with \(0\), i.e. \(\operatorname{lm}(\alpha) = 0 = \operatorname{rm}(\alpha)\). Singleton blocks (\(|\Gamma| = 1\)) have no border restriction.
                 </p>
                 <div id="result-admissibility" class="math-content">
-                    <!-- Pairwise Table Mounts Here -->
+                    <!-- Block-by-block Zero-Bordered Table Mounts Here -->
                 </div>
             </div>
 
+            <!-- STEP 3: STABILIZER TERMINATION, FAMILY E(P) & CLEAN SVG DIAGRAM -->
             <div class="card glass-panel result-card">
                 <div class="step-header">
                     <span class="step-num">Step 3</span>
-                    <h3>WQO Stabilizer Family \(\mathbb{E} = \min_{\ll} \mathcal{R}(\mathcal{P})\)</h3>
+                    <h3>Stabilizer Family \(\mathbb{E}(\mathcal{P}) = \min_{\ll} \mathcal{R}(\mathcal{P})\) &amp; Termination Analysis</h3>
                 </div>
-                <p class="desc-text">By Higman's Lemma, the set of full words under the reduction preorder \(\le\) forms a well-quasi-ordering (WQO). Iterated set replacements and concatenations filtered by the set reduction preorder \(\ll\) stabilize in finite steps to the minimal stabilizer family:</p>
+                <p class="desc-text">
+                    Because full words under reduction \(\le\) form a well-quasi-ordering (WQO), iterated block concatenations and set replacements filtered by \(\min_{\ll}\) stabilize in finitely many steps. Termination is certified at step \(k^*\) once every set in \(\operatorname{RepSet}(A, \mathbb{E}_{k^*})\) (for all \(A \in \mathbb{E}_{k^*}\)) is reduced by some set already in \(\mathbb{E}_{k^*}\).
+                </p>
+
+                <!-- Stabilizer Termination Certificate & Timeline -->
+                <div id="result-termination" class="termination-panel"></div>
+
+                <h4 style="margin: 20px 0 10px 0; font-size: 1.05rem; color: var(--text-primary);">Minimal Stabilizer Elements \(\mathbb{E}(\mathcal{P})\)</h4>
                 <div id="result-stabilizer" class="math-content"></div>
-                <div style="margin-top: 20px; border-top: 1px dashed var(--glass-border); padding-top: 16px;">
-                    <button id="btn-toggle-filter-log" class="btn btn-secondary" style="background: rgba(122,92,58,0.05); border: 1px solid rgba(122,92,58,0.2); color: var(--accent-blue); font-size: 0.9rem; padding: 6px 12px; border-radius: 8px; cursor: pointer;">🔍 Inspect WQO Minimality Filter Log (\(\min_{\ll}\) Filter Log)</button>
-                    <div id="filter-log-container" class="hidden" style="margin-top: 12px; background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: 12px; padding: 16px; overflow-x: auto; max-height: 400px; font-size: 0.85rem; line-height: 1.6;"></div>
+
+                <div style="margin-top: 18px; border-top: 1px dashed var(--glass-border); padding-top: 14px;">
+                    <button id="btn-toggle-filter-log" class="btn btn-secondary" type="button" style="flex: 0 0 auto; background: rgba(122,92,58,0.05); border: 1px solid rgba(122,92,58,0.22); color: var(--accent-blue); font-size: 0.9rem; padding: 6px 14px; border-radius: 8px; cursor: pointer;">🔍 Inspect Candidate Filter Log (\(\min_{\ll}\))</button>
+                    <div id="filter-log-container" class="hidden" style="margin-top: 12px; background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: 12px; padding: 14px; overflow-x: auto; max-height: 380px; font-size: 0.85rem; line-height: 1.6;"></div>
                 </div>
-                <div style="margin-top: 24px; border-top: 1px dashed var(--glass-border); padding-top: 16px;">
-                    <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 12px;">
+
+                <!-- Interactive SVG Hasse & Layered Lineage Diagram -->
+                <div style="margin-top: 24px; border-top: 1px dashed var(--glass-border); padding-top: 18px;">
+                    <div class="diagram-toolbar">
                         <h4 style="margin: 0; color: var(--text-primary); font-size: 1.1rem; display: flex; align-items: center; gap: 8px;">
-                            🌌 Interactive WQO Hasse Diagram &amp; Lineage Network
+                            📐 Interactive Reduction Hasse Diagram &amp; Step Lineage
                         </h4>
-                        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-                            <button id="btn-graph-lineage" class="btn btn-secondary" style="padding: 6px 14px; font-size: 0.85rem; border-radius: 8px; background: rgba(122,92,58,0.1); border: 1px solid var(--accent-purple); color: var(--text-primary); box-shadow: 0 0 10px rgba(0,0,0,0.05);">🧬 Lineage Evolution</button>
-                            <button id="btn-graph-wqo" class="btn btn-secondary" style="padding: 6px 14px; font-size: 0.85rem; border-radius: 8px; background: var(--glass-border); border: 1px solid var(--glass-border); color: var(--text-secondary);">⚡ WQO Reduction Order (&lt;&lt;)</button>
-                            <button id="btn-graph-absorbed" class="btn btn-secondary" style="padding: 6px 14px; font-size: 0.85rem; border-radius: 8px; background: var(--glass-border); border: 1px solid var(--glass-border); color: var(--text-secondary);" title="Toggle visibility of non-minimal absorbed sets">👻 Show Absorbed Sets</button>
-                            <button id="btn-graph-fit" class="btn btn-secondary" style="padding: 6px 12px; font-size: 0.85rem; border-radius: 8px;" title="Reset Zoom and Center Graph">🎯 Center</button>
-                            <button id="btn-graph-fullscreen" class="btn btn-secondary" style="padding: 6px 14px; font-size: 0.85rem; border-radius: 8px; background: rgba(122,92,58,0.1); border: 1px solid rgba(122,92,58,0.2); color: var(--accent-blue); font-weight: 600; box-shadow: 0 0 10px rgba(0,0,0,0.05);" title="Expand Canvas to Fullscreen">⛶ Fullscreen Canvas</button>
+                        <div class="diagram-btn-group">
+                            <button id="btn-graph-wqo" class="diagram-btn active-mode" type="button" title="Bottom-up Hasse diagram of the reduction preorder << (minimal sets at bottom)">📐 Hasse Diagram (\(\ll\))</button>
+                            <button id="btn-graph-lineage" class="diagram-btn" type="button" title="Layered evolution by step k = 1, 2, ..., k*">🧬 Step Lineage</button>
+                            <button id="btn-graph-replacers" class="diagram-btn hidden" type="button" title="Toggle secondary replacer block arrows in Step Lineage mode">🔗 Show Replacers</button>
+                            <button id="btn-graph-absorbed" class="diagram-btn" type="button" title="Toggle visibility of absorbed non-minimal candidate sets">👻 Absorbed Sets</button>
+                            <button id="btn-graph-fit" class="diagram-btn" type="button" title="Reset zoom and center diagram">🎯 Reset View</button>
+                            <button id="btn-graph-fullscreen" class="diagram-btn" type="button" title="Expand diagram to fullscreen">⛶ Fullscreen</button>
                         </div>
                     </div>
-                    <p style="color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 12px; line-height: 1.5;">
-                        👉 <strong>Instructions:</strong> Click any node in the graph to inspect word elements, origins, and \(\ll\) relationships in the side panel. You can drag, zoom, pan, or click <strong>⛶ Fullscreen Canvas</strong>.
+
+                    <div id="diagram-legend-bar" class="diagram-legend-bar"></div>
+
+                    <p id="diagram-hint-text" style="color: var(--text-secondary); font-size: 0.85rem; margin: 0 0 10px 0; line-height: 1.5;">
+                        👉 Click any node to highlight its neighborhood and inspect its words, origin, and \(\ll\) reductions. Drag to pan, scroll to zoom.
                     </p>
+
                     <div class="graph-grid-container">
-                        <button id="btn-exit-fullscreen" class="hidden" style="display: none; position: absolute; top: 16px; right: 24px; z-index: 1000000; background: rgba(239, 68, 68, 0.9); border: 2px solid #fca5a5; color: white; padding: 8px 18px; border-radius: 30px; font-weight: bold; cursor: pointer; box-shadow: 0 4px 15px rgba(0,0,0,0.1); font-size: 0.9rem;">✖ Exit Fullscreen (ESC)</button>
-                        <div id="network-graph-container" style="height: 480px; background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: 12px; position: relative; overflow: hidden; box-shadow: inset 0 0 30px rgba(0,0,0,0.02);">
-                            <!-- vis-network canvas mounts here -->
+                        <button id="btn-exit-fullscreen" class="exit-fullscreen-btn hidden" type="button">✖ Exit Fullscreen (ESC)</button>
+                        <div id="network-graph-container" class="svg-diagram-stage">
+                            <!-- Clean interactive SVG diagram mounts here -->
                         </div>
-                        <div id="node-inspector-panel" style="background: var(--glass-bg); border: 1px solid rgba(122,92,58,0.2); border-radius: 12px; padding: 16px; height: 480px; overflow-y: auto; box-shadow: 0 4px 20px rgba(0,0,0,0.05); display: flex; flex-direction: column;">
+                        <div id="node-inspector-panel" class="node-inspector-panel">
                             <div style="text-align: center; color: var(--text-secondary); margin: auto;">
-                                <div style="font-size: 2.8rem; margin-bottom: 12px; opacity: 0.7;">👆</div>
-                                <h5 style="margin: 0 0 8px 0; color: var(--text-secondary); font-size: 1rem;">No Node Selected</h5>
-                                <p style="margin: 0; font-size: 0.85rem; line-height: 1.5;">Click a block or set in the graph to inspect its word elements, origin formula, and \(\ll\) reduction relationships.</p>
+                                <div style="font-size: 2.5rem; margin-bottom: 10px; opacity: 0.7;">👆</div>
+                                <h5 style="margin: 0 0 6px 0; color: var(--text-secondary); font-size: 1rem;">No Node Selected</h5>
+                                <p style="margin: 0; font-size: 0.85rem; line-height: 1.5;">Click any node in the diagram to inspect its words, origin, and reduction relations.</p>
                             </div>
                         </div>
                     </div>
@@ -190,16 +209,19 @@
                     <span class="step-num">Step 4</span>
                     <h3>Word Valuations &amp; Lattice Meets</h3>
                 </div>
-                <p class="desc-text">Evaluating word valuations \(\overline{\omega}(a)\) (mapping \(0 \mapsto e\), \(1 \mapsto a\)) and taking the lattice meet \(\bigwedge_{\omega \in S} \overline{\omega}(a)\) over each minimal set \(S \in \mathbb{E}\):</p>
+                <p class="desc-text">Evaluating word valuations \(\overline{\omega}(a)\) (mapping \(0 \mapsto e\), \(1 \mapsto a\)) and taking the meet \(\bigwedge_{\omega \in X} \overline{\omega}(a)\) over each minimal set \(X \in \mathbb{E}(\mathcal{P})\):</p>
                 <div id="result-valuations" class="math-content"></div>
             </div>
 
             <div class="card glass-panel result-card highlight-card">
-                <div class="step-header">
-                    <span class="step-num star">★</span>
-                    <h3>Theorem 5.4.13 Principal Generator Formula</h3>
+                <div class="step-header" style="justify-content: space-between; flex-wrap: wrap;">
+                    <div style="display: flex; align-items: center; gap: 0.75rem;">
+                        <span class="step-num star">★</span>
+                        <h3 id="formula-card-title">Principal Partition Ideal Generator Formula</h3>
+                    </div>
+                    <button id="btn-copy-formula" class="diagram-btn" type="button" title="Copy generator formula as LaTeX">📋 Copy Formula LaTeX</button>
                 </div>
-                <p class="desc-text">Because \(\mathcal{P}\) satisfies all admissibility conditions, the supremum join over the stabilizer family valuations yields the exact algebraic generator formula for the principal partition ideal element \(\langle a \rangle_{\mathcal{P}}\):</p>
+                <p id="formula-scope-desc" class="desc-text"></p>
                 <div id="result-formula" class="math-formula-box"></div>
             </div>
         </section>
@@ -255,11 +277,11 @@
                             <h4>Dedicated Research Toolsets</h4>
                         </div>
                         <ul class="guide-list">
-                            <li>🎯 <strong>1. P-Ideals:</strong> Enter partition blocks (e.g. <code>01, 10</code>) to compute the admissible \(\mathcal{A}\)-ideal and the Theorem 5.4.13 principal generator \(\langle a \rangle_{\mathcal{P}}\).</li>
-                            <li>⚖️ <strong>2. P1 vs P2:</strong> Verify \(\mathcal{A}(P_1) \subseteq \mathcal{A}(P_2)\) for the active semigroup, or run a <strong>🚀 Batch Scan</strong> across the dataset to find counter-examples.</li>
-                            <li>🌟 <strong>3. P-Simple:</strong> Detect whether the semigroup has no non-trivial proper partition ideals (\(P\)-simple or \((P_1, P_2)\)-simple).</li>
-                            <li>⚡ <strong>4. R-Regularity (LE):</strong> Test \(e = \bigvee_{\omega \in R} \overline{\omega}(e)\) and scan the entire LE dataset for counter-examples (\(R_1 \not\subseteq R_2\)).</li>
-                            <li>🔗 <strong>5. X-Coincidence (POE):</strong> Verify whether \(X\)-walks force coincidence. Use <strong>🚀 Batch Scan</strong> to find all \(X\)-coincident structures across 12,305 configurations, and click <strong>📋 Copy Info</strong> to copy citations for your paper.</li>
+                            <li>🎯 <strong>1. P-Ideals:</strong> Enter partition blocks (e.g. <code>01, 10</code>) to compute all \(\mathcal{P}\)-ideal elements \(\mathcal{I}_{\mathcal{P}}(S)\) on the active \(le\)-semigroup.</li>
+                            <li>⚖️ <strong>2. P1 vs P2:</strong> Verify \(\mathcal{I}_{\mathcal{P}_1}(S) \subseteq \mathcal{I}_{\mathcal{P}_2}(S)\) for the active semigroup, or run a <strong>🚀 Batch Scan</strong> across the dataset to find counter-examples.</li>
+                            <li>🌟 <strong>3. P-Simple:</strong> Detect whether the semigroup has no proper \(\mathcal{P}\)-ideal elements (\(\mathcal{I}_{\mathcal{P}}(S) = \{e\}\)), or compare \(\mathcal{P}_1\)-simplicity vs \(\mathcal{P}_2\)-simplicity.</li>
+                            <li>⚡ <strong>4. R-Regularity (LE):</strong> Test whether every element \(a \in S\) satisfies \(a \le \overline{\alpha}(a)\) for all \(\alpha \in R\), and scan the dataset for counter-examples (\(R_1 \not\subseteq R_2\)).</li>
+                            <li>🔗 <strong>5. X-Coincidence (POE):</strong> Verify whether \(\mathcal{I}_\alpha(S) = \mathcal{I}_\beta(S)\) for all \(\alpha, \beta \in X\), and scan across finite \(poe\)-semigroups.</li>
                         </ul>
                     </div>
                 </div>
@@ -351,7 +373,10 @@
                             Levels = <span id="exp-levels">[]</span>
                         </div>
                     </div>
-                    <span id="exp-semigroup-badge" class="badge-status badge-admissible">LE | n=5</span>
+                    <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                        <span id="exp-semigroup-badge" class="badge-status badge-admissible">LE | n=5</span>
+                        <span id="exp-distributive-badge" class="badge-status" style="display: none;"></span>
+                    </div>
                 </div>
 
                 <div style="background: var(--bg-secondary); border: 1px solid var(--glass-border); padding: 10px 14px; border-radius: 10px; margin-bottom: 16px; font-size: 0.9rem;">

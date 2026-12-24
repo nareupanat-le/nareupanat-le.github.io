@@ -1,8 +1,12 @@
-// Mathematical Logic & Partition Ideal Generator Calculator
+// Mathematical Logic, Stabilizer Termination Engine & Pure SVG Diagrams
+// Partition Ideal Theory — Zero-Bordered Ideal Assignment Sets & WQO Stabilizer Families
 
-// 1. Core Reduction Relation (Higman's Lemma embedding with e restrictions)
-// Rule 1: First element cannot be epsilon (v_1 != e).
-// Rule 2: Epsilon cannot follow '1' (if v_i = 1, then v_{i+1} != e).
+// ==========================================
+// 1. Core Reduction Relation (<= on F and << on finite subsets)
+// ==========================================
+// Rule 1: First tuple element cannot be epsilon (u_1 != e).
+// Rule 2: Epsilon cannot follow '1' (if u_i = 1, then u_{i+1} != e).
+// Ordering on C = {e, 0, 1}: e <_C 0 <_C 1.
 let reduction_cache = new Map();
 
 function is_reduction(alpha, beta) {
@@ -16,75 +20,44 @@ function is_reduction(alpha, beta) {
         reduction_cache.set(cache_key, false);
         return false;
     }
-    
-    // Fast integer-indexed memo array instead of object/string keys
-    // Size: (m + 1) * (n + 1) * 3. Types: 0 = null/'e', 1 = '0', 2 = '1'
+
+    // Integer-indexed memo: (m + 1) * (n + 1) * 3. Types: 0 = null/'e', 1 = '0', 2 = '1'
     let memo = new Int8Array((m + 1) * (n + 1) * 3);
     memo.fill(-1);
-    
+
     function check(a_idx, b_idx, last_type) {
         let key = (a_idx * (n + 1) + b_idx) * 3 + last_type;
         if (memo[key] !== -1) return memo[key] === 1;
-        
+
         if (b_idx === n) {
             let res = (a_idx === m);
             memo[key] = res ? 1 : 0;
             return res;
         }
-        
+
         let res = false;
-        // Option 1: match character under <=_C (exact match OR alpha[a_idx]==='0' and beta[b_idx]==='1' since 0 <=_C 1)
+        // Option 1: match character under <=_C (exact match OR 0 <=_C 1)
         if (a_idx < m && (alpha[a_idx] === beta[b_idx] || (alpha[a_idx] === '0' && beta[b_idx] === '1'))) {
             let next_type = (alpha[a_idx] === '1') ? 2 : 1;
             res = res || check(a_idx + 1, b_idx + 1, next_type);
         }
-        
-        // Option 2: assign u[b_idx] = epsilon ('e')
-        // Rule 1: b_idx > 0 (first tuple element cannot be epsilon)
-        // Rule 2: last_type !== 2 (epsilon cannot follow '1')
+
+        // Option 2: assign epsilon (allowed iff b_idx > 0 and previous entry != 1)
         if (!res && b_idx > 0 && last_type !== 2) {
             res = res || check(a_idx, b_idx + 1, 0);
         }
-        
+
         memo[key] = res ? 1 : 0;
         return res;
     }
-    
+
     let result = check(0, 0, 0);
     if (reduction_cache.size > 50000) reduction_cache.clear();
     reduction_cache.set(cache_key, result);
     return result;
 }
 
-// Check if word alpha is reducible by any word in set S
-function is_reducible_by_set(alpha, S) {
-    for (let s of S) {
-        if (is_reduction(s, alpha)) return true;
-    }
-    return false;
-}
-
-// Get minimal words under <= from a set of words (Optimized: sort by length ascending, compare only against minimal words found so far)
-function get_minimal_words(words) {
-    let unique_words = Array.from(new Set(words));
-    unique_words.sort((a, b) => a.length - b.length);
-    let min_words = [];
-    for (let x of unique_words) {
-        let is_min = true;
-        for (let y of min_words) {
-            if (is_reduction(y, x)) {
-                is_min = false;
-                break;
-            }
-        }
-        if (is_min) {
-            min_words.push(x);
-        }
-    }
-    return min_words;
-}
-
-// Set reduction order: A << B iff for all alpha in A, there exists beta in B s.t. alpha <= beta
+// Set reduction preorder: A << B iff for all alpha in A, there exists beta in B s.t. alpha <= beta
 function set_ll(set_A, set_B) {
     for (let alpha of set_A) {
         let found = false;
@@ -94,34 +67,32 @@ function set_ll(set_A, set_B) {
                 break;
             }
         }
-        if (!found) {
-            return false;
-        }
+        if (!found) return false;
     }
     return true;
 }
 
-// Check if a collection of blocks forms a valid partition assignment of a strict antichain of F (Paper Definition / Section 5)
-function is_valid_partition_antichain(blocks) {
-    let all_words = [];
-    for (let b of blocks) {
-        for (let w of b) {
-            all_words.push(w);
-        }
-    }
-    let unique_set = new Set(all_words);
-    if (unique_set.size !== all_words.length) return false;
-    for (let i = 0; i < all_words.length; i++) {
-        for (let j = 0; j < all_words.length; j++) {
-            if (i !== j) {
-                if (is_reduction(all_words[i], all_words[j])) return false;
+function is_antichain_words(words) {
+    for (let i = 0; i < words.length; i++) {
+        for (let j = i + 1; j < words.length; j++) {
+            if (words[i] === words[j] || is_reduction(words[i], words[j]) || is_reduction(words[j], words[i])) {
+                return false;
             }
         }
     }
     return true;
 }
 
-// Canonical deduplicated sorted word list
+function is_valid_partition_antichain(blocks) {
+    let all_words = [];
+    for (let b of blocks) {
+        for (let w of b) all_words.push(w);
+    }
+    let unique_set = new Set(all_words);
+    if (unique_set.size !== all_words.length) return false;
+    return is_antichain_words(all_words);
+}
+
 function canonical_words(words) {
     return Array.from(new Set(words)).sort();
 }
@@ -132,14 +103,10 @@ function total_word_len(words) {
     return sum;
 }
 
-// Deterministic tie-breaker for <<-equivalent sets:
-// Prefer earlier step_k (keeps initial blocks & earlier survivors), fewer words,
-// shorter total length, fewer replacers used, then lexicographical order.
 function compare_set_rank(A, B) {
     let ka = A.step_k || 999;
     let kb = B.step_k || 999;
     if (ka !== kb) return ka - kb;
-    // Keep initial blocks in user-defined order (\Gamma_1, \Gamma_2, ...)
     let ia = (A.initial_idx !== undefined) ? A.initial_idx : 999999;
     let ib = (B.initial_idx !== undefined) ? B.initial_idx : 999999;
     if (ia !== ib) return ia - ib;
@@ -155,22 +122,22 @@ function compare_set_rank(A, B) {
     return ja < jb ? -1 : (ja > jb ? 1 : 0);
 }
 
-// Get minimal sets under << from a collection of sets (exact up to <<-equivalence)
+function attach_set_meta(target, src) {
+    const keys = [
+        'step_k', 'initial_idx', 'origin_type', 'origin_label', 'short_label',
+        'node_id', 'parent_ids', 'base_parent_id', 'replacer_parent_ids', 'used_count'
+    ];
+    for (let k of keys) {
+        if (src[k] !== undefined) target[k] = src[k];
+    }
+    return target;
+}
+
+// Get minimal sets under << from a collection of sets (one representative per <<-equivalence class)
 function get_minimal_sets(collection_of_sets) {
     let by_key = new Map();
     for (let s of collection_of_sets) {
-        let sorted = canonical_words(s);
-        // Preserve attached metadata onto normalized copy if needed
-        let norm = sorted;
-        if (s.step_k !== undefined) norm.step_k = s.step_k;
-        if (s.initial_idx !== undefined) norm.initial_idx = s.initial_idx;
-        if (s.origin_type !== undefined) norm.origin_type = s.origin_type;
-        if (s.origin_label !== undefined) norm.origin_label = s.origin_label;
-        if (s.short_label !== undefined) norm.short_label = s.short_label;
-        if (s.node_id !== undefined) norm.node_id = s.node_id;
-        if (s.parent_ids !== undefined) norm.parent_ids = s.parent_ids;
-        if (s.used_count !== undefined) norm.used_count = s.used_count;
-
+        let norm = attach_set_meta(canonical_words(s), s);
         let key = norm.join(',');
         if (!by_key.has(key) || compare_set_rank(norm, by_key.get(key)) < 0) {
             by_key.set(key, norm);
@@ -203,7 +170,6 @@ function get_minimal_sets(collection_of_sets) {
     return min_sets;
 }
 
-// Compare { words, usedIdx } candidates for prefix/cross-union min_ll pruning
 function compare_cand_rank(A, B) {
     if (A.words.length !== B.words.length) return A.words.length - B.words.length;
     let la = total_word_len(A.words);
@@ -215,7 +181,6 @@ function compare_cand_rank(A, B) {
     return ja < jb ? -1 : (ja > jb ? 1 : 0);
 }
 
-// Incremental min_ll over { words, usedIdx } candidates
 function min_ll_candidates(cands) {
     let by_key = new Map();
     for (let c of cands) {
@@ -250,9 +215,7 @@ function min_ll_candidates(cands) {
     return mins;
 }
 
-// Exact prefix-pruned min_ll(rep^r(alpha, Y_list)) according to Definition of rep^r.
-// Soundness: <= is compatible with left/right concatenation on {0,1}^+, so
-// U1 << U2 => U1 V << U2 V for every suffix set V.
+// Exact prefix-pruned min_ll(rep^r(alpha, Y_list)).
 function min_rep_r_word(alpha, Y_list, max_candidates = 6000) {
     let cur = [{ words: [''], usedIdx: new Set() }];
     let choices_1 = [{ words: ['1'], replIdx: -1 }];
@@ -290,8 +253,7 @@ function min_rep_r_word(alpha, Y_list, max_candidates = 6000) {
     return cur;
 }
 
-// Exact pruned RepSet(A, Y_list) = cross-union over alpha in A of rep^r(alpha, Y_list),
-// pruning any partial union W already reduced by some T in reducers_to_prune (since T << W => T << W U V).
+// Exact pruned RepSet(A, Y_list), pruning any partial union reduced by reducers_to_prune.
 function compute_pruned_repset(A, Y_list, reducers_to_prune = null, options = {}) {
     let maxAbsorbed = options.maxAbsorbed || 0;
     let maxIntermediate = options.maxIntermediate || 6000;
@@ -301,6 +263,8 @@ function compute_pruned_repset(A, Y_list, reducers_to_prune = null, options = {}
     let cur = [{ words: [], usedIdx: new Set() }];
     let absorbed_samples = [];
     let absorbed_keys = new Set();
+    let pruned_count = 0;
+    let twin_count = 0;
 
     for (let wi = 0; wi < wordReps.length; wi++) {
         let reps = wordReps[wi];
@@ -323,12 +287,17 @@ function compute_pruned_repset(A, Y_list, reducers_to_prune = null, options = {}
                 }
 
                 if (reducer) {
-                    if (used.size > 0 && absorbed_samples.length < maxAbsorbed) {
+                    pruned_count++;
+                    if (used.size > 0) {
                         let fullWords = remainingFixed.length > 0
                             ? canonical_words([...merged, ...remainingFixed])
                             : merged;
                         let fkey = fullWords.join(',');
-                        if (!absorbed_keys.has(fkey)) {
+                        let rkey = canonical_words(reducer).join(',');
+                        if (fkey !== rkey && set_ll(fullWords, reducer)) {
+                            twin_count++;
+                        }
+                        if (absorbed_samples.length < maxAbsorbed && !absorbed_keys.has(fkey)) {
                             absorbed_keys.add(fkey);
                             absorbed_samples.push({
                                 words: fullWords,
@@ -347,233 +316,91 @@ function compute_pruned_repset(A, Y_list, reducers_to_prune = null, options = {}
             }
         }
         if (nxt.length === 0) {
-            return { survivors: [], absorbed_samples };
+            return { survivors: [], absorbed_samples, pruned_count, twin_count };
         }
         cur = min_ll_candidates(nxt);
     }
 
-    return { survivors: cur, absorbed_samples };
+    return { survivors: cur, absorbed_samples, pruned_count, twin_count };
 }
 
-// Compute RepSet(Gamma_i, {Gamma_j}) according to Definition 5.4.1:
-// rep^r(alpha, {Gamma_j}) = { Z_1 ... Z_m : Z_p in (if alpha[p]=='1' then {{1}, Gamma_j} else {{0}}) }
-// RepSet(Gamma_i, {Gamma_j}) = cross-union over alpha in Gamma_i of rep^r(alpha, {Gamma_j})
-function compute_exact_repset(Gamma_i, Gamma_j) {
-    let rep_r_for_each_word = [];
-    
-    for (let alpha of Gamma_i) {
-        let ones_pos = [];
-        for (let p = 0; p < alpha.length; p++) {
-            if (alpha[p] === '1') ones_pos.push(p);
-        }
-        let k = ones_pos.length;
-        let sets_for_alpha = [];
-        let total_masks = 1 << k;
-        
-        for (let mask = 0; mask < total_masks; mask++) {
-            let pos_options = [];
-            let one_counter = 0;
-            for (let p = 0; p < alpha.length; p++) {
-                if (alpha[p] === '0') {
-                    pos_options.push(['0']);
-                } else {
-                    let replace_this = (mask & (1 << one_counter)) !== 0;
-                    one_counter++;
-                    if (replace_this) {
-                        pos_options.push(Gamma_j);
-                    } else {
-                        pos_options.push(['1']);
-                    }
-                }
-            }
-            
-            let combo_words = [''];
-            for (let opts of pos_options) {
-                let next = [];
-                for (let pre of combo_words) {
-                    for (let opt of opts) {
-                        next.push(pre + opt);
-                    }
-                }
-                combo_words = next;
-            }
-            let unique_words = Array.from(new Set(combo_words)).sort();
-            sets_for_alpha.push(unique_words);
-        }
-        rep_r_for_each_word.push(sets_for_alpha);
-    }
-    
-    // Cross-union (biguplus) across all words in Gamma_i
-    let all_repsets = [[]];
-    for (let sets_for_alpha of rep_r_for_each_word) {
-        let next_repsets = [];
-        for (let cur of all_repsets) {
-            for (let S_alpha of sets_for_alpha) {
-                let union_words = Array.from(new Set([...cur, ...S_alpha])).sort();
-                next_repsets.push(union_words);
-            }
-        }
-        all_repsets = next_repsets;
-    }
-    
-    let unique_repsets = [];
-    let seen_keys = new Set();
-    for (let s of all_repsets) {
-        let key = s.join(',');
-        if (!seen_keys.has(key)) {
-            seen_keys.add(key);
-            unique_repsets.push(s);
-        }
-    }
-    return unique_repsets;
-}
+// ==========================================
+// 2. Zero-Bordered Ideal Assignment Set Verification
+// ==========================================
+function verify_zero_bordered(P) {
+    let blocks_info = [];
+    let all_singleton = true;
+    let all_zero_bordered = true;
 
-// Verify Admissibility of partition ideal assignment P according to Definition 5.4.7
-function verify_admissibility(P) {
-    let n = P.length;
-    if (n <= 1) {
-        return {
-            is_admissible: true,
-            pairs: [],
-            is_single_block: true
-        };
+    for (let i = 0; i < P.length; i++) {
+        let block = P[i];
+        let is_singleton = (block.length === 1);
+        if (!is_singleton) all_singleton = false;
+
+        let words_info = block.map(w => {
+            let lm = w[0];
+            let rm = w[w.length - 1];
+            let zb = (lm === '0' && rm === '0');
+            return { word: w, lm, rm, zero_bordered: zb };
+        });
+
+        let violating_words = is_singleton ? [] : words_info.filter(wi => !wi.zero_bordered);
+        let passed = is_singleton || (violating_words.length === 0);
+        if (!passed) all_zero_bordered = false;
+
+        blocks_info.push({
+            index: i + 1,
+            words: block,
+            size: block.length,
+            is_singleton,
+            words_info,
+            violating_words,
+            passed
+        });
     }
-    
-    let pairs = [];
-    let all_admissible = true;
-    
-    for (let i = 0; i < n; i++) {
-        for (let j = 0; j < n; j++) {
-            if (i === j) continue;
-            
-            let Gamma_i = P[i];
-            let Gamma_j = P[j];
-            
-            // 1. Condition 1: Concatenation Gamma_i Gamma_j
-            let concats = [];
-            for (let w1 of Gamma_i) {
-                for (let w2 of Gamma_j) {
-                    concats.push(w1 + w2);
-                }
-            }
-            let C_ij = Array.from(new Set(concats)).sort();
-            
-            // 1(a): Singleton block
-            let cond1_a = (Gamma_i.length === 1 || Gamma_j.length === 1);
-            let cond1_a_reason = cond1_a ? (Gamma_i.length === 1 && Gamma_j.length === 1 ? `|\\Gamma_{${i+1}}|=1, |\\Gamma_{${j+1}}|=1` : (Gamma_i.length === 1 ? `|\\Gamma_{${i+1}}|=1` : `|\\Gamma_{${j+1}}|=1`)) : null;
-            
-            // 1(b): Boundary zero
-            let cond1_b_left = Gamma_i.every(w => w[w.length - 1] === '0');
-            let cond1_b_right = Gamma_j.every(w => w[0] === '0');
-            let cond1_b = cond1_b_left || cond1_b_right;
-            let cond1_b_reason = cond1_b ? (cond1_b_left && cond1_b_right ? `Every word in \\(\\Gamma_{${i+1}}\\) ends with 0 and every word in \\(\\Gamma_{${j+1}}\\) starts with 0` : (cond1_b_left ? `Every word in \\(\\Gamma_{${i+1}}\\) ends with 0` : `Every word in \\(\\Gamma_{${j+1}}\\) starts with 0`)) : null;
-            
-            // 1(c): Lower bounded by some Gamma_k in P
-            let cond1_c_reducers = [];
-            for (let k = 0; k < n; k++) {
-                if (set_ll(P[k], C_ij)) {
-                    cond1_c_reducers.push(k + 1);
-                }
-            }
-            let cond1_c = cond1_c_reducers.length > 0;
-            let cond1_satisfied = cond1_a || cond1_b || cond1_c;
-            
-            // 2. Condition 2: Replacement RepSet(Gamma_i, {Gamma_j})
-            let cond2_a = (Gamma_j.length === 1);
-            let cond2_b = false;
-            let cond2_satisfied = false;
-            let repset_list = [];
-            let violating_sets = [];
-            let repset_count = 0;
-            let repset_pruned = false;
-            
-            if (cond2_a) {
-                cond2_satisfied = true;
-            } else {
-                // Estimate raw RepSet size to avoid combinatorial freeze on words with many 1s
-                let est_size = 1;
-                for (let alpha of Gamma_i) {
-                    let ones = 0;
-                    for (let ch of alpha) if (ch === '1') ones++;
-                    est_size *= Math.pow(2, ones);
-                }
-                if (est_size <= 2048) {
-                    repset_list = compute_exact_repset(Gamma_i, Gamma_j);
-                    repset_count = repset_list.length;
-                    for (let S of repset_list) {
-                        let has_reducer = false;
-                        for (let k = 0; k < n; k++) {
-                            if (set_ll(P[k], S)) {
-                                has_reducer = true;
-                                break;
-                            }
-                        }
-                        if (!has_reducer) {
-                            violating_sets.push(S);
-                        }
-                    }
-                } else {
-                    repset_pruned = true;
-                    repset_count = est_size;
-                    let pruned = compute_pruned_repset(Gamma_i, [Gamma_j], P);
-                    violating_sets = pruned.survivors.map(x => x.words);
-                    repset_list = violating_sets;
-                }
-                cond2_b = (violating_sets.length === 0);
-                cond2_satisfied = cond2_b;
-            }
-            
-            let pair_admissible = cond1_satisfied && cond2_satisfied;
-            if (!pair_admissible) {
-                all_admissible = false;
-            }
-            
-            pairs.push({
-                i: i + 1,
-                j: j + 1,
-                pair_label: `(\\Gamma_{${i+1}}, \\Gamma_{${j+1}})`,
-                cond1_satisfied,
-                cond1_a,
-                cond1_a_reason,
-                cond1_b,
-                cond1_b_reason,
-                cond1_c,
-                cond1_c_reducers,
-                cond2_satisfied,
-                cond2_a,
-                cond2_b,
-                violating_sets,
-                repset_count: repset_count,
-                repset_pruned: repset_pruned,
-                repset_preview: repset_list.slice(0, 4),
-                concat_words: C_ij,
-                is_admissible: pair_admissible
-            });
-        }
+
+    // 4 mathematical generator validity regimes:
+    // - 'identity': all blocks singletons -> exact on all ve-semigroups (and vacuously zero-bordered)
+    // - 'zero_bordered': has non-singleton blocks, all zero-bordered -> exact on all distributive le-semigroups
+    // - 'single_block': |P| = 1, non-zero-bordered -> exact on all le-semigroups (1-block trivial partition)
+    // - 'non_zero_bordered': |P| >= 2, fails zero-bordered -> stabilizer finite (WQO), generator not guaranteed
+    let regime;
+    if (all_singleton) {
+        regime = 'identity';
+    } else if (all_zero_bordered) {
+        regime = 'zero_bordered';
+    } else if (P.length === 1) {
+        regime = 'single_block';
+    } else {
+        regime = 'non_zero_bordered';
     }
-    
+
     return {
-        is_admissible: all_admissible,
-        pairs: pairs
+        is_zero_bordered: all_zero_bordered,
+        is_identity: all_singleton,
+        is_single_block: P.length === 1,
+        regime,
+        formula_guaranteed: regime !== 'non_zero_bordered',
+        blocks: blocks_info,
+        failed_blocks: blocks_info.filter(b => !b.passed)
     };
 }
 
-// Compute exact WQO Stabilizer Family E = min_ll R(P)
-// Uses Lemma (RepSet monotonicity under <<) and Theorem 5.3.17 (Stabilizer Termination):
-//   E_1 = min_ll(P U U_{i!=j} C(Gamma_i, Gamma_j))
-//   E_k = min_ll(E_{k-1} U U_{A in E_{k-1}} RepSet(A, E_{k-1}))
-// Terminates at k* as soon as every Z in RepSet(A, E_{k*}) has some U in E_{k*} with U << Z.
+// ==========================================
+// 3. Stabilizer Family & Termination Analysis Engine
+// ==========================================
 function compute_stabilizer_family(P) {
     reduction_cache.clear();
     current_checked_log = [];
 
-    // Normalize blocks to canonical sorted unique arrays
     for (let i = 0; i < P.length; i++) {
         P[i] = canonical_words(P[i]);
     }
 
-    // Single-block fast path: by Theorem (set replacement basic properties), Gamma_1 << Z
-    // for every Z in RepSet(Gamma_1, {Gamma_1}), so E(P) = {Gamma_1}.
+    let is_identity = P.every(b => b.length === 1);
+    let steps_trace = [];
+
+    // Single-block fast path: Gamma_1 << Z for every Z in RepSet(Gamma_1, {Gamma_1}), so k* = 1.
     if (P.length === 1) {
         P[0].step_k = 1;
         P[0].initial_idx = 0;
@@ -582,6 +409,8 @@ function compute_stabilizer_family(P) {
         P[0].short_label = '\\Gamma_1';
         P[0].node_id = 'G1';
         P[0].parent_ids = [];
+        P[0].base_parent_id = null;
+        P[0].replacer_parent_ids = [];
         P[0].used_count = 0;
         current_checked_log.push({
             label: '\\Gamma_1',
@@ -591,9 +420,42 @@ function compute_stabilizer_family(P) {
             survived: true,
             absorbed_by: 'None',
             node_id: 'G1',
-            parent_ids: []
+            parent_ids: [],
+            base_parent_id: null,
+            replacer_parent_ids: []
         });
-        return [...P];
+        steps_trace.push({
+            step_k: 1,
+            kind: 'step',
+            title: 'Step 1 (Initial)',
+            size: 1,
+            added: 0,
+            absorbed: 0,
+            detail: 'Single block \\(\\Gamma_1\\); no cross-block concatenations.'
+        });
+        steps_trace.push({
+            step_k: 2,
+            kind: 'verify',
+            title: 'Termination Check',
+            certified: true,
+            escaped: 0,
+            detail: 'Every set in \\(\\operatorname{RepSet}(\\Gamma_1, \\{\\Gamma_1\\})\\) is reduced by \\(\\Gamma_1\\).'
+        });
+
+        let E = [...P];
+        return {
+            E,
+            meta: {
+                terminated: true,
+                k_star: 1,
+                steps: steps_trace,
+                is_identity,
+                all_E_antichains: true,
+                strict_equality_guaranteed: true,
+                strict_equality_reason: 'Single-block partition: every replacement of \\(\\Gamma_1\\) by itself is reduced by \\(\\Gamma_1\\).',
+                twins_detected: 0
+            }
+        };
     }
 
     for (let i = 0; i < P.length; i++) {
@@ -601,29 +463,37 @@ function compute_stabilizer_family(P) {
         block.step_k = 1;
         block.initial_idx = i;
         block.origin_type = 'initial';
-        block.origin_label = `\\Gamma_{${i+1}}`;
-        block.short_label = `\\Gamma_{${i+1}}`;
-        block.node_id = `G${i+1}`;
+        block.origin_label = `\\Gamma_{${i + 1}}`;
+        block.short_label = `\\Gamma_{${i + 1}}`;
+        block.node_id = `G${i + 1}`;
         block.parent_ids = [];
+        block.base_parent_id = null;
+        block.replacer_parent_ids = [];
         block.used_count = 0;
         current_checked_log.push({
-            label: `\\Gamma_{${i+1}}`,
+            label: `\\Gamma_{${i + 1}}`,
             type: 'Initial Block',
             words: block,
             step_k: 1,
             survived: true,
             absorbed_by: 'None',
-            node_id: `G${i+1}`,
-            parent_ids: []
+            node_id: `G${i + 1}`,
+            parent_ids: [],
+            base_parent_id: null,
+            replacer_parent_ids: []
         });
     }
 
     let current_collection = [...P];
+    let concat_survived = 0;
+    let concat_absorbed = 0;
+    let concat_checked = 0;
 
     // Step k = 1: R^(1)(P) = P U U_{i != j} C(Gamma_i, Gamma_j)
     for (let i = 0; i < P.length; i++) {
         for (let j = 0; j < P.length; j++) {
             if (i === j) continue;
+            concat_checked++;
             let concats = [];
             for (let w1 of P[i]) {
                 for (let w2 of P[j]) {
@@ -634,56 +504,81 @@ function compute_stabilizer_family(P) {
             let reducer_label = null;
             for (let k = 0; k < P.length; k++) {
                 if (set_ll(P[k], C_ij)) {
-                    reducer_label = `\\Gamma_{${k+1}}`;
+                    reducer_label = `\\Gamma_{${k + 1}}`;
                     break;
                 }
             }
             if (C_ij.length > 0) {
-                C_ij.node_id = `C_${i+1}_${j+1}`;
-                C_ij.parent_ids = [`G${i+1}`, `G${j+1}`];
+                C_ij.node_id = `C_${i + 1}_${j + 1}`;
+                C_ij.parent_ids = [`G${i + 1}`, `G${j + 1}`];
+                C_ij.base_parent_id = `G${i + 1}`;
+                C_ij.replacer_parent_ids = [`G${j + 1}`];
                 current_checked_log.push({
-                    label: `\\Gamma_{${i+1}} \\cdot \\Gamma_{${j+1}}`,
+                    label: `\\Gamma_{${i + 1}} \\cdot \\Gamma_{${j + 1}}`,
                     type: 'Concatenation',
                     words: C_ij,
                     step_k: 1,
                     survived: !reducer_label,
                     absorbed_by: reducer_label || 'None',
                     node_id: C_ij.node_id,
-                    parent_ids: C_ij.parent_ids
+                    parent_ids: C_ij.parent_ids,
+                    base_parent_id: C_ij.base_parent_id,
+                    replacer_parent_ids: C_ij.replacer_parent_ids
                 });
             }
             if (!reducer_label && C_ij.length > 0) {
                 C_ij.step_k = 1;
                 C_ij.origin_type = 'concatenation';
-                C_ij.origin_label = `\\Gamma_{${i+1}} \\cdot \\Gamma_{${j+1}}`;
-                C_ij.short_label = `\\Gamma_{${i+1}}\\Gamma_{${j+1}}`;
+                C_ij.origin_label = `\\Gamma_{${i + 1}} \\cdot \\Gamma_{${j + 1}}`;
+                C_ij.short_label = `\\Gamma_{${i + 1}}\\Gamma_{${j + 1}}`;
                 C_ij.used_count = 0;
                 current_collection.push(C_ij);
+                concat_survived++;
+            } else {
+                concat_absorbed++;
             }
         }
     }
 
     current_collection = get_minimal_sets(current_collection);
 
-    // Step k >= 2: exact RepSet(A, E_{k-1}) iteration until Theorem 5.3.17 termination
+    steps_trace.push({
+        step_k: 1,
+        kind: 'step',
+        title: 'Step 1 (Init & Concat)',
+        size: current_collection.length,
+        added: concat_survived,
+        absorbed: concat_absorbed,
+        detail: `${P.length} initial block${P.length > 1 ? 's' : ''}, ${concat_survived}/${concat_checked} concat${concat_checked > 1 ? 's' : ''} survived \\(\\Rightarrow |\\mathbb{E}_1| = ${current_collection.length}\\).`
+    });
+
+    // Step k >= 2: exact RepSet(A, E_{k-1}) iteration until termination criterion holds
     let repCounter = 0;
     let absCounter = 0;
     const MAX_ABSORBED_LOG = 30;
     const MAX_STEPS = 15;
 
+    let terminated = false;
+    let k_star = 1;
+    let total_twins = 0;
+
     for (let step_k = 2; step_k <= MAX_STEPS; step_k++) {
         let new_sets = [];
         let seen_step_keys = new Set();
+        let step_pruned = 0;
+        let step_twins = 0;
 
         for (let i = 0; i < current_collection.length; i++) {
             let A = current_collection[i];
-            let A_short = A.short_label || A.origin_label || `S_{${i+1}}`;
-            let A_node = A.node_id || `S${i+1}`;
+            let A_short = A.short_label || A.origin_label || `S_{${i + 1}}`;
+            let A_node = A.node_id || `S${i + 1}`;
 
-            let remainingAbsQuota = Math.max(0, Math.min(2, MAX_ABSORBED_LOG - absCounter));
+            let remainingAbsQuota = Math.max(0, Math.min(3, MAX_ABSORBED_LOG - absCounter));
             let res = compute_pruned_repset(A, current_collection, current_collection, {
                 maxAbsorbed: remainingAbsQuota
             });
+            step_pruned += res.pruned_count;
+            step_twins += res.twin_count;
 
             for (let cand of res.survivors) {
                 let ckey = cand.words.join(',');
@@ -692,8 +587,9 @@ function compute_stabilizer_family(P) {
 
                 let usedIndices = Array.from(cand.usedIdx).sort((a, b) => a - b);
                 let usedBlocks = usedIndices.map(idx => current_collection[idx]);
-                let replLabels = usedBlocks.map((b, bi) => b.short_label || b.origin_label || `S_{${usedIndices[bi]+1}}`);
-                let parentIds = Array.from(new Set([A_node, ...usedBlocks.map((b, bi) => b.node_id || `S${usedIndices[bi]+1}`)]));
+                let replLabels = usedBlocks.map((b, bi) => b.short_label || b.origin_label || `S_{${usedIndices[bi] + 1}}`);
+                let replacerNodeIds = Array.from(new Set(usedBlocks.map((b, bi) => b.node_id || `S${usedIndices[bi] + 1}`))).filter(id => id !== A_node);
+                let parentIds = Array.from(new Set([A_node, ...replacerNodeIds]));
 
                 repCounter++;
                 let Z = cand.words.slice();
@@ -703,6 +599,8 @@ function compute_stabilizer_family(P) {
                 Z.short_label = `R^{(${step_k})}_{${repCounter}}`;
                 Z.node_id = `R_k${step_k}_${repCounter}`;
                 Z.parent_ids = parentIds;
+                Z.base_parent_id = A_node;
+                Z.replacer_parent_ids = replacerNodeIds;
                 Z.used_count = cand.usedIdx.size;
                 new_sets.push(Z);
             }
@@ -712,8 +610,9 @@ function compute_stabilizer_family(P) {
                 absCounter++;
                 let usedIndices = Array.from(abs.usedIdx).sort((a, b) => a - b);
                 let usedBlocks = usedIndices.map(idx => current_collection[idx]);
-                let replLabels = usedBlocks.map((b, bi) => b.short_label || b.origin_label || `S_{${usedIndices[bi]+1}}`);
-                let parentIds = Array.from(new Set([A_node, ...usedBlocks.map((b, bi) => b.node_id || `S${usedIndices[bi]+1}`)]));
+                let replLabels = usedBlocks.map((b, bi) => b.short_label || b.origin_label || `S_{${usedIndices[bi] + 1}}`);
+                let replacerNodeIds = Array.from(new Set(usedBlocks.map((b, bi) => b.node_id || `S${usedIndices[bi] + 1}`))).filter(id => id !== A_node);
+                let parentIds = Array.from(new Set([A_node, ...replacerNodeIds]));
                 let reducerLabel = abs.absorbedBy ? (abs.absorbedBy.short_label || abs.absorbedBy.origin_label || '\\mathbb{E}') : '\\mathbb{E}';
 
                 current_checked_log.push({
@@ -724,26 +623,50 @@ function compute_stabilizer_family(P) {
                     survived: false,
                     absorbed_by: reducerLabel,
                     node_id: `Abs_k${step_k}_${absCounter}`,
-                    parent_ids: parentIds
+                    parent_ids: parentIds,
+                    base_parent_id: A_node,
+                    replacer_parent_ids: replacerNodeIds
                 });
             }
         }
 
-        // Theorem 5.3.17 termination: no set in RepSet(A, E_{k-1}) escaped reduction by E_{k-1}
+        total_twins += step_twins;
+
+        // Termination Criterion satisfied at k* = step_k - 1:
+        // Every Z in RepSet(A, E_{k*}) (for all A in E_{k*}) is reduced by some U in E_{k*}.
         if (new_sets.length === 0) {
+            terminated = true;
+            k_star = step_k - 1;
+            steps_trace.push({
+                step_k: step_k,
+                kind: 'verify',
+                title: `Certified at k* = ${k_star}`,
+                certified: true,
+                escaped: 0,
+                pruned_checked: step_pruned,
+                detail: `All \\(\\operatorname{RepSet}(A, \\mathbb{E}_{${k_star}})\\) sets reduced by \\(\\mathbb{E}_{${k_star}}\\) (0 escaped).`
+            });
             break;
         }
 
+        let prevKeys = new Set(current_collection.map(s => s.join(',')));
         let next_collection = get_minimal_sets([...current_collection, ...new_sets]);
+        let nextKeys = new Set(next_collection.map(s => s.join(',')));
 
+        let absorbed_prev_count = 0;
+        for (let pk of prevKeys) {
+            if (!nextKeys.has(pk)) absorbed_prev_count++;
+        }
+        let added_survivors = 0;
         for (let Z of new_sets) {
             let zkey = Z.join(',');
-            let survivedNow = next_collection.some(ms => ms.join(',') === zkey);
+            let survivedNow = nextKeys.has(zkey);
+            if (survivedNow) added_survivors++;
             let reducerLabel = null;
             if (!survivedNow) {
                 for (let ms_idx = 0; ms_idx < next_collection.length; ms_idx++) {
                     if (set_ll(next_collection[ms_idx], Z)) {
-                        reducerLabel = next_collection[ms_idx].short_label || next_collection[ms_idx].origin_label || `S_{${ms_idx+1}}`;
+                        reducerLabel = next_collection[ms_idx].short_label || next_collection[ms_idx].origin_label || `S_{${ms_idx + 1}}`;
                         break;
                     }
                 }
@@ -756,28 +679,58 @@ function compute_stabilizer_family(P) {
                 survived: survivedNow,
                 absorbed_by: reducerLabel || 'None',
                 node_id: Z.node_id,
-                parent_ids: Z.parent_ids
+                parent_ids: Z.parent_ids,
+                base_parent_id: Z.base_parent_id,
+                replacer_parent_ids: Z.replacer_parent_ids
             });
         }
 
+        steps_trace.push({
+            step_k: step_k,
+            kind: 'step',
+            title: `Step ${step_k} (RepSet)`,
+            size: next_collection.length,
+            added: added_survivors,
+            absorbed: absorbed_prev_count,
+            detail: `+${added_survivors} new minimal set${added_survivors !== 1 ? 's' : ''}${absorbed_prev_count > 0 ? `, −${absorbed_prev_count} absorbed` : ''} \\(\\Rightarrow |\\mathbb{E}_{${step_k}}| = ${next_collection.length}\\).`
+        });
+
         let same = (next_collection.length === current_collection.length);
         if (same) {
-            let curKeys = new Set(current_collection.map(s => s.join(',')));
             for (let s of next_collection) {
-                if (!curKeys.has(s.join(','))) {
+                if (!prevKeys.has(s.join(','))) {
                     same = false;
                     break;
                 }
             }
         }
         current_collection = next_collection;
+        k_star = step_k;
         if (same) {
+            terminated = true;
+            steps_trace.push({
+                step_k: step_k,
+                kind: 'verify',
+                title: `Stabilized at k* = ${k_star}`,
+                certified: true,
+                escaped: 0,
+                detail: `\\(\\mathbb{E}_{${step_k}} = \\mathbb{E}_{${step_k - 1}}\\) with no new minimal classes.`
+            });
             break;
         }
     }
 
+    if (!terminated) {
+        steps_trace.push({
+            step_k: MAX_STEPS,
+            kind: 'limit',
+            title: 'Step Limit Reached',
+            certified: false,
+            detail: `Reached limit (${MAX_STEPS} steps) before termination could be certified.`
+        });
+    }
+
     // Reconcile final survived/absorbed_by status across the entire log against final E
-    // (handles cases where a step-1 concatenation or earlier survivor is absorbed in a later step)
     let finalKeys = new Set(current_collection.map(s => s.join(',')));
     for (let entry of current_checked_log) {
         let ekey = canonical_words(entry.words).join(',');
@@ -791,7 +744,7 @@ function compute_stabilizer_family(P) {
                 if (set_ll(current_collection[idx], entry.words)) {
                     reducerLabel = current_collection[idx].origin_type === 'initial'
                         ? current_collection[idx].origin_label
-                        : `S_{${idx+1}}`;
+                        : `S_{${idx + 1}}`;
                     break;
                 }
             }
@@ -799,38 +752,65 @@ function compute_stabilizer_family(P) {
         }
     }
 
-    return current_collection;
+    let all_E_antichains = current_collection.every(S => is_antichain_words(S));
+    let strict_equality_guaranteed = terminated && is_identity;
+    let strict_equality_reason;
+    if (!terminated) {
+        strict_equality_reason = 'Termination not yet certified within step limit.';
+    } else if (is_identity) {
+        strict_equality_reason = 'Identity ideal assignment set: every set in \\(\\mathcal{R}(\\mathcal{P})\\) is a singleton antichain, so \\(\\mathbb{E}(\\mathcal{P}) = \\mathbb{E}_{k^*}(\\mathcal{P})\\) holds strictly.';
+    } else if (total_twins === 0 && all_E_antichains) {
+        strict_equality_reason = `All sets in \\(\\mathbb{E}_{${k_star}}(\\mathcal{P})\\) are antichains and no distinct \\(\\ll\\)-equivalent twin was encountered; both \\(\\bigvee_{B \\in \\mathbb{E}} = \\bigvee_{B \\in \\mathbb{E}_{${k_star}}}\\) and minimal representatives are certified.`;
+    } else {
+        strict_equality_reason = `Termination certifies exact join equality \\(\\bigvee_{B \\in \\mathbb{E}(\\mathcal{P})} \\bigwedge_{\\omega \\in B} \\overline{\\omega}(a) = \\bigvee_{B \\in \\mathbb{E}_{${k_star}}(\\mathcal{P})} \\bigwedge_{\\omega \\in B} \\overline{\\omega}(a)\\) up to \\(\\ll\\)-equivalence.`;
+    }
+
+    return {
+        E: current_collection,
+        meta: {
+            terminated,
+            k_star,
+            steps: steps_trace,
+            is_identity,
+            all_E_antichains,
+            strict_equality_guaranteed,
+            strict_equality_reason,
+            twins_detected: total_twins
+        }
+    };
 }
 
-// Convert word valuation \overline{\omega}(a): 0 -> e, 1 -> a, simplify powers
+// Convert word valuation \overline{\omega}(a): 0 -> e, 1 -> a, with safe LaTeX braces for exponents >= 10
 function word_valuation_latex(w) {
     let tokens = [];
     let i = 0;
     while (i < w.length) {
-        let char = w[i];
+        let ch = w[i];
         let count = 0;
-        while (i < w.length && w[i] === char) {
+        while (i < w.length && w[i] === ch) {
             count++;
             i++;
         }
-        let sym = char === '0' ? 'e' : 'a';
+        let sym = ch === '0' ? 'e' : 'a';
         if (count === 1) {
             tokens.push(sym);
-        } else {
+        } else if (count < 10) {
             tokens.push(`${sym}^${count}`);
+        } else {
+            tokens.push(`${sym}^{${count}}`);
         }
     }
     return tokens.join('');
 }
 
-// 2. Fast Deterministic Antichain Pool Generator (Guaranteed No Freeze!)
+// ==========================================
+// 4. Fast Word Pool & Direct Zero-Bordered Hunter
+// ==========================================
 function generate_all_full_words(min_len, max_len) {
     let words = [];
     function build(current, len) {
         if (current.length === len) {
-            if (current.includes('0') && current.includes('1')) {
-                words.push(current);
-            }
+            if (current.includes('0') && current.includes('1')) words.push(current);
             return;
         }
         build(current + '0', len);
@@ -852,63 +832,137 @@ function shuffle_array(arr) {
     return shuffled;
 }
 
+function count_ones(w) {
+    let c = 0;
+    for (let ch of w) if (ch === '1') c++;
+    return c;
+}
+
 function generate_incomparable_pool(count) {
-    // Attempt 1: Try diverse length ranges (lengths 4 to 7) with sparse ones (1 or 2 ones)
-    // Why sparse ones? As deduced from the reduction relation definition (Rule 2: epsilon cannot follow '1'),
-    // words with sparse ones prevent combinatorial blowup in rep(X,Y) while ensuring clean antichain properties!
     for (let attempt = 0; attempt < 50; attempt++) {
-        let min_len = 4 + Math.floor(Math.random() * 2); // 4 or 5
-        let max_len = min_len + 2; // up to 7
-        
-        let all_words = generate_all_full_words(min_len, max_len).filter(w => {
-            let ones = 0;
-            for (let char of w) if (char === '1') ones++;
-            return ones >= 1 && ones <= 2;
-        });
-        all_words = shuffle_array(all_words);
-        
+        let min_len = 4 + Math.floor(Math.random() * 2);
+        let max_len = min_len + 2;
+        let all_words = shuffle_array(
+            generate_all_full_words(min_len, max_len).filter(w => {
+                let ones = count_ones(w);
+                return ones >= 1 && ones <= 2;
+            })
+        );
         let pool = [];
         for (let w of all_words) {
-            let is_incomp = true;
-            for (let existing of pool) {
-                if (is_reduction(w, existing) || is_reduction(existing, w)) {
-                    is_incomp = false;
-                    break;
-                }
-            }
-            if (is_incomp) {
+            if (pool.every(ex => !is_reduction(w, ex) && !is_reduction(ex, w))) {
                 pool.push(w);
-                if (pool.length === count) return pool; // Guaranteed strict antichain of exact size!
+                if (pool.length === count) return pool;
             }
         }
     }
-    
-    // Bulletproof Fallback: Same-length antichain with sparse ones (1 or 2 ones)!
-    // Theorem: Distinct binary words of the same length L with exact same number of 1s (M ones)
-    // form a guaranteed strict antichain, while sparse ones prevent exponential combinatorial blowup in rep(X,Y)!
     let L = Math.max(6, count);
     let M = (count <= 6) ? 1 : 2;
-    let all_L_words = generate_all_full_words(L, L).filter(w => {
-        let ones = 0;
-        for (let char of w) if (char === '1') ones++;
-        return ones === M;
-    });
-    
-    all_L_words = shuffle_array(all_L_words);
-    return all_L_words.slice(0, count);
+    let all_L = shuffle_array(generate_all_full_words(L, L).filter(w => count_ones(w) === M));
+    return all_L.slice(0, count);
 }
 
-// 3. UI Dynamics and Event Handlers
+// Direct constructor for Zero-Bordered Ideal Assignment Sets (instant, no timeout!)
+function hunt_zero_bordered(num_blocks, options = {}) {
+    let errorMsg = document.getElementById('error-msg');
+    if (errorMsg) errorMsg.style.display = 'none';
+
+    let zb_candidates = generate_all_full_words(4, 7).filter(w => {
+        if (w[0] !== '0' || w[w.length - 1] !== '0') return false;
+        let ones = count_ones(w);
+        return ones >= 1 && ones <= 2;
+    });
+    let any_candidates = generate_all_full_words(3, 6).filter(w => {
+        let ones = count_ones(w);
+        return ones >= 1 && ones <= 2;
+    });
+
+    for (let attempt = 0; attempt < 120; attempt++) {
+        let block_sizes = [];
+        let multi_target = options.require_rich ? Math.min(num_blocks, 2) : 1;
+        for (let i = 0; i < num_blocks; i++) {
+            if (i < multi_target) {
+                block_sizes.push(2);
+            } else {
+                block_sizes.push(options.require_rich && Math.random() < 0.35 ? 2 : 1);
+            }
+        }
+        block_sizes = shuffle_array(block_sizes);
+
+        let zb_pool = shuffle_array(zb_candidates);
+        let any_pool = shuffle_array(any_candidates);
+        let chosen = [];
+        let P_test = [];
+        let ok = true;
+
+        // Fill non-singleton blocks first with 0...0 words
+        for (let size of block_sizes) {
+            if (size >= 2) {
+                let block = [];
+                for (let w of zb_pool) {
+                    if (chosen.every(ex => !is_reduction(w, ex) && !is_reduction(ex, w))) {
+                        block.push(w);
+                        chosen.push(w);
+                        if (block.length === size) break;
+                    }
+                }
+                if (block.length < size) { ok = false; break; }
+                P_test.push(block);
+            } else {
+                P_test.push(null);
+            }
+        }
+        if (!ok) continue;
+
+        // Fill singleton blocks with general full words (preferring varied borders for rich behavior)
+        for (let idx = 0; idx < P_test.length; idx++) {
+            if (P_test[idx] !== null) continue;
+            let picked = null;
+            for (let w of any_pool) {
+                if (chosen.every(ex => !is_reduction(w, ex) && !is_reduction(ex, w))) {
+                    picked = w;
+                    chosen.push(w);
+                    break;
+                }
+            }
+            if (!picked) { ok = false; break; }
+            P_test[idx] = [picked];
+        }
+        if (!ok) continue;
+
+        if (is_valid_partition_antichain(P_test) && verify_zero_bordered(P_test).is_zero_bordered) {
+            load_blocks_to_ui(P_test);
+            document.getElementById('btn-compute').click();
+            return true;
+        }
+    }
+
+    // Certified zero-bordered fallbacks
+    if (num_blocks === 2) {
+        load_blocks_to_ui([['0100', '0010'], ['101']]);
+    } else if (num_blocks === 3) {
+        load_blocks_to_ui([['010100', '001010'], ['011000', '000110'], ['1001']]);
+    } else if (num_blocks === 4) {
+        load_blocks_to_ui([['010100', '001010'], ['011000', '000110'], ['10001'], ['00001']]);
+    } else {
+        load_blocks_to_ui([['0100', '0010']]);
+    }
+    document.getElementById('btn-compute').click();
+    return false;
+}
+
+// ==========================================
+// 5. UI State, Keyboard Navigation & Live Block Validation
+// ==========================================
 let blocksContainer = document.getElementById('blocks-container');
 let blockCount = 0;
 let current_P = [];
 let current_E = [];
+let current_stabilizer_meta = null;
 let current_formula_summands = [];
 let current_checked_log = [];
-let current_is_admissible = true;
-let current_admissibility_result = null;
+let current_zb_result = null;
 
-// MathJax rendering queue to prevent overlapping promise freezes and scope rendering to target elements
 let typesetQueue = Promise.resolve();
 function safeTypeset(elements = null) {
     if (!window.MathJax) return;
@@ -918,44 +972,106 @@ function safeTypeset(elements = null) {
     }).catch(err => console.warn('MathJax error:', err));
 }
 
+function updateRowLivePill(row) {
+    let input = row.querySelector('.block-input');
+    let pill = row.querySelector('.block-live-pill');
+    if (!input || !pill) return;
+
+    let raw = input.value.trim();
+    if (!raw) {
+        pill.className = 'block-live-pill';
+        pill.textContent = 'Empty';
+        return;
+    }
+    let words = raw.split(',').map(w => w.trim()).filter(Boolean);
+    if (words.length === 0) {
+        pill.className = 'block-live-pill';
+        pill.textContent = 'Empty';
+        return;
+    }
+    for (let w of words) {
+        if (!/^[01]+$/.test(w) || !w.includes('0') || !w.includes('1')) {
+            pill.className = 'block-live-pill warn';
+            pill.textContent = 'Invalid word';
+            return;
+        }
+    }
+    let uniq = Array.from(new Set(words));
+    if (uniq.length === 1) {
+        pill.className = 'block-live-pill singleton';
+        pill.textContent = 'Singleton';
+    } else {
+        let allZB = uniq.every(w => w[0] === '0' && w[w.length - 1] === '0');
+        if (allZB) {
+            pill.className = 'block-live-pill ok';
+            pill.textContent = `${uniq.length} words · 0…0 ✓`;
+        } else {
+            pill.className = 'block-live-pill warn';
+            pill.textContent = `${uniq.length} words · Border ≠ 0`;
+        }
+    }
+}
+
 function addBlockRow(initialWords = '', skipTypeset = false) {
     blockCount++;
     let row = document.createElement('div');
     row.className = 'block-row';
     row.innerHTML = `
         <span class="block-label">\\(\\Gamma_{${blockCount}}\\):</span>
-        <input type="text" class="block-input" value="${initialWords}" placeholder="e.g. 01, 0110 (comma-separated words)">
-        <button class="btn-copy-block" title="Copy words in this block" style="border: 1px solid var(--glass-border);width:34px;height:34px;border-radius:8px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:1rem;flex-shrink:0;">📋</button>
-        <button class="btn-remove-block" title="Remove Block">&times;</button>
+        <input type="text" class="block-input" value="${initialWords}" placeholder="e.g. 0100, 0010 (comma-separated full words)">
+        <span class="block-live-pill"></span>
+        <button class="btn-copy-block" type="button" tabindex="-1" title="Copy words in this block" style="border: 1px solid var(--glass-border);width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:0.95rem;flex-shrink:0;background:#ffffff;">📋</button>
+        <button class="btn-remove-block" type="button" tabindex="-1" title="Remove Block">&times;</button>
     `;
     blocksContainer.appendChild(row);
-    
+
     let inputField = row.querySelector('.block-input');
-    
-    // Auto-select all text when focused so Cmd+C copies immediately
+    updateRowLivePill(row);
+
+    inputField.addEventListener('input', () => updateRowLivePill(row));
+
     inputField.addEventListener('focus', () => {
         inputField.select();
     });
-    
-    // Support Cmd+C / Ctrl+C even if no text is highlighted
+
+    // Enter -> Compute immediately; Tab / Shift+Tab -> Jump directly between block inputs
     inputField.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            document.getElementById('btn-compute').click();
+            return;
+        }
+        if (e.key === 'Tab') {
+            let allInputs = Array.from(blocksContainer.querySelectorAll('.block-input'));
+            let curIdx = allInputs.indexOf(inputField);
+            if (!e.shiftKey && curIdx >= 0 && curIdx < allInputs.length - 1) {
+                e.preventDefault();
+                allInputs[curIdx + 1].focus();
+                return;
+            }
+            if (e.shiftKey && curIdx > 0) {
+                e.preventDefault();
+                allInputs[curIdx - 1].focus();
+                return;
+            }
+        }
         if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'c') {
             if (inputField.selectionStart === inputField.selectionEnd) {
                 navigator.clipboard.writeText(inputField.value);
                 let origBg = inputField.style.backgroundColor;
-                inputField.style.backgroundColor = 'rgba(16, 185, 129, 0.2)';
-                setTimeout(() => { inputField.style.backgroundColor = origBg; }, 300);
+                inputField.style.backgroundColor = 'rgba(21, 128, 61, 0.14)';
+                setTimeout(() => { inputField.style.backgroundColor = origBg; }, 280);
             }
         }
     });
-    
+
     let copyBtn = row.querySelector('.btn-copy-block');
     copyBtn.addEventListener('click', () => {
         navigator.clipboard.writeText(inputField.value);
         copyBtn.innerHTML = '✅';
-        setTimeout(() => { copyBtn.innerHTML = '📋'; }, 1000);
+        setTimeout(() => { copyBtn.innerHTML = '📋'; }, 900);
     });
-    
+
     row.querySelector('.btn-remove-block').addEventListener('click', () => {
         if (blocksContainer.children.length > 1) {
             row.remove();
@@ -964,7 +1080,7 @@ function addBlockRow(initialWords = '', skipTypeset = false) {
             alert('At least one partition block is required.');
         }
     });
-    
+
     if (!skipTypeset) safeTypeset([row]);
 }
 
@@ -979,13 +1095,10 @@ function reindexBlocks(skipTypeset = false) {
 }
 
 function randomizeBlocks(num_blocks) {
-    blocksContainer.innerHTML = '';
-    blockCount = 0;
-    
     let block_sizes = [];
     let total_words = 0;
     for (let i = 0; i < num_blocks; i++) {
-        let size = (num_blocks === 1) ? 2 : (Math.random() < 0.35 ? 2 : 1);
+        let size = (num_blocks === 1) ? 2 : (Math.random() < 0.4 ? 2 : 1);
         block_sizes.push(size);
         total_words += size;
     }
@@ -995,19 +1108,10 @@ function randomizeBlocks(num_blocks) {
     for (let i = 0; i < num_blocks; i++) {
         let size = block_sizes[i];
         let words = [];
-        for (let j = 0; j < size; j++) {
-            words.push(pool[word_idx]);
-            word_idx++;
-        }
+        for (let j = 0; j < size; j++) words.push(pool[word_idx++]);
         blocks.push(words);
     }
-    
-    for (let b of blocks) {
-        addBlockRow(b.join(', '), true);
-    }
-    
-    reindexBlocks(true);
-    safeTypeset([blocksContainer]);
+    load_blocks_to_ui(blocks);
     document.getElementById('btn-compute').click();
 }
 
@@ -1022,323 +1126,314 @@ function load_blocks_to_ui(blocks) {
     safeTypeset([blocksContainer]);
 }
 
-// Global toggle for pair details in verification table
-window.togglePairDetail = function(idx) {
-    let el = document.getElementById(`pair-detail-${idx}`);
-    if (el) {
-        el.classList.toggle('hidden');
-        safeTypeset([el]);
-    }
-};
-
-// 3. Preset and Hunter Handlers
-document.getElementById('btn-preset-ex1').addEventListener('click', () => {
-    load_blocks_to_ui([['110', '011'], ['101']]);
+// ==========================================
+// 6. Preset, Hunter & Export Handlers
+// ==========================================
+document.getElementById('btn-preset-twosided').addEventListener('click', () => {
+    load_blocks_to_ui([['10'], ['01']]);
     document.getElementById('btn-compute').click();
 });
-
-document.getElementById('btn-preset-ex2').addEventListener('click', () => {
-    load_blocks_to_ui([['00110'], ['1000', '01011'], ['01100', '0111']]);
-    document.getElementById('btn-compute').click();
-});
-
-let btnPresetEx5414 = document.getElementById('btn-preset-ex5414');
-if (btnPresetEx5414) {
-    btnPresetEx5414.addEventListener('click', () => {
-        load_blocks_to_ui([['0001010', '01100'], ['0000001'], ['1010000']]);
-        document.getElementById('btn-compute').click();
-    });
-}
 
 document.getElementById('btn-preset-quasi').addEventListener('click', () => {
     load_blocks_to_ui([['10', '01']]);
     document.getElementById('btn-compute').click();
 });
 
-document.getElementById('btn-preset-twosided').addEventListener('click', () => {
-    load_blocks_to_ui([['10'], ['01']]);
+document.getElementById('btn-preset-ex1').addEventListener('click', () => {
+    load_blocks_to_ui([['0100', '0010'], ['101']]);
     document.getElementById('btn-compute').click();
 });
 
-function hunt_admissible(num_blocks, options = {}) {
-    let errorMsg = document.getElementById('error-msg');
-    errorMsg.style.display = 'none';
-    
-    let max_attempts = 400;
-    for (let attempt = 0; attempt < max_attempts; attempt++) {
-        let block_sizes = [];
-        let total_words = 0;
-        for (let i = 0; i < num_blocks; i++) {
-            let size = 1;
-            if (options.require_rich) {
-                size = (i < 2 || Math.random() < 0.5) ? 2 : 1;
-            } else {
-                size = (num_blocks === 1) ? 2 : (Math.random() < 0.35 ? 2 : 1);
-            }
-            block_sizes.push(size);
-            total_words += size;
-        }
-        
-        let pool = generate_incomparable_pool(total_words);
-        let word_idx = 0;
-        let P_test = [];
-        for (let i = 0; i < num_blocks; i++) {
-            let size = block_sizes[i];
-            let words = [];
-            for (let j = 0; j < size; j++) {
-                words.push(pool[word_idx]);
-                word_idx++;
-            }
-            P_test.push(words);
-        }
-        
-        if (!is_valid_partition_antichain(P_test)) continue;
-        
-        let adm = verify_admissibility(P_test);
-        if (adm.is_admissible) {
-            if (options.require_rich) {
-                let multi_count = P_test.filter(b => b.length >= 2).length;
-                if (multi_count < 2) continue;
-            }
-            load_blocks_to_ui(P_test);
-            document.getElementById('btn-compute').click();
-            return true;
-        }
-    }
-    
-    // Fallback certified examples from monograph if random search times out
-    if (num_blocks === 2) {
-        load_blocks_to_ui([['110', '011'], ['101']]);
-    } else if (num_blocks === 3) {
-        load_blocks_to_ui([['00110'], ['1000', '01011'], ['01100', '0111']]);
-    } else if (num_blocks === 4) {
-        load_blocks_to_ui([['00110'], ['1000', '01011'], ['01100', '0111'], ['000101']]);
-    } else {
-        load_blocks_to_ui([['10', '01']]);
-    }
+document.getElementById('btn-preset-ex2').addEventListener('click', () => {
+    load_blocks_to_ui([['010100', '001010'], ['011000', '000110'], ['1001']]);
     document.getElementById('btn-compute').click();
-    return false;
-}
+});
 
-document.getElementById('btn-hunt-adm-2').addEventListener('click', () => hunt_admissible(2));
-document.getElementById('btn-hunt-adm-3').addEventListener('click', () => hunt_admissible(3));
-document.getElementById('btn-hunt-adm-4').addEventListener('click', () => hunt_admissible(4));
-document.getElementById('btn-hunt-rich-adm').addEventListener('click', () => hunt_admissible(3, { require_rich: true }));
+document.getElementById('btn-preset-rich3').addEventListener('click', () => {
+    load_blocks_to_ui([['0001010', '01100'], ['0000001'], ['1010000']]);
+    document.getElementById('btn-compute').click();
+});
+
+document.getElementById('btn-preset-nonzb').addEventListener('click', () => {
+    load_blocks_to_ui([['01000', '0001'], ['000010', '00110']]);
+    document.getElementById('btn-compute').click();
+});
+
+document.getElementById('btn-hunt-zb-2').addEventListener('click', () => hunt_zero_bordered(2));
+document.getElementById('btn-hunt-zb-3').addEventListener('click', () => hunt_zero_bordered(3));
+document.getElementById('btn-hunt-zb-4').addEventListener('click', () => hunt_zero_bordered(4));
+document.getElementById('btn-hunt-rich-zb').addEventListener('click', () => hunt_zero_bordered(3, { require_rich: true }));
 document.getElementById('btn-random-antichain').addEventListener('click', () => randomizeBlocks(Math.random() < 0.5 ? 2 : 3));
 
 document.getElementById('btn-add-block').addEventListener('click', () => {
     addBlockRow('');
+    let inputs = blocksContainer.querySelectorAll('.block-input');
+    if (inputs.length > 0) inputs[inputs.length - 1].focus();
+});
+
+document.getElementById('btn-copy-formula').addEventListener('click', (e) => {
+    if (!current_formula_summands.length) return;
+    let formula_latex = `\\langle a \\rangle_{\\mathcal{P}} = ${current_formula_summands.join(' \\vee ')}`;
+    navigator.clipboard.writeText(formula_latex);
+    let btn = e.currentTarget;
+    let oldText = btn.innerHTML;
+    btn.innerHTML = '✅ Copied Formula!';
+    setTimeout(() => { btn.innerHTML = oldText; }, 1600);
 });
 
 document.getElementById('btn-export-latex').addEventListener('click', (e) => {
-    if (!current_P.length || !current_E.length) return;
-    let P_latex = current_P.map((b, i) => `\\Gamma_${i+1} = \\{ ${b.join(', ')} \\}`).join(',\\quad ');
+    if (!current_P.length || !current_E.length || !current_zb_result) return;
+    let P_latex = current_P.map((b, i) => `\\Gamma_${i + 1} = \\{ ${b.join(', ')} \\}`).join(',\\quad ');
     let E_latex = current_E.map((set, idx) => {
         let originNote = set.origin_label ? ` & (\\text{from } ${set.origin_label})` : '';
-        return `    S_${idx+1} &= \\{ ${set.join(', ')} \\}${originNote}`;
-    }).join(' \\\\\\ \n');
+        return `    S_${idx + 1} &= \\{ ${set.join(', ')} \\}${originNote}`;
+    }).join(' \\\\\n');
     let formula_latex = `\\langle a \\rangle_{\\mathcal{P}} = ${current_formula_summands.join(' \\vee ')}`;
-    let adm_note = current_is_admissible 
-        ? `According to Definition 5.4.7, every distinct index pair $i \\neq j$ satisfies both the concatenation and set replacement conditions; hence $\\mathcal{P}$ is an admissible partition ideal assignment (Admissible Ideal Assignment Set).`
-        : `Note: The partition ideal assignment $\\mathcal{P}$ does not satisfy all conditions of Definition 5.4.7 and is therefore not an admissible assignment.`;
-    
-    let fullLatex = `\\begin{example}\nConsider the partition ideal assignment $\\mathcal{P} = \\{ \\Gamma_1, \\dots, \\Gamma_{${current_P.length}} \\}$ on $\\mathsf{F}$ where\n\\[ ${P_latex} \\]\n${adm_note}\n\nBy Theorem 5.4.13 and Higman's Lemma, the stabilizer family $\\mathbb{E}(\\mathcal{P}) = \\min_{\\ll} \\mathcal{R}(\\mathcal{P})$ consists of the following minimal elements:\n\\begin{align*}\n${E_latex}\n\\end{align*}\nand the principal generator formula of the partition ideal element $\\langle a \\rangle_{\\mathcal{P}}$ in an ordered $le$-semigroup is given by:\n\\[ ${formula_latex} \\]\n\\end{example}`;
-    
+
+    let scope_note, structure_name;
+    if (current_zb_result.regime === 'identity') {
+        scope_note = `Since every block of $\\mathcal{P}$ is a singleton, $\\mathcal{P}$ is an identity ideal assignment set (and vacuously zero-bordered).`;
+        structure_name = `any $\\vee e$-semigroup`;
+    } else if (current_zb_result.regime === 'zero_bordered') {
+        scope_note = `Every non-singleton block $\\Gamma \\in \\mathcal{P}$ satisfies $\\operatorname{lm}(\\alpha) = 0 = \\operatorname{rm}(\\alpha)$ for all $\\alpha \\in \\Gamma$; hence $\\mathcal{P}$ is a zero-bordered ideal assignment set.`;
+        structure_name = `any distributive $le$-semigroup`;
+    } else if (current_zb_result.regime === 'single_block') {
+        scope_note = `Since $\\mathcal{P}$ is a single-block (trivial) ideal assignment set, the principal generator formula holds without requiring distributivity or zero borders.`;
+        structure_name = `any $le$-semigroup`;
+    } else {
+        scope_note = `Note: $\\mathcal{P}$ is not a zero-bordered ideal assignment set. Although the stabilizer family $\\mathbb{E}(\\mathcal{P})$ is finite, the closed-form generator formula below is not guaranteed in general.`;
+        structure_name = `a distributive $le$-semigroup (candidate formula)`;
+    }
+
+    let term_note = current_stabilizer_meta && current_stabilizer_meta.terminated
+        ? `The stabilizer iteration terminates at step $k^* = ${current_stabilizer_meta.k_star}$, yielding`
+        : `Computed minimal sets (step limit reached):`;
+
+    let fullLatex = `\\begin{example}\nConsider the ideal assignment set $\\mathcal{P} = \\{ \\Gamma_1, \\dots, \\Gamma_{${current_P.length}} \\}$ on $\\mathsf{F}$ where\n\\[\n  ${P_latex}\n\\]\n${scope_note} ${term_note}\n\\begin{align*}\n${E_latex}\n\\end{align*}\nand in ${structure_name}, the principal $\\mathcal{P}$-ideal element generated by $a$ is given by\n\\[\n  ${formula_latex}\n\\]\n\\end{example}`;
+
     navigator.clipboard.writeText(fullLatex);
-    let oldBtnText = e.currentTarget.innerHTML;
-    e.currentTarget.innerHTML = '✅ Copied LaTeX to Clipboard!';
-    e.currentTarget.style.borderColor = 'var(--success)';
-    setTimeout(() => { 
-        e.currentTarget.innerHTML = oldBtnText; 
-        e.currentTarget.style.borderColor = 'rgba(147,51,234,0.4)';
-    }, 2000);
+    let btn = e.currentTarget;
+    let oldBtnText = btn.innerHTML;
+    btn.innerHTML = '✅ Copied LaTeX to Clipboard!';
+    btn.style.borderColor = 'var(--success)';
+    setTimeout(() => {
+        btn.innerHTML = oldBtnText;
+        btn.style.borderColor = 'rgba(122,92,58,0.3)';
+    }, 1800);
 });
 
-// Initialize with Book Example 5.4.8 (Part 1) on load
-load_blocks_to_ui([['110', '011'], ['101']]);
-
+// ==========================================
+// 7. Main Compute Pipeline
+// ==========================================
 document.getElementById('btn-compute').addEventListener('click', () => {
     let errorMsg = document.getElementById('error-msg');
     let resultsSection = document.getElementById('results');
     errorMsg.style.display = 'none';
     errorMsg.innerText = '';
-    
+
     let rows = blocksContainer.querySelectorAll('.block-input');
     let P = [];
     let all_words_flat = [];
-    
+
     try {
         rows.forEach((input, idx) => {
             let val = input.value.trim();
-            if (!val) throw new Error(`Block \\(\\Gamma_{${idx+1}}\\) is empty.`);
+            if (!val) throw new Error(`Block \\(\\Gamma_{${idx + 1}}\\) is empty.`);
             let words = val.split(',').map(w => w.trim()).filter(w => w.length > 0);
-            if (words.length === 0) throw new Error(`Block \\(\\Gamma_{${idx+1}}\\) contains no valid words.`);
+            if (words.length === 0) throw new Error(`Block \\(\\Gamma_{${idx + 1}}\\) contains no valid words.`);
             for (let w of words) {
                 if (!/^[01]+$/.test(w)) {
-                    throw new Error(`Invalid word "${w}" in \\(\\Gamma_{${idx+1}}\\). Words must consist only of 0s and 1s.`);
+                    throw new Error(`Invalid word "${w}" in \\(\\Gamma_{${idx + 1}}\\). Words must consist only of 0 and 1.`);
                 }
                 if (!w.includes('0') || !w.includes('1')) {
-                    throw new Error(`Word "${w}" in \\(\\Gamma_{${idx+1}}\\) is not a Full Word (must contain at least one 0 and one 1).`);
+                    throw new Error(`Word "${w}" in \\(\\Gamma_{${idx + 1}}\\) is not a full word (must contain both 0 and 1).`);
                 }
                 all_words_flat.push(w);
             }
             P.push(canonical_words(words));
         });
-        
-        // Validate strict antichain property of F across all blocks (Paper Definition / Section 5)
+
+        // Validate disjointness and strict antichain property across all blocks
         let all_words_test = [];
         for (let i = 0; i < P.length; i++) {
-            for (let w of P[i]) {
-                all_words_test.push({ word: w, block_idx: i + 1 });
-            }
+            for (let w of P[i]) all_words_test.push({ word: w, block_idx: i + 1 });
         }
         for (let i = 0; i < all_words_test.length; i++) {
             for (let j = 0; j < all_words_test.length; j++) {
-                if (i !== j) {
-                    if (all_words_test[i].word === all_words_test[j].word) {
-                        throw new Error(`Contradiction of Partition Definition: Word "${all_words_test[i].word}" appears in multiple blocks (\\(\\Gamma_{${all_words_test[i].block_idx}}\\) and \\(\\Gamma_{${all_words_test[j].block_idx}}\\)). A partition assignment must consist of disjoint blocks!`);
-                    }
-                    if (is_reduction(all_words_test[i].word, all_words_test[j].word)) {
-                        throw new Error(`Contradiction of Antichain Definition: The union of all words across blocks is NOT an antichain of \\(\\mathbf{F}\\)! Word "${all_words_test[i].word}" (in \\(\\Gamma_{${all_words_test[i].block_idx}}\\)) reduces "${all_words_test[j].word}" (in \\(\\Gamma_{${all_words_test[j].block_idx}}\\)) under \\(\\leq\\) (remember that \\(0 \\leq_C 1\\)). According to the paper, \\(\\mathcal{P}\\) must be a partition assignment of a strict antichain of \\(\\mathbf{F}\\).`);
-                    }
+                if (i === j) continue;
+                if (all_words_test[i].word === all_words_test[j].word) {
+                    throw new Error(`Disjointness violation: word "${all_words_test[i].word}" appears in both \\(\\Gamma_{${all_words_test[i].block_idx}}\\) and \\(\\Gamma_{${all_words_test[j].block_idx}}\\). Blocks must be mutually disjoint.`);
+                }
+                if (is_reduction(all_words_test[i].word, all_words_test[j].word)) {
+                    throw new Error(`Antichain violation: "${all_words_test[i].word}" (in \\(\\Gamma_{${all_words_test[i].block_idx}}\\)) reduces "${all_words_test[j].word}" (in \\(\\Gamma_{${all_words_test[j].block_idx}}\\)) under \\(\\le\\) (note that \\(0 \\le_C 1\\)). The union of all blocks must form an antichain of \\(\\mathbf{F}\\).`);
                 }
             }
         }
-        
+
         let l_gamma = Math.max(...all_words_flat.map(w => w.length)) - 1;
-        
-        // Admissibility Verification (Definition 5.4.7)
-        let adm = verify_admissibility(P);
-        current_is_admissible = adm.is_admissible;
-        current_admissibility_result = adm;
-        
-        // Render Admissibility Banner Card
+
+        // 1. Zero-Bordered Check
+        let zb = verify_zero_bordered(P);
+        current_zb_result = zb;
+
         let bannerCard = document.getElementById('admissible-banner-card');
         let bannerIcon = document.getElementById('admissible-banner-icon');
         let bannerTitle = document.getElementById('admissible-banner-title');
         let bannerDesc = document.getElementById('admissible-banner-desc');
         let bannerBadge = document.getElementById('admissible-banner-badge');
-        
-        if (adm.is_admissible) {
+
+        if (zb.regime === 'identity') {
+            bannerCard.className = 'admissible-banner-card pass';
+            bannerIcon.innerText = '✨';
+            bannerTitle.innerText = 'Identity Ideal Assignment Set (Zero-Bordered)';
+            bannerDesc.innerHTML = 'Every block is a singleton (vacuously zero-bordered). The principal generator formula holds on every <strong>\\(\\vee e\\)-semigroup</strong> (no lattice distributivity required).';
+            bannerBadge.className = 'badge-status pass';
+            bannerBadge.innerText = '✅ Valid on all ∨e-Semigroups';
+        } else if (zb.regime === 'zero_bordered') {
             bannerCard.className = 'admissible-banner-card pass';
             bannerIcon.innerText = '🌟';
-            bannerTitle.innerText = 'Admissible Ideal Assignment Set';
-            bannerDesc.innerHTML = adm.is_single_block 
-                ? 'Single-block partition assignments are trivially admissible (no distinct index pairs \\(i \\neq j\\)).'
-                : `Satisfies Definition 5.4.7 for both Concatenation (Condition 1) and Set Replacement (Condition 2) across all ${adm.pairs.length} distinct index pairs \\(i \\neq j\\).`;
+            bannerTitle.innerText = 'Zero-Bordered Ideal Assignment Set';
+            let multiCount = zb.blocks.filter(b => !b.is_singleton).length;
+            bannerDesc.innerHTML = `All ${multiCount} non-singleton block${multiCount > 1 ? 's' : ''} consist solely of words starting and ending with \\(0\\). The principal generator formula holds on every <strong>distributive \\(le\\)-semigroup</strong>.`;
             bannerBadge.className = 'badge-status pass';
-            bannerBadge.innerText = '✅ Admissible Verified';
+            bannerBadge.innerText = '✅ Valid on Distributive LE';
+        } else if (zb.regime === 'single_block') {
+            bannerCard.className = 'admissible-banner-card warn';
+            bannerIcon.innerText = '📘';
+            bannerTitle.innerText = 'Single-Block (Trivial) Ideal Assignment Set';
+            bannerDesc.innerHTML = 'Although \\(\\Gamma_1\\) is not zero-bordered, a single-block partition still admits the exact principal generator formula on every <strong>\\(le\\)-semigroup</strong> (distributivity not required).';
+            bannerBadge.className = 'badge-status warn';
+            bannerBadge.innerText = '✅ Valid on all LE (1-Block)';
         } else {
             bannerCard.className = 'admissible-banner-card fail';
             bannerIcon.innerText = '⚠️';
-            bannerTitle.innerText = 'Non-Admissible Ideal Assignment';
-            let failedCount = adm.pairs.filter(p => !p.is_admissible).length;
-            bannerDesc.innerHTML = `Failed Definition 5.4.7 criteria in ${failedCount} index pair${failedCount > 1 ? 's' : ''} (the generator formula may not guarantee upper bound properties for \\(\\mathcal{P}\\)-ideals).`;
+            bannerTitle.innerText = 'Non-Zero-Bordered Multi-Block Partition';
+            let failedLabels = zb.failed_blocks.map(b => `\\(\\Gamma_{${b.index}}\\)`).join(', ');
+            bannerDesc.innerHTML = `Non-singleton block${zb.failed_blocks.length > 1 ? 's' : ''} ${failedLabels} contain words not bordered by \\(0\\). The stabilizer family \\(\\mathbb{E}(\\mathcal{P})\\) is still finite, but the closed-form generator formula is not guaranteed in general.`;
             bannerBadge.className = 'badge-status fail';
-            bannerBadge.innerText = '❌ Non-Admissible';
+            bannerBadge.innerText = '⚠️ Formula Not Guaranteed';
         }
-        
-        // Compute E
-        let E = compute_stabilizer_family(P);
+
+        // 2. Compute Stabilizer Family & Termination Analysis
+        let stab = compute_stabilizer_family(P);
+        let E = stab.E;
+        let meta = stab.meta;
         current_P = P;
         current_E = E;
-        
+        current_stabilizer_meta = meta;
+
         // Render Step 1 Summary
         document.getElementById('result-summary').innerHTML = `
-            \\[ \\mathcal{P} = \\{ ${P.map((b, idx) => `\\Gamma_{${idx+1}} = \\{ ${b.join(', ')} \\}`).join(',\\quad ')} \\} \\]
+            \\[ \\mathcal{P} = \\{ ${P.map((b, idx) => `\\Gamma_{${idx + 1}} = \\{ ${b.join(', ')} \\}`).join(',\\quad ')} \\} \\]
             <p>Total blocks \\(|\\mathcal{P}| = ${P.length}\\), maximum word length is \\(${l_gamma + 1}\\), giving length parameter \\(l_{\\mathcal{P}} = ${l_gamma}\\).</p>
             <p style="color: var(--success); font-weight:600; font-size:0.95rem;">✅ Verified: All blocks are mutually disjoint and their union forms a strict antichain on \\((\\mathsf{F}, \\le)\\).</p>
         `;
-        
-        // Render Step 2 Admissibility Matrix
-        let admEl = document.getElementById('result-admissibility');
-        if (adm.is_single_block) {
-            admEl.innerHTML = `
-                <div style="padding: 14px; background: var(--bg-secondary); border-radius: 10px; border: 1px solid var(--glass-border); font-size: 0.95rem;">
-                    Because \\(|\\mathcal{P}| = 1\\) (single block \\(\\Gamma_1\\)), there are no distinct index pairs \\(i \\neq j\\) to evaluate. Admissibility holds vacuously (Vacuously True according to Definition 5.4.7).
-                </div>
+
+        // Render Step 2: Block-by-Block Zero-Bordered Table
+        let zbRowsHtml = zb.blocks.map(b => {
+            let typeLabel = b.is_singleton
+                ? `<span class="condition-pill satisfied">Singleton (\\(|\\Gamma_{${b.index}}| = 1\\))</span>`
+                : `<span class="condition-pill" style="background:rgba(122,92,58,0.08); border:1px solid rgba(122,92,58,0.25); color:var(--accent-purple);">Non-Singleton (\\(|\\Gamma_{${b.index}}| = ${b.size}\\))</span>`;
+
+            let wordChips = b.words_info.map(wi => {
+                if (b.is_singleton) {
+                    return `<span class="word-chip">${wi.word} <small style="opacity:0.7;">(${wi.lm}…${wi.rm})</small></span>`;
+                }
+                let cls = wi.zero_bordered ? 'ok' : 'bad';
+                let mark = wi.zero_bordered ? '✓' : '✗';
+                return `<span class="word-chip ${cls}" title="lm=${wi.lm}, rm=${wi.rm}">${wi.word} <small>(${wi.lm}…${wi.rm} ${mark})</small></span>`;
+            }).join(' ');
+
+            let statusHtml;
+            if (b.is_singleton) {
+                statusHtml = `<span class="badge-status pass">✅ Exempt</span>`;
+            } else if (b.passed) {
+                statusHtml = `<span class="badge-status pass">✅ Zero-Bordered</span>`;
+            } else {
+                statusHtml = `<span class="badge-status fail">❌ Border ≠ 0</span>`;
+            }
+
+            return `
+                <tr>
+                    <td style="font-weight:700; white-space:nowrap;">\\(\\Gamma_{${b.index}}\\)</td>
+                    <td>${typeLabel}</td>
+                    <td>${wordChips}</td>
+                    <td style="text-align:center; white-space:nowrap;">${statusHtml}</td>
+                </tr>
             `;
-        } else {
-            let rowsHtml = adm.pairs.map((p, idx) => {
-                let cond1_pills = [];
-                if (p.cond1_a) cond1_pills.push(`<span class="condition-pill satisfied" title="${p.cond1_a_reason || ''}">✅ 1(a) Singleton</span>`);
-                if (p.cond1_b) cond1_pills.push(`<span class="condition-pill satisfied" title="${p.cond1_b_reason || ''}">✅ 1(b) Boundary Zeroes</span>`);
-                if (p.cond1_c) cond1_pills.push(`<span class="condition-pill satisfied">✅ 1(c) Exists \\(\\Gamma_{${p.cond1_c_reducers.join(',')}} \\ll \\Gamma_${p.i}\\Gamma_${p.j}\\)</span>`);
-                if (!p.cond1_satisfied) cond1_pills.push(`<span class="condition-pill failed">❌ Condition 1 Failed</span>`);
-                
-                let cond2_pills = [];
-                if (p.cond2_a) cond2_pills.push(`<span class="condition-pill satisfied">✅ 2(a) Singleton Replacer</span>`);
-                else if (p.cond2_b) cond2_pills.push(`<span class="condition-pill satisfied">✅ 2(b) All sets have \\(\\Gamma_k \\ll S\\) (${p.repset_count} sets)</span>`);
-                else cond2_pills.push(`<span class="condition-pill failed">❌ 2(b) Failed (${p.violating_sets.length} unreduced sets)</span>`);
-                
-                let statusBadge = p.is_admissible 
-                    ? `<span class="badge-status pass">✅ Satisfied</span>` 
-                    : `<span class="badge-status fail">❌ Violated</span>`;
-                    
-                let detailBtn = `<button class="pair-detail-btn" onclick="togglePairDetail(${idx})">🔍 View Details</button>`;
-                
-                let detailContent = `
-                    <div id="pair-detail-${idx}" class="pair-detail-content hidden">
-                        <div><strong>Concatenation \\(\\Gamma_${p.i}\\Gamma_${p.j}\\) (${p.concat_words.length} words):</strong> \\(\\{ ${p.concat_words.join(', ')} \\}\\)</div>
-                        ${p.cond2_a ? '<div style="margin-top:4px; color:var(--text-secondary);">Replacement: RepSet generation bypassed because the replacing block is a singleton (Condition 2(a)).</div>' : `
-                            <div style="margin-top:4px;"><strong>Replacement \\(\\operatorname{RepSet}(\\Gamma_${p.i}, \\{\\Gamma_${p.j}\\})\\) (${p.repset_count.toLocaleString()} sets${p.repset_pruned ? ' — verified via exact pruned RepSet' : ''}):</strong></div>
-                            <ul style="margin: 4px 0 0 16px; padding: 0;">
-                                ${p.repset_preview.map((s, s_idx) => `<li>\\(S_{${s_idx+1}} = \\{ ${s.join(', ')} \\}\\)</li>`).join('')}
-                                ${!p.repset_pruned && p.repset_count > 4 ? `<li>...and ${p.repset_count - 4} more sets</li>` : ''}
-                            </ul>
-                            ${p.violating_sets.length > 0 ? `<div style="color:var(--error); margin-top:4px;"><strong>Violating sets (no reducing \\(\\Gamma_k\\)):</strong> ${p.violating_sets.slice(0, 6).map(vs => `\\(\\{${vs.join(',')}\\}\\)`).join('; ')}${p.violating_sets.length > 6 ? ` ... (+${p.violating_sets.length - 6} more)` : ''}</div>` : ''}
-                        `}
+        }).join('');
+
+        document.getElementById('result-admissibility').innerHTML = `
+            <div class="admissible-table-wrapper">
+                <table class="admissible-table">
+                    <thead>
+                        <tr>
+                            <th>Block</th>
+                            <th>Block Type</th>
+                            <th>Words &amp; Boundary Check \\((\\operatorname{lm}, \\operatorname{rm})\\)</th>
+                            <th style="text-align:center;">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>${zbRowsHtml}</tbody>
+                </table>
+            </div>
+        `;
+
+        // Render Step 3a: Termination Certificate & Step-by-Step Timeline
+        let termBadgeClass = meta.terminated ? 'pass' : 'fail';
+        let termBadgeText = meta.terminated
+            ? `✅ Terminated & Certified at k* = ${meta.k_star}`
+            : `⚠️ Step Limit Reached (Not Certified)`;
+
+        let timelineItemsHtml = meta.steps.map((st, idx) => {
+            let cls = 'timeline-step';
+            let icon = '🔹';
+            if (st.kind === 'verify') { cls += ' certified'; icon = '✅'; }
+            else if (st.kind === 'limit') { cls += ' warning'; icon = '⚠️'; }
+            let arrow = idx < meta.steps.length - 1 ? `<div class="timeline-arrow">→</div>` : '';
+            return `
+                <div class="${cls}">
+                    <div class="timeline-step-title">
+                        <span>${icon} ${st.title}</span>
                     </div>
-                `;
-                
-                return `
-                    <tr>
-                        <td style="font-weight:700; white-space:nowrap;">\\(${p.pair_label}\\)</td>
-                        <td>${cond1_pills.join(' ')}</td>
-                        <td>${cond2_pills.join(' ')}</td>
-                        <td style="text-align:center;">${statusBadge}</td>
-                        <td>${detailBtn}${detailContent}</td>
-                    </tr>
-                `;
-            }).join('');
-            
-            admEl.innerHTML = `
-                <div class="admissible-table-wrapper">
-                    <table class="admissible-table">
-                        <thead>
-                            <tr>
-                                <th>Index Pair</th>
-                                <th>Concatenation (Condition 1)</th>
-                                <th>Set Replacement (Condition 2)</th>
-                                <th style="text-align:center;">Status</th>
-                                <th>Combinatorial Evidence</th>
-                            </tr>
-                        </thead>
-                        <tbody>${rowsHtml}</tbody>
-                    </table>
+                    <div style="color: var(--text-secondary);">${st.detail}</div>
                 </div>
+                ${arrow}
             `;
-        }
-        
-        // Render Stabilizer Family
+        }).join('');
+
+        document.getElementById('result-termination').innerHTML = `
+            <div class="termination-header">
+                <div style="font-weight: 700; color: var(--text-primary); font-size: 0.98rem;">
+                    ⏱️ Stabilizer Termination Analysis
+                </div>
+                <span class="badge-status ${termBadgeClass}">${termBadgeText}</span>
+            </div>
+            <div class="termination-timeline">${timelineItemsHtml}</div>
+            <div class="termination-equality-note">
+                <strong>Stabilizer Equality Check:</strong> ${meta.strict_equality_reason}
+            </div>
+        `;
+
+        // Render Step 3b: Minimal Stabilizer Family List
         let e_items = E.map((set, idx) => {
             let is_initial = P.some(pb => [...pb].sort().join(',') === [...set].sort().join(','));
             let badge = '';
             if (set.origin_type === 'initial' || is_initial) {
-                badge = `<span style="font-size:0.85em;font-weight:600;">[Initial Block]</span>`;
+                badge = `<span style="font-size:0.85em;font-weight:600;color:var(--accent-purple);">[Initial Block]</span>`;
             } else if (set.origin_type === 'concatenation') {
-                let origin_str = set.origin_label ? ` <span style="font-size:0.85em;margin-left:4px;">(from \\(${set.origin_label}\\))</span>` : '';
-                badge = `<span style="font-weight:700;font-size:0.85em;">[Surviving Concatenation Set]</span>${origin_str}`;
+                let origin_str = set.origin_label ? ` <span style="font-size:0.85em;margin-left:4px;color:var(--text-secondary);">(from \\(${set.origin_label}\\))</span>` : '';
+                badge = `<span style="font-weight:700;font-size:0.85em;color:#7e22ce;">[Concatenation]</span>${origin_str}`;
             } else {
-                let origin_str = set.origin_label ? ` <span style="font-size:0.85em;margin-left:4px;">(from \\(${set.origin_label}\\))</span>` : '';
-                badge = `<span style="font-weight:700;font-size:0.85em;">[Surviving Replacement Set]</span>${origin_str}`;
+                let origin_str = set.origin_label ? ` <span style="font-size:0.85em;margin-left:4px;color:var(--text-secondary);">(from \\(${set.origin_label}\\))</span>` : '';
+                badge = `<span style="font-weight:700;font-size:0.85em;color:var(--accent-pink);">[Replacement]</span>${origin_str}`;
             }
-            let copySetBtn = `<button class="btn-copy-set" data-words="${set.join(', ')}" title="Copy words in S_${idx+1}" style="border: 1px solid var(--glass-border);padding:2px 8px;border-radius:6px;font-size:0.8rem;cursor:pointer;margin-left:8px;">📋 Copy Words</button>`;
+            let copySetBtn = `<button class="btn-copy-set" type="button" data-words="${set.join(', ')}" title="Copy words in S_${idx + 1}" style="border: 1px solid var(--glass-border);background:#ffffff;padding:2px 8px;border-radius:6px;font-size:0.8rem;cursor:pointer;margin-left:8px;">📋 Copy</button>`;
             let step_k_val = set.step_k || 1;
-            return `<li style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:12px;gap:8px;border-bottom:1px solid var(--glass-border);padding-bottom:8px;"><div>\\(S_${idx+1} = \\{ ${set.join(', ')} \\}\\) ${badge} ${copySetBtn}</div><div style="font-weight:600;font-size:0.95em;font-family:monospace;margin-left:auto;">(k=${step_k_val})</div></li>`;
+            return `<li style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:10px;gap:8px;border-bottom:1px solid var(--glass-border);padding-bottom:8px;"><div>\\(S_${idx + 1} = \\{ ${set.join(', ')} \\}\\) ${badge} ${copySetBtn}</div><div style="font-weight:600;font-size:0.88em;font-family:monospace;color:var(--text-secondary);margin-left:auto;">step k=${step_k_val}</div></li>`;
         }).join('');
         document.getElementById('result-stabilizer').innerHTML = `<ul style="list-style-type:none;padding-left:0;line-height:1.8;margin:0;">${e_items}</ul>`;
-        
+
         document.querySelectorAll('.btn-copy-set').forEach(btn => {
             btn.addEventListener('click', (e) => {
                 navigator.clipboard.writeText(e.currentTarget.getAttribute('data-words'));
@@ -1347,169 +1442,121 @@ document.getElementById('btn-compute').addEventListener('click', () => {
                 setTimeout(() => { e.currentTarget.innerHTML = oldText; }, 1000);
             });
         });
-        
-        // Render WQO Minimality Filter Log
-        let logRows = current_checked_log.map((entry, idx) => {
-            let statusBadge = entry.survived 
-                ? `<span style="font-weight:700;">✅ Survived</span>` 
-                : `<span style="font-weight:600;">❌ Absorbed by \\(${entry.absorbed_by}\\)</span>`;
-            let wordsPreview = entry.words.length > 5 ? entry.words.slice(0, 5).join(', ') + `, ... (+${entry.words.length - 5} more)` : entry.words.join(', ');
+
+        // Render Candidate Filter Log
+        let logRows = current_checked_log.map(entry => {
+            let statusBadge = entry.survived
+                ? `<span style="font-weight:700;color:var(--success);">✅ Minimal (in \\(\\mathbb{E}\\))</span>`
+                : `<span style="font-weight:600;color:var(--error);">❌ Reduced by \\(${entry.absorbed_by}\\)</span>`;
+            let wordsPreview = entry.words.length > 5
+                ? entry.words.slice(0, 5).join(', ') + `, ... (+${entry.words.length - 5} more)`
+                : entry.words.join(', ');
             return `<tr style="border-bottom: 1px solid var(--glass-border);">
                 <td style="padding: 8px; font-family: monospace;">\\(${entry.label}\\)</td>
                 <td style="padding: 8px;">${entry.type}</td>
                 <td style="padding: 8px; text-align: center;">\\(k=${entry.step_k}\\)</td>
                 <td style="padding: 8px;">${statusBadge}</td>
-                <td style="padding: 8px; font-family: monospace;  font-size: 0.8rem;">\\(\\{ ${wordsPreview} \\}\\)</td>
+                <td style="padding: 8px; font-family: monospace; font-size: 0.8rem;">\\(\\{ ${wordsPreview} \\}\\)</td>
             </tr>`;
         }).join('');
-        
-        let logTableHtml = `<table style="width: 100%; border-collapse: collapse; text-align: left;">
-            <thead>
-                <tr style="border-bottom: 1px solid var(--glass-border); ">
-                    <th style="padding: 8px;">Candidate Set</th>
-                    <th style="padding: 8px;">Type</th>
-                    <th style="padding: 8px; text-align: center;">Step</th>
-                    <th style="padding: 8px;">\\(\\min_{\\ll}\\) Evaluation Status</th>
-                    <th style="padding: 8px;">Generated Words Preview</th>
-                </tr>
-            </thead>
-            <tbody>${logRows}</tbody>
-        </table>`;
-        
+
         let filterLogContainer = document.getElementById('filter-log-container');
         if (filterLogContainer) {
-            filterLogContainer.innerHTML = logTableHtml;
+            filterLogContainer.innerHTML = `<table style="width: 100%; border-collapse: collapse; text-align: left;">
+                <thead>
+                    <tr style="border-bottom: 1px solid var(--glass-border);">
+                        <th style="padding: 8px;">Candidate Set</th>
+                        <th style="padding: 8px;">Origin Type</th>
+                        <th style="padding: 8px; text-align: center;">Step</th>
+                        <th style="padding: 8px;">\\(\\min_{\\ll}\\) Status</th>
+                        <th style="padding: 8px;">Words Preview</th>
+                    </tr>
+                </thead>
+                <tbody>${logRows}</tbody>
+            </table>`;
         }
-        
+
         let toggleBtn = document.getElementById('btn-toggle-filter-log');
         if (toggleBtn && filterLogContainer) {
             toggleBtn.onclick = () => {
                 filterLogContainer.classList.toggle('hidden');
-                if (filterLogContainer.classList.contains('hidden')) {
-                    toggleBtn.innerHTML = '🔍 View WQO Minimality Filter Log (\\(\\min_{\\ll}\\) Evaluation of All Checked Candidates)';
-                } else {
-                    toggleBtn.innerHTML = '🙈 Hide WQO Minimality Filter Log';
-                }
+                toggleBtn.innerHTML = filterLogContainer.classList.contains('hidden')
+                    ? '🔍 Inspect Candidate Filter Log (\\(\\min_{\\ll}\\))'
+                    : '🙈 Hide Candidate Filter Log';
                 safeTypeset([toggleBtn, filterLogContainer]);
             };
         }
-        
-        // Render Lineage Tree
-        let treeHtml = E.map((set, idx) => {
-            let label = `S_{${idx+1}}`;
-            let color = 'var(--accent-cyan)';
-            let typeName = 'Initial Block';
-            let arrow = ` <-- \\(${set.origin_label || `\\Gamma_{${idx+1}}`}\\)`;
-            if (set.origin_type === 'concatenation') {
-                color = 'var(--accent-purple)';
-                typeName = 'Concatenation';
-                arrow = ` <-- \\(${set.origin_label}\\)`;
-            } else if (set.origin_type === 'replacement') {
-                color = 'var(--accent-pink)';
-                typeName = 'Replacement';
-                arrow = ` <-- \\(${set.origin_label}\\)`;
-            }
-            return `<div style="padding: 8px 14px;  border-left: 4px solid ${color}; border-radius: 8px; margin-bottom: 8px; display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
-                <strong style="color:${color}; font-size:1.05em;">\\(${label}\\)</strong> <span style="font-size:0.85em; opacity:0.8; background:var(--glass-border); padding:2px 8px; border-radius:4px;">[${typeName}]</span> <span style="">${arrow}</span> <span style="margin-left:auto; font-size:0.85em; ">(step k=${set.step_k || 1})</span>
-            </div>`;
-        }).join('');
-        let lineageEl = document.getElementById('result-lineage-tree');
-        if (lineageEl) lineageEl.innerHTML = treeHtml;
-        
+
+        // Render Clean Interactive SVG Diagram (Hasse Diagram by default!)
         lastComputedP = P;
         lastComputedE = E;
         lastCheckedLog = current_checked_log;
-        renderInteractiveGraph(currentGraphMode);
+        selectedDiagramNodeId = null;
+        renderInteractiveDiagram(currentGraphMode);
 
-        // Render Rare Phenomenon Radar
+        // Render Interesting Expansion Radar
         let rareBox = document.getElementById('rare-radar-box');
         let rareIcon = document.getElementById('rare-radar-icon');
         let rareTitle = document.getElementById('rare-radar-title');
         let rareText = document.getElementById('rare-radar-text');
         let rareBadge = document.getElementById('rare-radar-badge');
-        
+
         let concatCount = E.filter(s => s.origin_type === 'concatenation').length;
         let replaceCount = E.filter(s => s.origin_type === 'replacement').length;
         let maxK = Math.max(...E.map(s => s.step_k || 1));
-        
+
         let rareReasons = [];
-        if (maxK >= 3) {
-            rareReasons.push(`Deep survival hierarchy reached (Step k=${maxK}).`);
-        }
-        if (concatCount >= 1) {
-            rareReasons.push(`Surviving Concatenation Set detected (${concatCount} set${concatCount>1?'s':''}).`);
-        }
-        if (replaceCount >= 1) {
-            rareReasons.push(`Surviving Replacement Set detected (${replaceCount} set${replaceCount>1?'s':''}).`);
-        }
-        if (E.length >= P.length + 2) {
-            rareReasons.push(`High combinatorial expansion (|E| = ${E.length} vs |P| = ${P.length}).`);
-        }
-        
+        if (maxK >= 3) rareReasons.push(`Deep stabilization hierarchy reached (step k=${maxK}).`);
+        if (concatCount >= 1) rareReasons.push(`Surviving concatenation set${concatCount > 1 ? 's' : ''}: ${concatCount}.`);
+        if (replaceCount >= 1) rareReasons.push(`Surviving replacement set${replaceCount > 1 ? 's' : ''}: ${replaceCount}.`);
+        if (E.length >= P.length + 2) rareReasons.push(`Rich expansion: |E| = ${E.length} vs |P| = ${P.length}.`);
+
         if (rareBox) {
             if (rareReasons.length > 0) {
                 if (rareText) rareText.innerText = rareReasons.join(' ');
                 rareBox.classList.remove('hidden');
-                
-                // Switch themes: Gold if Replacement is present, Silver if only Concatenation is present
                 if (replaceCount > 0) {
-                    // GOLD THEME (Gold Trophy)
                     rareBox.style.border = '1px solid var(--accent-pink)';
-                    rareBox.style.background = 'linear-gradient(135deg, rgba(251,191,36,0.15) 0%, rgba(245,158,11,0.05) 100%)';
-                    rareBox.style.boxShadow = '0 0 25px rgba(251,191,36,0.2)';
+                    rareBox.style.background = 'linear-gradient(135deg, rgba(251,191,36,0.14) 0%, rgba(245,158,11,0.04) 100%)';
                     if (rareIcon) rareIcon.innerText = '🏆';
                     if (rareTitle) {
                         rareTitle.style.color = 'var(--accent-pink)';
-                        rareTitle.innerText = 'Rare Mathematical Phenomenon Detected!';
+                        rareTitle.innerText = 'Non-Trivial Stabilizer Expansion Detected';
                     }
-                    if (rareText) rareText.style.color = 'var(--text-secondary)';
-                    if (rareBadge) {
-                        rareBadge.style.background = 'rgba(251,191,36,0.2)';
-                        rareBadge.style.borderColor = 'var(--accent-pink)';
-                        rareBadge.style.color = 'var(--accent-pink)';
-                        rareBadge.innerText = 'WQO Gold Radar';
-                    }
+                    if (rareBadge) rareBadge.innerText = `k* = ${meta.k_star}`;
                 } else {
-                    // SILVER THEME (Silver Medal) - Only Concatenation found without Replacement
-                    rareBox.style.border = '1px solid var(--text-secondary)';
-                    rareBox.style.background = 'linear-gradient(135deg, rgba(203,213,225,0.15) 0%, rgba(148,163,184,0.05) 100%)';
-                    rareBox.style.boxShadow = '0 0 25px rgba(203,213,225,0.2)';
+                    rareBox.style.border = '1px solid var(--glass-border)';
+                    rareBox.style.background = 'var(--bg-secondary)';
                     if (rareIcon) rareIcon.innerText = '🥈';
                     if (rareTitle) {
                         rareTitle.style.color = 'var(--text-primary)';
-                        rareTitle.innerText = 'Surviving Concatenation Structure Detected!';
+                        rareTitle.innerText = 'Surviving Concatenation Structure Detected';
                     }
-                    if (rareText) rareText.style.color = 'var(--text-secondary)';
-                    if (rareBadge) {
-                        rareBadge.style.background = 'rgba(203,213,225,0.2)';
-                        rareBadge.style.borderColor = 'var(--text-secondary)';
-                        rareBadge.style.color = 'var(--text-secondary)';
-                        rareBadge.innerText = 'WQO Silver Radar';
-                    }
+                    if (rareBadge) rareBadge.innerText = `k* = ${meta.k_star}`;
                 }
             } else {
                 rareBox.classList.add('hidden');
             }
         }
 
-        // Render Valuations
+        // Render Step 4 Valuations
         let val_items = E.map((set, idx) => {
             let vals = set.map(w => word_valuation_latex(w));
             let meet_expr = vals.length === 1 ? vals[0] : `(${vals.join(' \\wedge ')})`;
-            return `<li>For \\(S_${idx+1} = \\{ ${set.join(', ')} \\}\\): \\(\\bigwedge_{\\omega \\in S_${idx+1}} \\overline{\\omega}(a) = ${meet_expr}\\)</li>`;
+            return `<li>For \\(S_${idx + 1} = \\{ ${set.join(', ')} \\}\\): \\(\\bigwedge_{\\omega \\in S_${idx + 1}} \\overline{\\omega}(a) = ${meet_expr}\\)</li>`;
         }).join('');
         document.getElementById('result-valuations').innerHTML = `<ul style="list-style-type:none;padding-left:0;line-height:2;">${val_items}</ul>`;
-        
-        // Render Formula
+
+        // Render Step 5 Generator Formula
         let join_powers = [];
         for (let j = 1; j <= l_gamma; j++) {
-            join_powers.push(j === 1 ? 'a' : `a^${j}`);
+            join_powers.push(j === 1 ? 'a' : (j < 10 ? `a^${j}` : `a^{${j}}`));
         }
         let meet_terms = E.map(set => {
             let vals = set.map(w => word_valuation_latex(w));
             return vals.length === 1 ? vals[0] : `(${vals.join(' \\wedge ')})`;
         });
-        
+
         let all_summands = [...join_powers, ...meet_terms];
         let unique_summands = [];
         let seen = new Set();
@@ -1520,13 +1567,28 @@ document.getElementById('btn-compute').addEventListener('click', () => {
             }
         }
         current_formula_summands = unique_summands;
-        
+
+        let formulaTitleEl = document.getElementById('formula-card-title');
+        let formulaDescEl = document.getElementById('formula-scope-desc');
+        if (zb.regime === 'identity') {
+            formulaTitleEl.textContent = 'Principal Partition Ideal Generator Formula (all ∨e-semigroups)';
+            formulaDescEl.innerHTML = 'Because \\(\\mathcal{P}\\) is an identity ideal assignment set (all blocks are singletons), the join over the stabilizer family yields the exact principal ideal element \\(\\langle a \\rangle_{\\mathcal{P}}\\) in every <strong>\\(\\vee e\\)-semigroup</strong>:';
+        } else if (zb.regime === 'zero_bordered') {
+            formulaTitleEl.textContent = 'Principal Partition Ideal Generator Formula (Distributive le-semigroups)';
+            formulaDescEl.innerHTML = 'Because \\(\\mathcal{P}\\) is a zero-bordered ideal assignment set, the join over the stabilizer family yields the exact principal ideal element \\(\\langle a \\rangle_{\\mathcal{P}}\\) in every <strong>distributive \\(le\\)-semigroup</strong>:';
+        } else if (zb.regime === 'single_block') {
+            formulaTitleEl.textContent = 'Principal Partition Ideal Generator Formula (Single-Block le-semigroups)';
+            formulaDescEl.innerHTML = 'Because \\(\\mathcal{P}\\) consists of a single block \\(\\Gamma_1\\), the formula below yields the exact principal ideal element \\(\\langle a \\rangle_{\\mathcal{P}}\\) in every <strong>\\(le\\)-semigroup</strong>:';
+        } else {
+            formulaTitleEl.textContent = 'Stabilizer Join Expression (Unverified for Non-Zero-Bordered Multi-Block)';
+            formulaDescEl.innerHTML = '<span style="color:var(--error);font-weight:600;">⚠️ Caution:</span> \\(\\mathcal{P}\\) is not zero-bordered. While \\(\\mathbb{E}(\\mathcal{P})\\) is finite, the expression below is not guaranteed to equal \\(\\langle a \\rangle_{\\mathcal{P}}\\) on all distributive \\(le\\)-semigroups:';
+        }
+
         let formula_str = `\\langle a \\rangle_{\\mathcal{P}} = ${unique_summands.join(' \\vee ')}`;
         document.getElementById('result-formula').innerHTML = `\\[ ${formula_str} \\]`;
-        
+
         resultsSection.classList.remove('hidden');
         safeTypeset([resultsSection, blocksContainer]);
-        
     } catch (err) {
         errorMsg.innerText = err.message;
         errorMsg.style.display = 'block';
@@ -1536,392 +1598,1039 @@ document.getElementById('btn-compute').addEventListener('click', () => {
 });
 
 // ==========================================
-// Interactive WQO Hasse Diagram & Lineage Network Renderer
+// 8. Pure Interactive SVG Diagram Engine (Freese Hasse + Layered Step Lineage)
+//    Inspired by poset_draw: bottom-up Hasse, transitive reduction (covering edges only),
+//    Freese 3-phase horizontal force layout, crossing minimization & vertex-on-edge clearance!
 // ==========================================
-let networkInstance = null;
-let currentGraphMode = 'lineage';
-let showAbsorbedNodes = false;
+let currentGraphMode = 'wqo'; // Default to clean bottom-up Hasse diagram!
+let showAbsorbedInLineage = false;
+let showReplacerEdges = false;
 let lastComputedP = [];
 let lastComputedE = [];
 let lastCheckedLog = [];
+let selectedDiagramNodeId = null;
+let currentDiagramState = null; // { nodes, edges, viewBox, panX, panY, zoom, ... }
 
-function inspectNode(node) {
-    let panel = document.getElementById('node-inspector-panel');
-    if (!panel || !node) return;
-    
-    let E = lastComputedE;
-    let reduces = [];
-    let reducedBy = [];
-    
-    if (node.words && Array.isArray(node.words)) {
-        for (let idx = 0; idx < E.length; idx++) {
-            let s = E[idx];
-            if (s.join(',') !== node.words.join(',')) {
-                if (set_ll(node.words, s)) reduces.push(`S_{${idx+1}}`);
-                if (set_ll(s, node.words)) reducedBy.push(`S_{${idx+1}}`);
+function pointToSegmentDist(px, py, ax, ay, bx, by) {
+    let dx = bx - ax, dy = by - ay;
+    let len2 = dx * dx + dy * dy;
+    if (len2 < 1e-9) return Math.hypot(px - ax, py - ay);
+    let t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / len2));
+    return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+}
+
+function countSegmentCrossings(x, y, edgesIdx) {
+    let cross = 0;
+    const ccw = (ax, ay, bx, by, cx, cy) => (cy - ay) * (bx - ax) - (by - ay) * (cx - ax);
+    for (let i = 0; i < edgesIdx.length; i++) {
+        let [a, b] = edgesIdx[i];
+        for (let j = i + 1; j < edgesIdx.length; j++) {
+            let [c, d] = edgesIdx[j];
+            if (a === c || a === d || b === c || b === d) continue;
+            let d1 = ccw(x[a], y[a], x[b], y[b], x[c], y[c]);
+            let d2 = ccw(x[a], y[a], x[b], y[b], x[d], y[d]);
+            let d3 = ccw(x[c], y[c], x[d], y[d], x[a], y[a]);
+            let d4 = ccw(x[c], y[c], x[d], y[d], x[b], y[b]);
+            if (((d1 > 1e-6 && d2 < -1e-6) || (d1 < -1e-6 && d2 > 1e-6)) &&
+                ((d3 > 1e-6 && d4 < -1e-6) || (d3 < -1e-6 && d4 > 1e-6))) {
+                cross++;
             }
         }
     }
-    
-    let statusHtml = node.survived ? 
-        '<span style=" font-weight:600; font-size:0.88rem;">✅ Minimal Stabilizer Element (Survives in \\(\\mathbb{E}\\))</span>' : 
-        `<span style=" font-weight:600; font-size:0.88rem;">❌ Absorbed by \\(${node.absorbed_by || 'E'}\\) under \\(\\ll\\)</span>`;
-
-    let wordTags = (node.words || []).map(w => `<span class="inspector-word-tag">${w}</span>`).join('');
-    
-    panel.innerHTML = `
-        <div style="border-bottom: 1px dashed var(--glass-border); padding-bottom: 12px; margin-bottom: 12px;">
-            <span style="font-size:0.75rem; text-transform:uppercase; letter-spacing:1px;   border: 1px solid var(--glass-border); padding:3px 8px; border-radius:6px; font-weight:600;">${node.set_type}</span>
-            <h3 style="margin: 10px 0 6px 0;  font-size: 1.35rem;">\\(${node.display_label}\\)</h3>
-            <div style=" font-size: 0.9rem; line-height: 1.5;">Origin: \\(${node.origin_label || 'User Defined'}\\)</div>
-            <div style="margin-top: 8px;">${statusHtml}</div>
-        </div>
-        <div style="flex-grow: 1;">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                <span style="font-size:0.9rem;  font-weight:600;">Word Elements (${(node.words || []).length}):</span>
-                <button onclick="navigator.clipboard.writeText('${(node.words || []).join(', ')}'); this.innerText='Copied!'; setTimeout(()=>this.innerText='📋 Copy Words', 1500);" style="background:var(--glass-border); border: 1px solid var(--glass-border);  padding:4px 10px; border-radius:6px; cursor:pointer; font-size:0.75rem;">📋 Copy Words</button>
-            </div>
-            <div style="max-height: 180px; overflow-y: auto;  padding: 8px; border-radius: 8px; border: 1px solid var(--glass-border);">
-                ${wordTags}
-            </div>
-        </div>
-        <div style="margin-top: 14px; border-top: 1px dashed var(--glass-border); padding-top: 12px; font-size:0.88rem;  line-height: 1.6;">
-            <div>⚡ <strong>Reduces (\\(\\ll\\)):</strong> ${reduces.length > 0 ? `\\(${reduces.join(', ')}\\)` : 'None'}</div>
-            <div style="margin-top:4px;">🛡️ <strong>Reduced by (\\(\\gg\\)):</strong> ${reducedBy.length > 0 ? `\\(${reducedBy.join(', ')}\\)` : 'None (Minimal Source)'}</div>
-        </div>
-    `;
-    safeTypeset([panel]);
+    return cross;
 }
 
-function renderInteractiveGraph(mode) {
-    currentGraphMode = mode || 'lineage';
-    let container = document.getElementById('network-graph-container');
-    if (!container) return;
-    
-    // Update active button states
-    let btnLin = document.getElementById('btn-graph-lineage');
-    let btnWqo = document.getElementById('btn-graph-wqo');
-    let btnAbs = document.getElementById('btn-graph-absorbed');
-    if (btnLin) btnLin.classList.toggle('active-mode', currentGraphMode === 'lineage');
-    if (btnWqo) btnWqo.classList.toggle('active-mode', currentGraphMode === 'wqo');
-    if (btnAbs) btnAbs.classList.toggle('active-mode', showAbsorbedNodes);
-    
-    if (typeof vis === 'undefined' || !vis.Network) {
-        container.innerHTML = '<div style="padding: 20px; text-align: center; ">⚠️ Graph visualization library (vis-network) is loading or unavailable. Please check internet connection for CDN.</div>';
-        return;
+// Freese Hasse layout (poset_draw principles):
+// - Edges point upward from smaller (bottom) to larger (top)
+// - Minimal elements in E(P) sit cleanly on rank 0 (bottom)
+// - Crossing-minimization swaps + Freese 3-phase horizontal attraction/repulsion + clearance repair
+function computeFreeseHasseLayout(nodes, coverEdges) {
+    let n = nodes.length;
+    if (n === 0) return { minX: 0, minY: 0, width: 520, height: 360, lanes: null };
+
+    let idxOf = {};
+    nodes.forEach((nd, i) => { idxOf[nd.id] = i; });
+
+    let up = Array.from({ length: n }, () => []);
+    let down = Array.from({ length: n }, () => []);
+    let edgesIdx = [];
+    for (let e of coverEdges) {
+        let u = idxOf[e.from], v = idxOf[e.to];
+        if (u === undefined || v === undefined || u === v) continue;
+        up[u].push(v);
+        down[v].push(u);
+        edgesIdx.push([u, v]);
     }
-    
+
+    // Height (longest chain down to minimal): minimal elements have height 0 (bottom row)
+    let height = new Int32Array(n).fill(-1);
+    function getH(u) {
+        if (height[u] !== -1) return height[u];
+        let h = 0;
+        for (let p of down[u]) h = Math.max(h, getH(p) + 1);
+        height[u] = h;
+        return h;
+    }
+    for (let i = 0; i < n; i++) getH(i);
+
+    // Depth (longest chain up to maximal)
+    let depth = new Int32Array(n).fill(-1);
+    function getD(u) {
+        if (depth[u] !== -1) return depth[u];
+        let d = 0;
+        for (let c of up[u]) d = Math.max(d, getD(c) + 1);
+        depth[u] = d;
+        return d;
+    }
+    for (let i = 0; i < n; i++) getD(i);
+
+    // Reachability for comparability
+    let leq = Array.from({ length: n }, () => new Uint8Array(n));
+    for (let i = 0; i < n; i++) {
+        let stack = [...up[i]];
+        while (stack.length) {
+            let cur = stack.pop();
+            if (leq[i][cur]) continue;
+            leq[i][cur] = 1;
+            for (let nxt of up[cur]) if (!leq[i][nxt]) stack.push(nxt);
+        }
+    }
+
+    // Vertical rank y (world coords, upward positive):
+    // Anchor minimal elements (survived in E) firmly at rank 0 (bottom), place dominated sets cleanly above by height!
+    let maxH = Math.max(0, ...height);
+    let y = new Float64Array(n);
+    for (let i = 0; i < n; i++) {
+        if (height[i] === 0) {
+            y[i] = 0;
+        } else {
+            // Balanced Freese rank shifted upward while preserving strict bottom-to-top covering order
+            let freeseR = (height[i] - depth[i] + maxH) / 2.0;
+            y[i] = Math.max(height[i], Math.round(freeseR * 2) / 2);
+        }
+    }
+    // Ensure every covering edge u -> v has y[v] >= y[u] + 0.75
+    for (let pass = 0; pass < n; pass++) {
+        for (let [u, v] of edgesIdx) {
+            if (y[v] < y[u] + 1.0) y[v] = y[u] + 1.0;
+        }
+    }
+
+    // Group by rank
+    let levelsMap = new Map();
+    for (let i = 0; i < n; i++) {
+        let key = Math.round(y[i] * 100);
+        if (!levelsMap.has(key)) levelsMap.set(key, []);
+        levelsMap.get(key).push(i);
+    }
+    let levelKeys = Array.from(levelsMap.keys()).sort((a, b) => a - b);
+
+    // Initial horizontal spread
+    let x = new Float64Array(n);
+    for (let key of levelKeys) {
+        let row = levelsMap.get(key);
+        let m = row.length;
+        row.forEach((u, k) => {
+            x[u] = (k - (m - 1) / 2) * 2.0;
+        });
+    }
+
+    // Barycenter sweeps + adjacent swap crossing minimization
+    for (let pass = 0; pass < 6; pass++) {
+        // Bottom-up barycenter
+        for (let li = 1; li < levelKeys.length; li++) {
+            let row = levelsMap.get(levelKeys[li]);
+            row.sort((a, b) => {
+                let ba = down[a].length ? down[a].reduce((s, p) => s + x[p], 0) / down[a].length : x[a];
+                let bb = down[b].length ? down[b].reduce((s, p) => s + x[p], 0) / down[b].length : x[b];
+                return ba - bb;
+            });
+            let m = row.length;
+            row.forEach((u, k) => { x[u] = (k - (m - 1) / 2) * 2.0; });
+        }
+        // Top-down barycenter
+        for (let li = levelKeys.length - 2; li >= 0; li--) {
+            let row = levelsMap.get(levelKeys[li]);
+            row.sort((a, b) => {
+                let ba = up[a].length ? up[a].reduce((s, c) => s + x[c], 0) / up[a].length : x[a];
+                let bb = up[b].length ? up[b].reduce((s, c) => s + x[c], 0) / up[b].length : x[b];
+                return ba - bb;
+            });
+            let m = row.length;
+            row.forEach((u, k) => { x[u] = (k - (m - 1) / 2) * 2.0; });
+        }
+        // Greedy same-level pairwise swap to strictly reduce crossings
+        let bestC = countSegmentCrossings(x, y, edgesIdx);
+        let improved = false;
+        for (let key of levelKeys) {
+            let row = levelsMap.get(key);
+            for (let a = 0; a < row.length; a++) {
+                for (let b = a + 1; b < row.length; b++) {
+                    let u = row[a], v = row[b];
+                    let tmp = x[u]; x[u] = x[v]; x[v] = tmp;
+                    let c = countSegmentCrossings(x, y, edgesIdx);
+                    if (c < bestC) {
+                        bestC = c;
+                        improved = true;
+                    } else {
+                        x[v] = x[u]; x[u] = tmp;
+                    }
+                }
+            }
+        }
+        if (!improved && pass >= 2) break;
+    }
+
+    // Freese 3-phase horizontal force refinement (keeps y fixed, aligns comparable pairs cleanly)
+    let z = new Float64Array(n);
+    for (let i = 0; i < n; i++) z[i] = y[i] * 2.0;
+
+    let attFac = 0.12 / Math.sqrt(Math.max(1, n));
+    let repFac = 1.0 / Math.sqrt(Math.max(1, n));
+    let phases = [
+        { att: 0.50 * attFac, rep: 2.5 * repFac, iters: 25 },
+        { att: 2.50 * attFac, rep: 0.6 * repFac, iters: 25 },
+        { att: 0.85 * attFac, rep: 1.4 * repFac, iters: 35 }
+    ];
+    let fx = new Float64Array(n);
+    for (let ph of phases) {
+        for (let it = 0; it < ph.iters; it++) {
+            fx.fill(0);
+            for (let i = 0; i < n; i++) {
+                for (let j = i + 1; j < n; j++) {
+                    let dx = x[j] - x[i];
+                    let dz = z[j] - z[i];
+                    if (leq[i][j] || leq[j][i]) {
+                        let f = ph.att * dx;
+                        fx[i] += f;
+                        fx[j] -= f;
+                    } else {
+                        let adx = Math.abs(dx), adz = Math.abs(dz);
+                        let denom = Math.max(0.08, adx * adx * adx + adz * adz * adz);
+                        let dir = dx >= 0 ? 1 : -1;
+                        let f = ph.rep * dir / denom;
+                        fx[i] -= f;
+                        fx[j] += f;
+                    }
+                }
+            }
+            for (let i = 0; i < n; i++) {
+                let step = Math.max(-0.25, Math.min(0.25, fx[i]));
+                x[i] += step;
+            }
+            // Enforce minimum spacing per rank (never overlap node boxes)
+            for (let key of levelKeys) {
+                let row = levelsMap.get(key).slice().sort((a, b) => x[a] - x[b]);
+                for (let k = 1; k < row.length; k++) {
+                    let prev = row[k - 1], cur = row[k];
+                    if (x[cur] - x[prev] < 1.75) {
+                        let mid = 0.5 * (x[prev] + x[cur]);
+                        x[prev] = mid - 0.875;
+                        x[cur] = mid + 0.875;
+                    }
+                }
+            }
+        }
+    }
+
+    // Vertex-on-edge clearance repair (poset_draw): nudge any node sitting too close to an unrelated edge
+    for (let pass = 0; pass < 8; pass++) {
+        let moved = false;
+        for (let [u, v] of edgesIdx) {
+            let minY = Math.min(y[u], y[v]) + 0.05;
+            let maxY = Math.max(y[u], y[v]) - 0.05;
+            for (let w = 0; w < n; w++) {
+                if (w === u || w === v) continue;
+                if (y[w] <= minY || y[w] >= maxY) continue;
+                let d = pointToSegmentDist(x[w], y[w], x[u], y[u], x[v], y[v]);
+                if (d < 0.42) {
+                    let t = (y[w] - y[u]) / (y[v] - y[u]);
+                    let ex = x[u] + t * (x[v] - x[u]);
+                    let pushDir = x[w] >= ex ? 1 : -1;
+                    x[w] += pushDir * (0.48 - d);
+                    moved = true;
+                }
+            }
+        }
+        if (!moved) break;
+    }
+
+    // Center horizontally and map to crisp SVG pixel coordinates (bottom-up!)
+    let minX = Math.min(...x), maxX = Math.max(...x);
+    let midX = 0.5 * (minX + maxX);
+    let maxRank = Math.max(...y);
+
+    const SCALE_X = 96;
+    const SCALE_Y = 108;
+    const PAD_X = 105;
+    const PAD_Y = 66;
+
+    for (let i = 0; i < n; i++) {
+        nodes[i].sx = (x[i] - midX) * SCALE_X;
+        nodes[i].sy = (maxRank - y[i]) * SCALE_Y; // rank 0 -> bottom!
+        nodes[i].rank = y[i];
+    }
+
+    let minSX = Math.min(...nodes.map(nd => nd.sx)) - PAD_X;
+    let maxSX = Math.max(...nodes.map(nd => nd.sx)) + PAD_X;
+    let minSY = Math.min(...nodes.map(nd => nd.sy)) - PAD_Y;
+    let maxSY = Math.max(...nodes.map(nd => nd.sy)) + PAD_Y;
+
+    return {
+        minX: minSX,
+        minY: minSY,
+        width: Math.max(520, maxSX - minSX),
+        height: Math.max(360, maxSY - minSY),
+        lanes: null
+    };
+}
+
+// Layered Step-by-Step Swimlane Layout for Lineage Mode (zero cycles, zero spaghetti)
+function computeLineageSwimlaneLayout(nodes, primaryEdges) {
+    let n = nodes.length;
+    if (n === 0) return { minX: 0, minY: 0, width: 520, height: 360, lanes: [] };
+
+    // Assign lane index:
+    // Lane 0: Initial blocks
+    // Lane 1: Step 1 Concatenations (only if present)
+    // Lane 2+: Step k Replacements (grouped by step_k)
+    let laneBuckets = new Map();
+    for (let nd of nodes) {
+        let laneKey;
+        if (nd.origin_type === 'initial') laneKey = 0;
+        else if (nd.origin_type === 'concatenation') laneKey = 1;
+        else laneKey = (nd.step_k || 2);
+        if (!laneBuckets.has(laneKey)) laneBuckets.set(laneKey, []);
+        laneBuckets.get(laneKey).push(nd);
+    }
+
+    let sortedKeys = Array.from(laneBuckets.keys()).sort((a, b) => a - b);
+    let nodeById = Object.fromEntries(nodes.map(nd => [nd.id, nd]));
+
+    const NODE_GAP_X = 165;
+    const LANE_GAP_Y = 122;
+    const LEFT_GUTTER = 130;
+
+    let lanes = [];
+    sortedKeys.forEach((lk, laneIdx) => {
+        let row = laneBuckets.get(lk);
+        // Sort row by barycenter of primary parents in earlier lanes (minimizes crossings!)
+        if (laneIdx > 0) {
+            row.sort((a, b) => {
+                let pa = a.base_parent_id && nodeById[a.base_parent_id] ? nodeById[a.base_parent_id].sx : 0;
+                let pb = b.base_parent_id && nodeById[b.base_parent_id] ? nodeById[b.base_parent_id].sx : 0;
+                if (pa !== pb) return pa - pb;
+                if (a.survived !== b.survived) return a.survived ? -1 : 1;
+                return a.id.localeCompare(b.id);
+            });
+        }
+
+        let m = row.length;
+        let yPos = laneIdx * LANE_GAP_Y;
+        row.forEach((nd, k) => {
+            nd.sx = (k - (m - 1) / 2) * NODE_GAP_X;
+            nd.sy = yPos;
+        });
+
+        let laneTitle = lk === 0 ? 'Initial Blocks' : (lk === 1 ? 'Step 1 · Concat' : `Step ${lk} · RepSet`);
+        lanes.push({ key: lk, y: yPos, title: laneTitle });
+    });
+
+    let minSX = Math.min(...nodes.map(nd => nd.sx)) - 110 - LEFT_GUTTER;
+    let maxSX = Math.max(...nodes.map(nd => nd.sx)) + 110;
+    let minSY = -66;
+    let maxSY = (sortedKeys.length - 1) * LANE_GAP_Y + 66;
+
+    return {
+        minX: minSX,
+        minY: minSY,
+        width: Math.max(580, maxSX - minSX),
+        height: Math.max(360, maxSY - minSY),
+        lanes
+    };
+}
+
+function buildDiagramNodes(includeAbsorbed) {
     let P = lastComputedP;
     let E = lastComputedE;
     let log = lastCheckedLog;
-    if (!P || !E || P.length === 0) return;
-    
     let nodeMap = {};
-    let edges = [];
-    
-    // 1. Add Initial Blocks P
+
+    // 1. Initial blocks P
     for (let i = 0; i < P.length; i++) {
         let block = P[i];
-        let nId = block.node_id || `G${i+1}`;
+        let nId = block.node_id || `G${i + 1}`;
         let sIdx = E.findIndex(s => s.join(',') === block.join(','));
         if (sIdx !== -1) {
             nodeMap[nId] = {
                 id: nId,
-                label: `Γ${i+1} ≡ S${sIdx+1}\n[Minimal Block]`,
-                title: `Initial Block Γ${i+1} (Survives as S${sIdx+1})\nWords: ${block.join(', ')}`,
-                color: { background: '#ffffff', border: '#7A5C3A', highlight: { background: '#faf8f5', border: '#4E3A29' } },
-                font: { color: '#111111', face: 'ui-monospace, monospace', size: 14 },
-                shape: 'box', margin: 12,
-                shadow: { enabled: true, color: 'rgba(56, 189, 248, 0.5)', size: 12 },
-                set_type: 'Initial Block ≡ Minimal Set',
-                display_label: `\\Gamma_{${i+1}} \\equiv S_{${sIdx+1}}`,
-                origin_label: `\\Gamma_{${i+1}}`,
+                shortTitle: `Γ${i + 1} ≡ S${sIdx + 1}`,
+                subtitle: block.length <= 2 ? `{${block.join(', ')}}` : `{${block[0]}, … (${block.length})}`,
+                kind: 'initial_survived',
+                origin_type: 'initial',
+                set_type: 'Initial Block (Minimal)',
+                display_label: `\\Gamma_{${i + 1}} \\equiv S_{${sIdx + 1}}`,
+                origin_label: `\\Gamma_{${i + 1}}`,
                 survived: true,
                 words: block,
-                step_k: block.step_k || 1,
+                step_k: 1,
+                base_parent_id: null,
+                replacer_parent_ids: [],
                 parent_ids: []
             };
         } else {
-            let absorbedBy = 'another set in E';
             let logItem = log.find(item => item.words && item.words.join(',') === block.join(','));
-            if (logItem && logItem.absorbed_by) absorbedBy = logItem.absorbed_by;
             nodeMap[nId] = {
                 id: nId,
-                label: `Γ${i+1}\n[Absorbed]`,
-                title: `Initial Block Γ${i+1} (Absorbed by ${absorbedBy})\nWords: ${block.join(', ')}`,
-                color: { background: '#ffffff', border: '#7A5C3A', highlight: { background: '#faf8f5', border: '#4E3A29' } },
-                font: { color: 'var(--text-secondary)', face: 'Outfit', size: 13 },
-                shape: 'box', margin: 10,
-                shapeProperties: { borderDashes: [5, 5] },
+                shortTitle: `Γ${i + 1}`,
+                subtitle: 'Absorbed',
+                kind: 'absorbed',
+                origin_type: 'initial',
                 set_type: 'Initial Block (Absorbed)',
-                display_label: `\\Gamma_{${i+1}}`,
-                origin_label: `\\Gamma_{${i+1}}`,
+                display_label: `\\Gamma_{${i + 1}}`,
+                origin_label: `\\Gamma_{${i + 1}}`,
                 survived: false,
-                absorbed_by: absorbedBy,
+                absorbed_by: (logItem && logItem.absorbed_by) || '\\mathbb{E}',
                 words: block,
-                step_k: block.step_k || 1,
+                step_k: 1,
+                base_parent_id: null,
+                replacer_parent_ids: [],
                 parent_ids: []
             };
         }
     }
-    
-    // 2. Add Surviving Minimal Sets E
+
+    // 2. Surviving minimal sets in E (excluding initial already added)
     for (let j = 0; j < E.length; j++) {
         let set = E[j];
-        if (set.origin_type === 'initial') continue; // already added as G(i+1)
-        let nId = set.node_id || `S${j+1}`;
+        if (set.origin_type === 'initial') continue;
+        let nId = set.node_id || `S${j + 1}`;
         if (!nodeMap[nId]) {
             let isRep = set.origin_type === 'replacement';
-            let bg = isRep ? 'var(--accent-pink)' : 'var(--accent-purple)';
-            let border = isRep ? 'var(--accent-pink)' : 'var(--accent-purple)';
-            let hlBg = isRep ? '#d97706' : '#7e22ce';
-            let hlBorder = isRep ? 'var(--text-secondary)' : '#e9d5ff';
-            let shadowCol = isRep ? 'rgba(251, 191, 36, 0.5)' : 'rgba(192, 132, 252, 0.5)';
-            
             nodeMap[nId] = {
                 id: nId,
-                label: `S${j+1}\n${isRep ? '[Replacement]' : '[Concatenation]'}`,
-                title: `Stabilizer Set S${j+1}\nOrigin: ${set.origin_label || ''}\nWords: ${set.join(', ')}`,
-                color: { background: bg, border: border, highlight: { background: hlBg, border: hlBorder } },
-                font: { color: '#111111', face: 'ui-monospace, monospace', size: 14 },
-                shape: 'box', margin: 12,
-                shadow: { enabled: true, color: shadowCol, size: 12 },
+                shortTitle: `S${j + 1}`,
+                subtitle: set.length <= 2 && set.join(', ').length <= 16 ? `{${set.join(', ')}}` : (isRep ? `RepSet · k=${set.step_k}` : 'Concat · k=1'),
+                kind: isRep ? 'replacement' : 'concatenation',
+                origin_type: set.origin_type || 'replacement',
                 set_type: isRep ? 'Surviving Replacement Set' : 'Surviving Concatenation Set',
-                display_label: `S_{${j+1}}`,
+                display_label: `S_{${j + 1}}`,
                 origin_label: set.origin_label || '',
                 survived: true,
                 words: set,
                 step_k: set.step_k || 1,
+                base_parent_id: set.base_parent_id || (set.parent_ids && set.parent_ids[0]) || null,
+                replacer_parent_ids: set.replacer_parent_ids || [],
                 parent_ids: set.parent_ids || []
             };
         }
     }
-    
-    // 3. Optionally add Absorbed Candidates
-    if (showAbsorbedNodes) {
+
+    // 3. Optionally include representative absorbed candidates (capped cleanly so SVG stays crisp & readable!)
+    if (includeAbsorbed) {
+        let maxAbs = 7;
+        let seenWordKeys = new Set(Object.values(nodeMap).map(nd => canonical_words(nd.words).join(',')));
+        let candidates = [];
         for (let item of log) {
-            if (!item.survived && item.node_id && !nodeMap[item.node_id]) {
-                nodeMap[item.node_id] = {
-                    id: item.node_id,
-                    label: `[Absorbed]\n${item.type}`,
-                    title: `Absorbed Candidate (${item.type})\nOrigin: ${item.label}\nAbsorbed by: ${item.absorbed_by}\nWords: ${(item.words||[]).join(', ')}`,
-                    color: { background: '#ffffff', border: '#7A5C3A', highlight: { background: '#faf8f5', border: '#4E3A29' } },
-                    font: { color: 'var(--text-secondary)', face: 'Outfit', size: 12 },
-                    shape: 'box', margin: 8,
-                    shapeProperties: { borderDashes: [4, 4] },
-                    set_type: `Absorbed Candidate (${item.type})`,
-                    display_label: item.label || 'Candidate',
-                    origin_label: item.label || '',
-                    survived: false,
-                    absorbed_by: item.absorbed_by || 'E',
-                    words: item.words || [],
-                    step_k: item.step_k || 1,
-                    parent_ids: item.parent_ids || []
-                };
+            if (item.survived || !item.node_id || nodeMap[item.node_id]) continue;
+            let wkey = canonical_words(item.words || []).join(',');
+            if (seenWordKeys.has(wkey)) continue;
+            seenWordKeys.add(wkey);
+            candidates.push(item);
+        }
+        // Prioritize shorter/cleaner candidates & concatenations first so Hasse chains read clearly
+        candidates.sort((a, b) => {
+            let ca = a.type === 'Concatenation' ? 0 : 1;
+            let cb = b.type === 'Concatenation' ? 0 : 1;
+            if (ca !== cb) return ca - cb;
+            return total_word_len(a.words || []) - total_word_len(b.words || []);
+        });
+        let addedAbs = 0;
+        for (let item of candidates.slice(0, maxAbs)) {
+            addedAbs++;
+            let tag = item.type === 'Concatenation' ? 'Concat' : `Rep k=${item.step_k}`;
+            let wordsPreview = (item.words || []).join(', ');
+            nodeMap[item.node_id] = {
+                id: item.node_id,
+                shortTitle: wordsPreview.length <= 14 ? `{${wordsPreview}}` : `C${addedAbs} (${tag})`,
+                subtitle: `Absorbed · ${tag}`,
+                kind: 'absorbed',
+                origin_type: item.type === 'Concatenation' ? 'concatenation' : 'replacement',
+                set_type: `Absorbed Candidate (${item.type})`,
+                display_label: item.label || `C_{${addedAbs}}`,
+                origin_label: item.label || '',
+                survived: false,
+                absorbed_by: item.absorbed_by || '\\mathbb{E}',
+                words: item.words || [],
+                step_k: item.step_k || 1,
+                base_parent_id: item.base_parent_id || (item.parent_ids && item.parent_ids[0]) || null,
+                replacer_parent_ids: item.replacer_parent_ids || [],
+                parent_ids: item.parent_ids || []
+            };
+        }
+    }
+
+    return nodeMap;
+}
+
+function inspectNode(node) {
+    let panel = document.getElementById('node-inspector-panel');
+    if (!panel || !node) return;
+
+    let E = lastComputedE;
+    let reduces = [];
+    let reducedBy = [];
+
+    if (node.words && Array.isArray(node.words)) {
+        for (let idx = 0; idx < E.length; idx++) {
+            let s = E[idx];
+            if (s.join(',') !== node.words.join(',')) {
+                if (set_ll(node.words, s)) reduces.push(`S_{${idx + 1}}`);
+                if (set_ll(s, node.words)) reducedBy.push(`S_{${idx + 1}}`);
             }
         }
     }
-    
-    let nodesArray = Object.values(nodeMap);
-    
-    // 4. Build Edges based on Mode
-    if (currentGraphMode === 'lineage') {
-        for (let node of nodesArray) {
-            if (node.parent_ids && node.parent_ids.length > 0) {
-                for (let pId of node.parent_ids) {
-                    if (nodeMap[pId]) {
-                        let isRep = node.set_type.includes('Replacement');
-                        let isCat = node.set_type.includes('Concatenation');
-                        edges.push({
-                            from: pId,
-                            to: node.id,
-                            label: isRep ? 'rep' : (isCat ? 'cat' : 'gen'),
-                            font: { align: 'middle', size: 11, color: 'var(--text-secondary)', background: 'rgba(15,23,42,0.85)', strokeWidth: 0 },
-                            color: { color: isRep ? 'var(--accent-pink)' : (isCat ? 'var(--accent-purple)' : 'var(--accent-blue)'), highlight: 'var(--text-primary)' },
-                            arrows: { to: { enabled: true, scaleFactor: 1.1 } },
-                            smooth: { type: 'cubicBezier', forceDirection: 'vertical', roundness: 0.35 },
-                            width: 2
-                        });
-                    }
-                }
-            }
-            if (!node.survived && node.absorbed_by && node.words) {
-                let targetId = null;
-                for (let tId in nodeMap) {
-                    if (tId !== node.id && nodeMap[tId].survived && set_ll(nodeMap[tId].words, node.words)) {
-                        targetId = tId;
-                        break;
-                    }
-                }
-                if (targetId) {
-                    edges.push({
-                        from: node.id,
-                        to: targetId,
-                        label: '<< absorbed by',
-                        font: { align: 'middle', size: 10, color: 'var(--error)', background: 'rgba(15,23,42,0.85)', strokeWidth: 0 },
-                        color: { color: 'var(--error)', highlight: 'var(--error)' },
-                        arrows: { to: { enabled: true, scaleFactor: 1.0 } },
-                        dashes: [5, 5],
-                        width: 1.5
-                    });
-                }
-            }
+
+    let statusHtml = node.survived
+        ? '<span style="font-weight:700;font-size:0.88rem;color:var(--success);">✅ Minimal Stabilizer Element (in \\(\\mathbb{E}(\\mathcal{P})\\))</span>'
+        : `<span style="font-weight:700;font-size:0.88rem;color:var(--error);">❌ Absorbed — reduced by \\(${node.absorbed_by || '\\mathbb{E}'}\\) under \\(\\ll\\)</span>`;
+
+    let wordTags = (node.words || []).map(w => `<span class="inspector-word-tag">${w}</span>`).join('');
+    let wordsRaw = (node.words || []).join(', ');
+
+    panel.innerHTML = `
+        <div style="border-bottom: 1px dashed var(--glass-border); padding-bottom: 12px; margin-bottom: 12px;">
+            <span style="font-size:0.74rem; text-transform:uppercase; letter-spacing:0.8px; border: 1px solid var(--glass-border); background:var(--bg-secondary); padding:3px 8px; border-radius:6px; font-weight:700; color:var(--text-secondary);">${node.set_type}</span>
+            <h3 style="margin: 10px 0 6px 0; font-size: 1.3rem;">\\(${node.display_label}\\)</h3>
+            <div style="font-size: 0.88rem; color: var(--text-secondary); line-height: 1.5;">Origin: \\(${node.origin_label || 'User Defined'}\\) · Step \\(k=${node.step_k || 1}\\)</div>
+            <div style="margin-top: 8px;">${statusHtml}</div>
+        </div>
+        <div style="flex-grow: 1;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                <span style="font-size:0.88rem; font-weight:700;">Words (${(node.words || []).length}):</span>
+                <button id="btn-inspector-copy-words" type="button" class="diagram-btn" style="padding:3px 9px;font-size:0.76rem;">📋 Copy</button>
+            </div>
+            <div style="max-height: 185px; overflow-y: auto; padding: 8px; border-radius: 8px; border: 1px solid var(--glass-border); background: var(--bg-secondary);">
+                ${wordTags}
+            </div>
+        </div>
+        <div style="margin-top: 14px; border-top: 1px dashed var(--glass-border); padding-top: 12px; font-size:0.86rem; line-height: 1.65;">
+            <div>⬆️ <strong>Reduces in \\(\\mathbb{E}\\) (\\(\\ll\\)):</strong> ${reduces.length > 0 ? `\\(${reduces.join(', ')}\\)` : 'None'}</div>
+            <div>⬇️ <strong>Reduced by \\(\\mathbb{E}\\) (\\(\\gg\\)):</strong> ${reducedBy.length > 0 ? `\\(${reducedBy.join(', ')}\\)` : 'None (Minimal)'}</div>
+        </div>
+    `;
+
+    let copyBtn = document.getElementById('btn-inspector-copy-words');
+    if (copyBtn) {
+        copyBtn.addEventListener('click', () => {
+            navigator.clipboard.writeText(wordsRaw);
+            copyBtn.textContent = '✅ Copied!';
+            setTimeout(() => { copyBtn.textContent = '📋 Copy'; }, 1200);
+        });
+    }
+    safeTypeset([panel]);
+}
+
+function renderInteractiveDiagram(mode) {
+    currentGraphMode = mode || 'wqo';
+    let container = document.getElementById('network-graph-container');
+    if (!container) return;
+
+    let btnWqo = document.getElementById('btn-graph-wqo');
+    let btnLin = document.getElementById('btn-graph-lineage');
+    let btnRep = document.getElementById('btn-graph-replacers');
+    let btnAbs = document.getElementById('btn-graph-absorbed');
+    let legendBar = document.getElementById('diagram-legend-bar');
+    let hintText = document.getElementById('diagram-hint-text');
+
+    let isHasse = (currentGraphMode === 'wqo');
+    let includeAbsorbed = isHasse ? true : showAbsorbedInLineage;
+
+    if (btnWqo) btnWqo.classList.toggle('active-mode', isHasse);
+    if (btnLin) btnLin.classList.toggle('active-mode', !isHasse);
+    if (btnRep) {
+        btnRep.classList.toggle('hidden', isHasse);
+        btnRep.classList.toggle('active-mode', showReplacerEdges);
+    }
+    if (btnAbs) {
+        btnAbs.classList.toggle('hidden', isHasse);
+        btnAbs.classList.toggle('active-mode', showAbsorbedInLineage);
+    }
+
+    if (legendBar) {
+        if (isHasse) {
+            legendBar.innerHTML = `
+                <span class="legend-item"><span class="legend-swatch" style="background:#f0fdf4;color:#15803d;"></span>Initial Block (Minimal)</span>
+                <span class="legend-item"><span class="legend-swatch" style="background:#f5f3ff;color:#6d28d9;"></span>Surviving Concatenation</span>
+                <span class="legend-item"><span class="legend-swatch" style="background:#fff7ed;color:#c2610c;"></span>Surviving Replacement</span>
+                <span class="legend-item"><span class="legend-swatch" style="background:#f8fafc;color:#64748b;border-style:dashed;"></span>Absorbed Candidate</span>
+                <span class="legend-item"><span class="legend-line" style="color:#7A5C3A;"></span>Covering relation (bottom \\(\\prec_{\\ll}\\) top)</span>
+            `;
+        } else {
+            legendBar.innerHTML = `
+                <span class="legend-item"><span class="legend-swatch" style="background:#f0fdf4;color:#15803d;"></span>Initial Block</span>
+                <span class="legend-item"><span class="legend-swatch" style="background:#f5f3ff;color:#6d28d9;"></span>Concatenation</span>
+                <span class="legend-item"><span class="legend-swatch" style="background:#fff7ed;color:#c2610c;"></span>Replacement</span>
+                <span class="legend-item"><span class="legend-line" style="color:#5c3d24;"></span>Base block lineage</span>
+                <span class="legend-item"><span class="legend-line dashed" style="color:#c2610c;"></span>Replacer block link (shown on select or toggle)</span>
+            `;
         }
-    } else if (currentGraphMode === 'wqo') {
+        safeTypeset([legendBar]);
+    }
+    if (hintText) {
+        hintText.innerHTML = isHasse
+            ? '👉 <strong>Hasse Convention:</strong> Minimal stabilizer sets \\(\\mathbb{E}(\\mathcal{P})\\) sit on the <strong>bottom row</strong>; absorbed sets sit above the minimal elements that reduce them. Click any node to highlight its down-set &amp; up-set.'
+            : '👉 <strong>Step Lineage:</strong> Each horizontal band is one iteration step. Click any node to highlight its exact base &amp; replacer parents and children without visual clutter.';
+        safeTypeset([hintText]);
+    }
+
+    if (!lastComputedP.length || !lastComputedE.length) return;
+
+    let nodeMap = buildDiagramNodes(includeAbsorbed);
+    let nodesArray = Object.values(nodeMap);
+    let edges = [];
+
+    if (isHasse) {
+        // Strict transitive reduction (covering edges only: A < B with no C strictly between)
         for (let i = 0; i < nodesArray.length; i++) {
             for (let j = 0; j < nodesArray.length; j++) {
                 if (i === j) continue;
-                let A = nodesArray[i];
-                let B = nodesArray[j];
-                if (set_ll(A.words, B.words)) {
-                    if (set_ll(B.words, A.words) && A.id > B.id) continue;
-                    
-                    let isDirectCover = true;
+                let A = nodesArray[i], B = nodesArray[j];
+                if (set_ll(A.words, B.words) && !set_ll(B.words, A.words)) {
+                    let isCover = true;
                     for (let k = 0; k < nodesArray.length; k++) {
                         if (k === i || k === j) continue;
                         let C = nodesArray[k];
-                        if (set_ll(A.words, C.words) && set_ll(C.words, B.words)) {
-                            if (!set_ll(C.words, A.words) && !set_ll(B.words, C.words)) {
-                                isDirectCover = false;
-                                break;
-                            }
+                        if (set_ll(A.words, C.words) && !set_ll(C.words, A.words) &&
+                            set_ll(C.words, B.words) && !set_ll(B.words, C.words)) {
+                            isCover = false;
+                            break;
                         }
                     }
-                    if (isDirectCover) {
-                        edges.push({
-                            from: A.id,
-                            to: B.id,
-                            label: '<< reduces',
-                            font: { align: 'middle', size: 11, color: '#a5f3fc', background: 'rgba(15,23,42,0.85)', strokeWidth: 0 },
-                            color: { color: '#06b6d4', highlight: '#22d3ee' },
-                            arrows: { to: { enabled: true, scaleFactor: 1.2 } },
-                            width: 2.5,
-                            dashes: true
-                        });
+                    if (isCover) {
+                        edges.push({ from: A.id, to: B.id, kind: 'cover' });
                     }
                 }
             }
         }
-    }
-    
-    let data = {
-        nodes: new vis.DataSet(nodesArray),
-        edges: new vis.DataSet(edges)
-    };
-    
-    let options = {
-        layout: {
-            hierarchical: {
-                enabled: currentGraphMode === 'lineage',
-                direction: 'UD',
-                sortMethod: 'directed',
-                levelSeparation: 120,
-                nodeSpacing: 170
+        let bounds = computeFreeseHasseLayout(nodesArray, edges);
+        currentDiagramState = {
+            mode: 'wqo',
+            nodes: nodesArray,
+            nodeMap,
+            edges,
+            bounds,
+            panX: 0,
+            panY: 0,
+            zoom: 1
+        };
+    } else {
+        for (let nd of nodesArray) {
+            if (nd.base_parent_id && nodeMap[nd.base_parent_id]) {
+                edges.push({ from: nd.base_parent_id, to: nd.id, kind: 'primary' });
             }
-        },
-        physics: {
-            enabled: currentGraphMode !== 'lineage',
-            barnesHut: {
-                gravitationalConstant: -5000,
-                centralGravity: 0.35,
-                springLength: 160,
-                springConstant: 0.04
-            },
-            stabilization: { iterations: 150 }
-        },
-        interaction: {
-            hover: true,
-            tooltipDelay: 150,
-            zoomView: true,
-            dragView: true,
-            navigationButtons: false
-        }
-    };
-    
-    if (networkInstance) {
-        networkInstance.destroy();
-    }
-    
-    networkInstance = new vis.Network(container, data, options);
-    
-    let defaultInspectNode = nodesArray.find(n => n.set_type.includes('Replacement')) || 
-                             nodesArray.find(n => n.set_type.includes('Concatenation')) || 
-                             nodesArray[0];
-    if (defaultInspectNode) {
-        inspectNode(defaultInspectNode);
-        networkInstance.selectNodes([defaultInspectNode.id]);
-    }
-    
-    networkInstance.on("selectNode", function (params) {
-        if (params.nodes && params.nodes.length > 0) {
-            let nId = params.nodes[0];
-            if (nodeMap[nId]) {
-                inspectNode(nodeMap[nId]);
+            if (nd.replacer_parent_ids && nd.replacer_parent_ids.length > 0) {
+                for (let rId of nd.replacer_parent_ids) {
+                    if (nodeMap[rId] && rId !== nd.base_parent_id) {
+                        edges.push({ from: rId, to: nd.id, kind: 'replacer' });
+                    }
+                }
             }
         }
-    });
+        let bounds = computeLineageSwimlaneLayout(nodesArray, edges.filter(e => e.kind === 'primary'));
+        currentDiagramState = {
+            mode: 'lineage',
+            nodes: nodesArray,
+            nodeMap,
+            edges,
+            bounds,
+            panX: 0,
+            panY: 0,
+            zoom: 1
+        };
+    }
+
+    if (!selectedDiagramNodeId || !nodeMap[selectedDiagramNodeId]) {
+        let defNode = nodesArray.find(n => n.kind === 'replacement') ||
+                      nodesArray.find(n => n.kind === 'concatenation') ||
+                      nodesArray[0];
+        if (defNode) {
+            selectedDiagramNodeId = defNode.id;
+            inspectNode(defNode);
+        }
+    }
+
+    drawDiagramSvg();
 }
 
-// Attach UI Event Listeners for Interactive Graph
+function getNodePalette(kind) {
+    if (kind === 'initial_survived') {
+        return { fill: '#f0fdf4', stroke: '#15803d', titleColor: '#14532d', subColor: '#166534', dash: '' };
+    }
+    if (kind === 'concatenation') {
+        return { fill: '#f5f3ff', stroke: '#6d28d9', titleColor: '#4c1d95', subColor: '#6d28d9', dash: '' };
+    }
+    if (kind === 'replacement') {
+        return { fill: '#fff7ed', stroke: '#c2610c', titleColor: '#7c2d12', subColor: '#9a3412', dash: '' };
+    }
+    return { fill: '#f8fafc', stroke: '#94a3b8', titleColor: '#475569', subColor: '#64748b', dash: '5 4' };
+}
+
+function drawDiagramSvg() {
+    let container = document.getElementById('network-graph-container');
+    let st = currentDiagramState;
+    if (!container || !st) return;
+
+    const NS = 'http://www.w3.org/2000/svg';
+    const BOX_W = 132;
+    const BOX_H = 48;
+
+    let { bounds, nodes, nodeMap, edges, mode } = st;
+    let selId = selectedDiagramNodeId;
+
+    // Compute focus neighborhood when a node is selected
+    let focusNodes = new Set();
+    let focusEdges = new Set();
+    if (selId && nodeMap[selId]) {
+        focusNodes.add(selId);
+        if (mode === 'wqo') {
+            // Highlight entire down-set and up-set of selId in Hasse diagram!
+            let selWords = nodeMap[selId].words;
+            for (let nd of nodes) {
+                if (set_ll(nd.words, selWords) || set_ll(selWords, nd.words)) {
+                    focusNodes.add(nd.id);
+                }
+            }
+            edges.forEach((e, idx) => {
+                if (focusNodes.has(e.from) && focusNodes.has(e.to)) {
+                    // Only highlight edges that lie on a comparable chain passing through selId
+                    let u = nodeMap[e.from].words, v = nodeMap[e.to].words;
+                    if ((set_ll(v, selWords) && set_ll(u, selWords)) || (set_ll(selWords, u) && set_ll(selWords, v))) {
+                        focusEdges.add(idx);
+                    }
+                }
+            });
+        } else {
+            // Lineage: highlight immediate parents (base + replacer) and children of selId
+            edges.forEach((e, idx) => {
+                if (e.from === selId || e.to === selId) {
+                    focusEdges.add(idx);
+                    focusNodes.add(e.from);
+                    focusNodes.add(e.to);
+                }
+            });
+        }
+    }
+
+    let vbW = bounds.width / st.zoom;
+    let vbH = bounds.height / st.zoom;
+    let cx = bounds.minX + bounds.width / 2 - st.panX;
+    let cy = bounds.minY + bounds.height / 2 - st.panY;
+    let vbX = cx - vbW / 2;
+    let vbY = cy - vbH / 2;
+
+    let svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('width', '100%');
+    svg.setAttribute('height', '100%');
+    svg.setAttribute('viewBox', `${vbX.toFixed(1)} ${vbY.toFixed(1)} ${vbW.toFixed(1)} ${vbH.toFixed(1)}`);
+    svg.style.display = 'block';
+    svg.style.cursor = 'grab';
+
+    // Arrowhead markers for Lineage mode
+    let defs = document.createElementNS(NS, 'defs');
+    const addMarker = (id, color) => {
+        let m = document.createElementNS(NS, 'marker');
+        m.setAttribute('id', id);
+        m.setAttribute('viewBox', '0 0 10 10');
+        m.setAttribute('refX', '8');
+        m.setAttribute('refY', '5');
+        m.setAttribute('markerWidth', '6');
+        m.setAttribute('markerHeight', '6');
+        m.setAttribute('orient', 'auto-start-reverse');
+        let p = document.createElementNS(NS, 'path');
+        p.setAttribute('d', 'M 0 1 L 10 5 L 0 9 z');
+        p.setAttribute('fill', color);
+        m.appendChild(p);
+        defs.appendChild(m);
+    };
+    addMarker('arrow-primary', '#5c3d24');
+    addMarker('arrow-replacer', '#c2610c');
+    addMarker('arrow-dim', '#cbd5e1');
+    svg.appendChild(defs);
+
+    // 1. Background Swimlanes (Lineage mode) or Subtle Minimal-Rank Band (Hasse mode)
+    if (mode === 'lineage' && bounds.lanes) {
+        let gLanes = document.createElementNS(NS, 'g');
+        for (let lane of bounds.lanes) {
+            let rect = document.createElementNS(NS, 'rect');
+            rect.setAttribute('x', bounds.minX + 8);
+            rect.setAttribute('y', lane.y - 44);
+            rect.setAttribute('width', bounds.width - 16);
+            rect.setAttribute('height', 88);
+            rect.setAttribute('rx', 10);
+            rect.setAttribute('fill', lane.key === 0 ? 'rgba(21, 128, 61, 0.04)' : 'rgba(122, 92, 58, 0.03)');
+            rect.setAttribute('stroke', 'rgba(122, 92, 58, 0.12)');
+            rect.setAttribute('stroke-width', '1');
+            gLanes.appendChild(rect);
+
+            let lbl = document.createElementNS(NS, 'text');
+            lbl.setAttribute('x', bounds.minX + 22);
+            lbl.setAttribute('y', lane.y + 4);
+            lbl.setAttribute('fill', '#6e5233');
+            lbl.setAttribute('font-size', '11.5');
+            lbl.setAttribute('font-weight', '700');
+            lbl.setAttribute('font-family', "'Outfit', sans-serif");
+            lbl.textContent = lane.title;
+            gLanes.appendChild(lbl);
+        }
+        svg.appendChild(gLanes);
+    } else if (mode === 'wqo' && nodes.length > 0) {
+        // Highlight bottom minimal rank band (E(P))
+        let minNodes = nodes.filter(nd => nd.rank === 0);
+        if (minNodes.length > 0) {
+            let y0 = minNodes[0].sy;
+            let band = document.createElementNS(NS, 'rect');
+            band.setAttribute('x', bounds.minX + 10);
+            band.setAttribute('y', y0 - 38);
+            band.setAttribute('width', bounds.width - 20);
+            band.setAttribute('height', 76);
+            band.setAttribute('rx', 12);
+            band.setAttribute('fill', 'rgba(21, 128, 61, 0.045)');
+            band.setAttribute('stroke', 'rgba(21, 128, 61, 0.22)');
+            band.setAttribute('stroke-dasharray', '5 4');
+            band.setAttribute('stroke-width', '1');
+            svg.appendChild(band);
+
+            let lbl = document.createElementNS(NS, 'text');
+            lbl.setAttribute('x', bounds.minX + 22);
+            lbl.setAttribute('y', y0 + 28);
+            lbl.setAttribute('fill', '#15803d');
+            lbl.setAttribute('font-size', '10.5');
+            lbl.setAttribute('font-weight', '700');
+            lbl.setAttribute('font-family', "'Outfit', sans-serif");
+            lbl.textContent = 'Minimal Stabilizer Layer E(P)';
+            svg.appendChild(lbl);
+        }
+    }
+
+    // 2. Edges
+    let gEdges = document.createElementNS(NS, 'g');
+    edges.forEach((e, idx) => {
+        let u = nodeMap[e.from], v = nodeMap[e.to];
+        if (!u || !v) return;
+
+        let isFocused = focusEdges.has(idx);
+        // In Lineage mode, hide secondary replacer edges unless toggle is ON or edge touches selected node
+        if (mode === 'lineage' && e.kind === 'replacer' && !showReplacerEdges && !isFocused) {
+            return;
+        }
+
+        let dimmed = selId && !isFocused;
+        if (mode === 'wqo') {
+            // Pure Hasse straight covering line from top of lower box to bottom of upper box
+            let line = document.createElementNS(NS, 'line');
+            line.setAttribute('x1', u.sx.toFixed(1));
+            line.setAttribute('y1', (u.sy - BOX_H / 2).toFixed(1));
+            line.setAttribute('x2', v.sx.toFixed(1));
+            line.setAttribute('y2', (v.sy + BOX_H / 2).toFixed(1));
+            line.setAttribute('stroke', isFocused ? '#c2610c' : '#7A5C3A');
+            line.setAttribute('stroke-width', isFocused ? '2.6' : '1.8');
+            line.setAttribute('stroke-opacity', dimmed ? '0.16' : (isFocused ? '0.95' : '0.68'));
+            line.setAttribute('stroke-linecap', 'round');
+            gEdges.appendChild(line);
+        } else {
+            // Smooth top-down cubic Bezier from bottom of parent to top of child
+            let x1 = u.sx, y1 = u.sy + BOX_H / 2;
+            let x2 = v.sx, y2 = v.sy - BOX_H / 2 - 4;
+            let midY = (y1 + y2) / 2;
+            let path = document.createElementNS(NS, 'path');
+            path.setAttribute('d', `M ${x1.toFixed(1)} ${y1.toFixed(1)} C ${x1.toFixed(1)} ${midY.toFixed(1)}, ${x2.toFixed(1)} ${midY.toFixed(1)}, ${x2.toFixed(1)} ${y2.toFixed(1)}`);
+            path.setAttribute('fill', 'none');
+            let isRep = (e.kind === 'replacer');
+            path.setAttribute('stroke', dimmed ? '#cbd5e1' : (isRep ? '#c2610c' : '#5c3d24'));
+            path.setAttribute('stroke-width', isFocused ? '2.4' : (isRep ? '1.4' : '1.8'));
+            path.setAttribute('stroke-opacity', dimmed ? '0.22' : (isFocused ? '0.95' : (isRep ? '0.55' : '0.72')));
+            if (isRep) path.setAttribute('stroke-dasharray', '5 4');
+            path.setAttribute('marker-end', dimmed ? 'url(#arrow-dim)' : (isRep ? 'url(#arrow-replacer)' : 'url(#arrow-primary)'));
+            gEdges.appendChild(path);
+        }
+    });
+    svg.appendChild(gEdges);
+
+    // 3. Nodes
+    let gNodes = document.createElementNS(NS, 'g');
+    for (let nd of nodes) {
+        let pal = getNodePalette(nd.kind);
+        let isSel = (nd.id === selId);
+        let dimmed = selId && !focusNodes.has(nd.id);
+
+        let g = document.createElementNS(NS, 'g');
+        g.style.cursor = 'pointer';
+        g.setAttribute('opacity', dimmed ? '0.26' : '1');
+
+        let rect = document.createElementNS(NS, 'rect');
+        rect.setAttribute('x', (nd.sx - BOX_W / 2).toFixed(1));
+        rect.setAttribute('y', (nd.sy - BOX_H / 2).toFixed(1));
+        rect.setAttribute('width', BOX_W);
+        rect.setAttribute('height', BOX_H);
+        rect.setAttribute('rx', '10');
+        rect.setAttribute('fill', pal.fill);
+        rect.setAttribute('stroke', isSel ? '#111111' : pal.stroke);
+        rect.setAttribute('stroke-width', isSel ? '2.8' : '1.8');
+        if (pal.dash && !isSel) rect.setAttribute('stroke-dasharray', pal.dash);
+        g.appendChild(rect);
+
+        let titleEl = document.createElementNS(NS, 'text');
+        titleEl.setAttribute('x', nd.sx.toFixed(1));
+        titleEl.setAttribute('y', (nd.sy - 5).toFixed(1));
+        titleEl.setAttribute('text-anchor', 'middle');
+        titleEl.setAttribute('fill', pal.titleColor);
+        titleEl.setAttribute('font-size', '12.5');
+        titleEl.setAttribute('font-weight', '700');
+        titleEl.setAttribute('font-family', "'Outfit', -apple-system, sans-serif");
+        titleEl.textContent = nd.shortTitle;
+        g.appendChild(titleEl);
+
+        let subEl = document.createElementNS(NS, 'text');
+        subEl.setAttribute('x', nd.sx.toFixed(1));
+        subEl.setAttribute('y', (nd.sy + 13).toFixed(1));
+        subEl.setAttribute('text-anchor', 'middle');
+        subEl.setAttribute('fill', pal.subColor);
+        subEl.setAttribute('font-size', '10.2');
+        subEl.setAttribute('font-family', "'Fira Code', ui-monospace, monospace");
+        subEl.textContent = nd.subtitle.length > 18 ? nd.subtitle.slice(0, 17) + '…' : nd.subtitle;
+        g.appendChild(subEl);
+
+        let tooltip = document.createElementNS(NS, 'title');
+        tooltip.textContent = `${nd.shortTitle} (${nd.set_type})\nWords: {${(nd.words || []).join(', ')}}`;
+        g.appendChild(tooltip);
+
+        g.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            selectedDiagramNodeId = nd.id;
+            inspectNode(nd);
+            drawDiagramSvg();
+        });
+
+        gNodes.appendChild(g);
+    }
+    svg.appendChild(gNodes);
+
+    // Click empty background -> clear focus highlight
+    svg.addEventListener('click', () => {
+        if (selectedDiagramNodeId !== null) {
+            selectedDiagramNodeId = null;
+            drawDiagramSvg();
+        }
+    });
+
+    // Smooth Drag-to-Pan & Wheel-to-Zoom
+    let dragging = false;
+    let lastClientX = 0, lastClientY = 0;
+    svg.addEventListener('pointerdown', (ev) => {
+        if (ev.target.closest('g[style*="pointer"]')) return;
+        dragging = true;
+        lastClientX = ev.clientX;
+        lastClientY = ev.clientY;
+        svg.style.cursor = 'grabbing';
+        svg.setPointerCapture(ev.pointerId);
+    });
+    svg.addEventListener('pointermove', (ev) => {
+        if (!dragging) return;
+        let rect = svg.getBoundingClientRect();
+        let scaleX = (bounds.width / st.zoom) / Math.max(1, rect.width);
+        let scaleY = (bounds.height / st.zoom) / Math.max(1, rect.height);
+        st.panX += (ev.clientX - lastClientX) * scaleX;
+        st.panY += (ev.clientY - lastClientY) * scaleY;
+        lastClientX = ev.clientX;
+        lastClientY = ev.clientY;
+        let curVbW = bounds.width / st.zoom;
+        let curVbH = bounds.height / st.zoom;
+        let curCx = bounds.minX + bounds.width / 2 - st.panX;
+        let curCy = bounds.minY + bounds.height / 2 - st.panY;
+        svg.setAttribute('viewBox', `${(curCx - curVbW / 2).toFixed(1)} ${(curCy - curVbH / 2).toFixed(1)} ${curVbW.toFixed(1)} ${curVbH.toFixed(1)}`);
+    });
+    const endDrag = () => {
+        dragging = false;
+        svg.style.cursor = 'grab';
+    };
+    svg.addEventListener('pointerup', endDrag);
+    svg.addEventListener('pointercancel', endDrag);
+
+    svg.addEventListener('wheel', (ev) => {
+        ev.preventDefault();
+        let factor = ev.deltaY < 0 ? 1.12 : 1 / 1.12;
+        st.zoom = Math.max(0.45, Math.min(3.5, st.zoom * factor));
+        drawDiagramSvg();
+    }, { passive: false });
+
+    container.innerHTML = '';
+    container.appendChild(svg);
+}
+
+// ==========================================
+// 9. Diagram Toolbar, Fullscreen Fix & Initial Boot
+// ==========================================
 document.addEventListener('DOMContentLoaded', () => {
-    let btnLin = document.getElementById('btn-graph-lineage');
     let btnWqo = document.getElementById('btn-graph-wqo');
+    let btnLin = document.getElementById('btn-graph-lineage');
+    let btnRep = document.getElementById('btn-graph-replacers');
     let btnAbs = document.getElementById('btn-graph-absorbed');
     let btnFit = document.getElementById('btn-graph-fit');
     let btnFull = document.getElementById('btn-graph-fullscreen');
     let btnExitFull = document.getElementById('btn-exit-fullscreen');
     let gridContainer = document.querySelector('.graph-grid-container');
-    
-    if (btnLin) btnLin.addEventListener('click', () => renderInteractiveGraph('lineage'));
-    if (btnWqo) btnWqo.addEventListener('click', () => renderInteractiveGraph('wqo'));
+
+    if (btnWqo) btnWqo.addEventListener('click', () => renderInteractiveDiagram('wqo'));
+    if (btnLin) btnLin.addEventListener('click', () => renderInteractiveDiagram('lineage'));
+    if (btnRep) btnRep.addEventListener('click', () => {
+        showReplacerEdges = !showReplacerEdges;
+        renderInteractiveDiagram('lineage');
+    });
     if (btnAbs) btnAbs.addEventListener('click', () => {
-        showAbsorbedNodes = !showAbsorbedNodes;
-        renderInteractiveGraph(currentGraphMode);
+        showAbsorbedInLineage = !showAbsorbedInLineage;
+        renderInteractiveDiagram('lineage');
     });
     if (btnFit) btnFit.addEventListener('click', () => {
-        if (networkInstance) networkInstance.fit({ animation: { duration: 500, easingFunction: 'easeInOutQuad' } });
-    });
-    
-    function toggleFullscreenCanvas() {
-        if (!gridContainer) return;
-        let isFull = gridContainer.classList.toggle('fullscreen-mode');
-        if (btnFull) {
-            if (isFull) {
-                btnFull.innerHTML = '❌ Exit Fullscreen';
-                btnFull.style.background = 'rgba(239, 68, 68, 0.25)';
-                btnFull.style.borderColor = '#fca5a5';
-                btnFull.style.color = '#fecaca';
-                try {
-                    if (document.documentElement.requestFullscreen) {
-                        document.documentElement.requestFullscreen();
-                    }
-                } catch(e) {}
-            } else {
-                btnFull.innerHTML = '⛶ Fullscreen Canvas';
-                btnFull.style.background = 'rgba(59, 130, 246, 0.2)';
-                btnFull.style.borderColor = 'rgba(59, 130, 246, 0.5)';
-                btnFull.style.color = 'var(--accent-blue)';
-                try {
-                    if (document.fullscreenElement && document.exitFullscreen) {
-                        document.exitFullscreen();
-                    }
-                } catch(e) {}
-            }
+        if (currentDiagramState) {
+            currentDiagramState.panX = 0;
+            currentDiagramState.panY = 0;
+            currentDiagramState.zoom = 1;
+            drawDiagramSvg();
         }
-        if (networkInstance) {
-            setTimeout(() => {
-                networkInstance.redraw();
-                networkInstance.fit({ animation: { duration: 400, easingFunction: 'easeInOutQuad' } });
-            }, 300);
+    });
+
+    function setFullscreen(enable) {
+        if (!gridContainer) return;
+        gridContainer.classList.toggle('fullscreen', enable);
+        if (btnExitFull) btnExitFull.classList.toggle('hidden', !enable);
+        if (btnFull) btnFull.innerHTML = enable ? '✖ Exit Fullscreen' : '⛶ Fullscreen';
+        if (enable) {
+            try {
+                if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+                    document.documentElement.requestFullscreen().catch(() => {});
+                }
+            } catch (e) {}
+        } else {
+            try {
+                if (document.fullscreenElement && document.exitFullscreen) {
+                    document.exitFullscreen().catch(() => {});
+                }
+            } catch (e) {}
         }
     }
-    
-    if (btnFull) btnFull.addEventListener('click', toggleFullscreenCanvas);
-    if (btnExitFull) btnExitFull.addEventListener('click', toggleFullscreenCanvas);
-    
+
+    if (btnFull) btnFull.addEventListener('click', () => {
+        setFullscreen(!gridContainer.classList.contains('fullscreen'));
+    });
+    if (btnExitFull) btnExitFull.addEventListener('click', () => setFullscreen(false));
+
     document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && gridContainer && gridContainer.classList.contains('fullscreen-mode')) {
-            toggleFullscreenCanvas();
+        if (e.key === 'Escape' && gridContainer && gridContainer.classList.contains('fullscreen')) {
+            setFullscreen(false);
         }
     });
+
+    // Boot with a clean certified Zero-Bordered 2-block preset
+    load_blocks_to_ui([['0100', '0010'], ['101']]);
 });

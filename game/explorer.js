@@ -64,6 +64,7 @@
             btnNextOrder: document.getElementById('exp-btn-next-order'),
             btnRandomSemigroup: document.getElementById('exp-btn-random'),
             semigroupBadge: document.getElementById('exp-semigroup-badge'),
+            distributiveBadge: document.getElementById('exp-distributive-badge'),
 
             // Info & Tables
             semigroupTitle: document.getElementById('exp-semigroup-title'),
@@ -152,6 +153,21 @@
 
     function join(join_table, a, b) {
         return join_table[a - 1][b - 1];
+    }
+
+    function is_distributive_lattice(join_table, meet_table) {
+        if (!join_table || !meet_table) return null;
+        let n = join_table.length;
+        for (let u = 0; u < n; u++) {
+            for (let v = 0; v < n; v++) {
+                for (let w = 0; w < n; w++) {
+                    let lhs = meet_table[u][join_table[v][w] - 1];
+                    let rhs = join_table[meet_table[u][v] - 1][meet_table[u][w] - 1];
+                    if (lhs !== rhs) return false;
+                }
+            }
+        }
+        return true;
     }
 
     function is_full_word(alpha) {
@@ -649,10 +665,24 @@
             if (dom.meetTableBox) dom.meetTableBox.style.display = 'block';
             renderMatrixTable(dom.joinTableContainer, entry.join, 'Lattice Join Table', '∨');
             renderMatrixTable(dom.meetTableContainer, entry.meet, 'Lattice Meet Table', '∧');
+            if (dom.distributiveBadge) {
+                let isDist = is_distributive_lattice(entry.join, entry.meet);
+                dom.distributiveBadge.style.display = 'inline-flex';
+                if (isDist) {
+                    dom.distributiveBadge.className = 'badge-status pass';
+                    dom.distributiveBadge.textContent = 'Distributive Lattice';
+                    dom.distributiveBadge.title = 'Satisfies u ∧ (v ∨ w) = (u ∧ v) ∨ (u ∧ w) for all u, v, w';
+                } else {
+                    dom.distributiveBadge.className = 'badge-status warn';
+                    dom.distributiveBadge.textContent = 'Non-Distributive Lattice';
+                    dom.distributiveBadge.title = 'Contains a non-distributive sublattice (fails u ∧ (v ∨ w) = (u ∧ v) ∨ (u ∧ w))';
+                }
+            }
         } else {
             if (detailsElem) detailsElem.style.display = 'none';
             if (dom.joinTableBox) dom.joinTableBox.style.display = 'none';
             if (dom.meetTableBox) dom.meetTableBox.style.display = 'none';
+            if (dom.distributiveBadge) dom.distributiveBadge.style.display = 'none';
         }
 
         // Render Hasse Diagram
