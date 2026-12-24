@@ -751,4 +751,39 @@
         </div> <!-- portal-pane-explorer -->
     </div>
     <!-- Detailed Derivation & Reduction Proof Modal (on-demand) -->
-    <div id="proof-detail-modal" cl
+    <div id="proof-detail-modal" class="proof-modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="proof-modal-title">
+        <div class="proof-modal-dialog">
+            <div class="proof-modal-header">
+                <div>
+                    <div id="proof-modal-kicker" class="proof-modal-kicker"></div>
+                    <h3 id="proof-modal-title" class="proof-modal-title"></h3>
+                    <div id="proof-modal-subtitle" class="proof-modal-subtitle"></div>
+                </div>
+                <button id="btn-close-proof-modal" type="button" class="proof-modal-close" aria-label="Close detailed proof">✕ Close</button>
+            </div>
+            <div id="proof-modal-body" class="proof-modal-body"></div>
+        </div>
+    </div>
+
+    <script src="app.js?v=20261224c"></script>
+    <script src="explorer.js?v=20261224b"></script>
+
+<footer class="site-footer">
+  <p>© <span id="y"></span> Nareupanat Lekkoksung</p>
+</footer>
+<script>
+  document.getElementById('y').textContent = new Date().getFullYear();
+  document.addEventListener("DOMContentLoaded", function() {
+    var currentUrl = window.location.pathname; 
+    var navLinks = document.querySelectorAll('.nav a');
+    navLinks.forEach(function(link) {
+      var linkUrl = link.getAttribute('href');
+      if (linkUrl === currentUrl || (linkUrl === '/' && currentUrl === '/index.html')) {
+        link.classList.add('active');
+      }
+    });
+  });
+</script>
+
+</body>
+</html>
