@@ -1825,4 +1825,143 @@ h1 { font-size: 2.15rem; font-weight: 700; }
     .proof-modal-header, .proof-modal-body { padding: 12px 14px; }
 }
 
+/* ==========================================
+   RepSet Groups Mode Inspector Styles
+   ========================================== */
+.group-stats-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+}
+.group-stat-pill {
+    font-size: 0.74rem;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--glass-border);
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+    white-space: nowrap;
+}
+.group-stat-pill.surv {
+    background: #f0fdf4;
+    border-color: #86efac;
+    color: #166534;
+}
+.group-stat-pill.abs {
+    background: #fef2f2;
+    border-color: #fecaca;
+    color: #991b1b;
+}
+.group-stat-pill.base {
+    background: #f1f5f9;
+    border-color: #cbd5e1;
+    color: #475569;
+}
+
+.group-reducers-bar {
+    margin-top: 8px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.78rem;
+}
+.group-reducer-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid #bae6fd;
+    background: #f0f9ff;
+    color: #0369a1;
+    font-weight: 700;
+    font-size: 0.74rem;
+    cursor: pointer;
+    transition: background 0.14s ease, border-color 0.14s ease;
+}
+.group-reducer-chip:hover {
+    background: #e0f2fe;
+    border-color: #0284c7;
+}
+
+.group-filter-tabs {
+    display: flex;
+    gap: 5px;
+    margin: 10px 0 8px 0;
+    flex-wrap: wrap;
+}
+.group-filter-btn {
+    padding: 3px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--glass-border);
+    background: #ffffff;
+    color: var(--text-secondary);
+    font-size: 0.75rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+.group-filter-btn.active {
+    background: var(--accent-purple);
+    border-color: var(--accent-purple);
+    color: #ffffff;
+}
+
+.group-items-list {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    max-height: 295px;
+    overflow-y: auto;
+    padding-right: 2px;
+}
+.graph-grid-container.fullscreen .group-items-list {
+    max-height: calc(100vh - 330px);
+}
+.group-set-row {
+    background: #ffffff;
+    border: 1px solid var(--glass-border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 0.8rem;
+}
+.group-set-row.is-survivor {
+    background: #fffbeb;
+    border-color: #fcd34d;
+}
+.group-set-row-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 6px;
+}
+.group-set-words {
+    font-family: 'Fira Code', monospace;
+    font-size: 0.76rem;
+    color: var(--text-primary);
+    word-break: break-all;
+    line-height: 1.45;
+}
+.group-set-meta {
+    margin-top: 5px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    font-size: 0.74rem;
+}
+.group-trunc-note {
+    margin-top: 6px;
+    padding: 6px 9px;
+    border-radius: 7px;
+    background: #fff7ed;
+    border: 1px solid #fed7aa;
+    color: #9a3412;
+    font-size: 0.75rem;
+    line-height: 1.45;
+}
+
 

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Partition Ideal Generator &amp; Semigroups Explorer | Partition Ideal Theory</title>
     <link rel="stylesheet" href="/assets/style.css">
-    <link rel="stylesheet" href="style.css?v=20261224c">
+    <link rel="stylesheet" href="style.css?v=20261224e">
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
     
     <script>
@@ -175,7 +175,9 @@
                         <div class="diagram-btn-group">
                             <button id="btn-graph-wqo" class="diagram-btn active-mode" type="button" title="Bottom-up Hasse diagram of the reduction preorder << (minimal sets at bottom)">📐 Hasse Diagram (\(\ll\))</button>
                             <button id="btn-graph-lineage" class="diagram-btn" type="button" title="Layered evolution by step k = 1, 2, ..., k*">🧬 Step Lineage</button>
-                            <button id="btn-graph-replacers" class="diagram-btn hidden" type="button" title="Toggle secondary replacer block arrows in Step Lineage mode">🔗 Show Replacers</button>
+                            <button id="btn-graph-groups" class="diagram-btn" type="button" title="Complete operation-grouped step view: inspect every set produced by each RepSet(A, {B}) and see who reduced it">📦 RepSet Groups</button>
+                            <button id="btn-graph-self-mixed" class="diagram-btn hidden" type="button" title="Include self-replacements RepSet(A, {A}) and strictly mixed multi-block replacements in RepSet Groups">🧩 Self &amp; Mixed</button>
+                            <button id="btn-graph-replacers" class="diagram-btn hidden" type="button" title="Toggle secondary replacer block arrows">🔗 Show Replacers</button>
                             <button id="btn-graph-absorbed" class="diagram-btn" type="button" title="Toggle visibility of absorbed non-minimal candidate sets">👻 Absorbed Sets</button>
                             <button id="btn-graph-fit" class="diagram-btn" type="button" title="Reset zoom and center diagram">🎯 Reset View</button>
                             <button id="btn-graph-fullscreen" class="diagram-btn" type="button" title="Expand diagram to fullscreen">⛶ Fullscreen</button>
@@ -765,7 +767,7 @@
         </div>
     </div>
 
-    <script src="app.js?v=20261224c"></script>
+    <script src="app.js?v=20261224e"></script>
     <script src="explorer.js?v=20261224b"></script>
 
 <footer class="site-footer">

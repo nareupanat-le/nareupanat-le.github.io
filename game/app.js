@@ -449,6 +449,7 @@ function compute_stabilizer_family(P) {
                 terminated: true,
                 k_star: 1,
                 steps: steps_trace,
+                step_snapshots: [{ step_k: 1, sets: E.slice() }],
                 is_identity,
                 all_E_antichains: true,
                 strict_equality_guaranteed: true,
@@ -541,6 +542,7 @@ function compute_stabilizer_family(P) {
     }
 
     current_collection = get_minimal_sets(current_collection);
+    let step_snapshots = [{ step_k: 1, sets: current_collection.slice() }];
 
     steps_trace.push({
         step_k: 1,
@@ -706,6 +708,9 @@ function compute_stabilizer_family(P) {
         }
         current_collection = next_collection;
         k_star = step_k;
+        if (!same) {
+            step_snapshots.push({ step_k: step_k, sets: current_collection.slice() });
+        }
         if (same) {
             terminated = true;
             steps_trace.push({
@@ -771,6 +776,7 @@ function compute_stabilizer_family(P) {
             terminated,
             k_star,
             steps: steps_trace,
+            step_snapshots,
             is_identity,
             all_E_antichains,
             strict_equality_guaranteed,
@@ -1682,6 +1688,7 @@ function executeComputeCore() {
 let currentGraphMode = 'wqo'; // Default to clean bottom-up Hasse diagram!
 let showAbsorbedInLineage = false;
 let showReplacerEdges = false;
+let showSelfAndMixedGroups = false;
 let lastComputedP = [];
 let lastComputedE = [];
 let lastCheckedLog = [];
@@ -1962,8 +1969,8 @@ function computeFreeseHasseLayout(nodes, coverEdges) {
     };
 }
 
-// Layered Step-by-Step Swimlane Layout for Lineage Mode (zero cycles, zero spaghetti)
-function computeLineageSwimlaneLayout(nodes, primaryEdges) {
+// Layered Step-by-Step Swimlane Layout for Lineage & RepSet Groups Modes (zero cycles, zero spaghetti)
+function computeLineageSwimlaneLayout(nodes, primaryEdges, isGroups = false) {
     let n = nodes.length;
     if (n === 0) return { minX: 0, minY: 0, width: 520, height: 360, lanes: [] };
 
@@ -1974,7 +1981,8 @@ function computeLineageSwimlaneLayout(nodes, primaryEdges) {
     let laneBuckets = new Map();
     for (let nd of nodes) {
         let laneKey;
-        if (nd.origin_type === 'initial') laneKey = 0;
+        if (typeof nd.lane_key === 'number') laneKey = nd.lane_key;
+        else if (nd.origin_type === 'initial') laneKey = 0;
         else if (nd.origin_type === 'concatenation') laneKey = 1;
         else laneKey = (nd.step_k || 2);
         if (!laneBuckets.has(laneKey)) laneBuckets.set(laneKey, []);
@@ -1984,11 +1992,14 @@ function computeLineageSwimlaneLayout(nodes, primaryEdges) {
     let sortedKeys = Array.from(laneBuckets.keys()).sort((a, b) => a - b);
     let nodeById = Object.fromEntries(nodes.map(nd => [nd.id, nd]));
 
-    const NODE_GAP_X = 165;
-    const LANE_GAP_Y = 122;
-    const LEFT_GUTTER = 130;
+    const NODE_GAP_X = isGroups ? 204 : 165;
+    const LANE_GAP_Y = isGroups ? 128 : 122;
+    const LEFT_GUTTER = isGroups ? 158 : 130;
+    const MAX_PER_ROW = isGroups ? 6 : 999;
+    const SUB_ROW_GAP_Y = 74;
 
     let lanes = [];
+    let curY = 0;
     sortedKeys.forEach((lk, laneIdx) => {
         let row = laneBuckets.get(lk);
         // Sort row by barycenter of primary parents in earlier lanes (minimizes crossings!)
@@ -2003,22 +2014,43 @@ function computeLineageSwimlaneLayout(nodes, primaryEdges) {
         }
 
         let m = row.length;
-        let yPos = laneIdx * LANE_GAP_Y;
-        row.forEach((nd, k) => {
-            nd.sx = (k - (m - 1) / 2) * NODE_GAP_X;
-            nd.sy = yPos;
-        });
+        let numSubRows = Math.max(1, Math.ceil(m / MAX_PER_ROW));
+        let perRow = Math.ceil(m / numSubRows); // Balanced rows (e.g., 9 -> 5 + 4 instead of 6 + 3)
+
+        if (laneIdx > 0) {
+            let prevLane = lanes[laneIdx - 1];
+            let prevBottom = prevLane.yTop + prevLane.height;
+            curY = prevBottom + (isGroups ? 58 : 34);
+        }
+
+        let firstRowY = curY;
+        for (let r = 0; r < numSubRows; r++) {
+            let slice = row.slice(r * perRow, (r + 1) * perRow);
+            let sm = slice.length;
+            let ry = firstRowY + r * SUB_ROW_GAP_Y;
+            slice.forEach((nd, k) => {
+                nd.sx = (k - (sm - 1) / 2) * NODE_GAP_X;
+                nd.sy = ry;
+            });
+        }
+
+        let lastRowY = firstRowY + (numSubRows - 1) * SUB_ROW_GAP_Y;
+        let bandTop = firstRowY - 44;
+        let bandHeight = (lastRowY - firstRowY) + 88;
+        let bandCenterY = (firstRowY + lastRowY) / 2;
 
         let isVerifyOnlyLane = lk > 1 && current_stabilizer_meta && current_stabilizer_meta.terminated &&
             lk === current_stabilizer_meta.k_star + 1 && row.every(nd => !nd.survived);
         let laneTitle = lk === 0 ? 'Initial Blocks' : (lk === 1 ? 'Step 1 · Concat' : (isVerifyOnlyLane ? `Step ${lk} · Verify (k*=${lk - 1})` : `Step ${lk} · RepSet`));
-        lanes.push({ key: lk, y: yPos, title: laneTitle });
+        lanes.push({ key: lk, y: bandCenterY, yTop: bandTop, height: bandHeight, title: laneTitle });
     });
 
-    let minSX = Math.min(...nodes.map(nd => nd.sx)) - 110 - LEFT_GUTTER;
-    let maxSX = Math.max(...nodes.map(nd => nd.sx)) + 110;
-    let minSY = -66;
-    let maxSY = (sortedKeys.length - 1) * LANE_GAP_Y + 66;
+    let padSide = isGroups ? 124 : 110;
+    let minSX = Math.min(...nodes.map(nd => nd.sx)) - padSide - LEFT_GUTTER;
+    let maxSX = Math.max(...nodes.map(nd => nd.sx)) + padSide;
+    let minSY = lanes.length > 0 ? lanes[0].yTop - 22 : -66;
+    let lastLane = lanes[lanes.length - 1];
+    let maxSY = lastLane ? (lastLane.yTop + lastLane.height + 22) : 66;
 
     return {
         minX: minSX,
@@ -2626,9 +2658,9 @@ function openProofDetailModal(node) {
             </div>`;
         }).join('');
     } else if (node.origin_type === 'concatenation') {
-        let leftSet = knownById[node.base_parent_id];
+        let leftSet = node.explicit_base_set || knownById[node.base_parent_id];
         let rightId = (node.replacer_parent_ids && node.replacer_parent_ids[0]) || (node.parent_ids && node.parent_ids[1]);
-        let rightSet = knownById[rightId];
+        let rightSet = (node.explicit_replacer_sets && node.explicit_replacer_sets[0]) || knownById[rightId];
         derivHtml = targetWords.map(w => {
             let foundPair = null;
             if (leftSet && rightSet) {
@@ -2655,8 +2687,10 @@ function openProofDetailModal(node) {
         }).join('');
     } else {
         // Replacement derivation (primary origin + any distinct alternative origin from checked log)
-        let baseSet = knownById[node.base_parent_id];
-        let replSets = (node.replacer_parent_ids || []).map(id => knownById[id]).filter(Boolean);
+        let baseSet = node.explicit_base_set || knownById[node.base_parent_id];
+        let replSets = (node.explicit_replacer_sets && node.explicit_replacer_sets.length > 0)
+            ? node.explicit_replacer_sets
+            : (node.replacer_parent_ids || []).map(id => knownById[id]).filter(Boolean);
         let replLabelStr = replSets.length > 0 ? replSets.map(s => s.label).join(', ') : (baseSet ? baseSet.label : '');
         let primaryHeader = baseSet
             ? `Primary derivation via \\(\\operatorname{RepSet}(${baseSet.label}, \\{${replLabelStr}\\})\\) (Step \\(k = ${node.step_k}\\)):`
@@ -2794,6 +2828,1000 @@ function closeProofDetailModal() {
     if (modal) modal.classList.add('hidden');
 }
 
+// ==========================================
+// 8c. Complete Operation-Grouped RepSet Explorer (3rd Diagram Mode: 'groups')
+// ==========================================
+function toSubscriptDigits(num) {
+    const subs = { '0': '₀', '1': '₁', '2': '₂', '3': '₃', '4': '₄', '5': '₅', '6': '₆', '7': '₇', '8': '₈', '9': '₉' };
+    return String(num).split('').map(c => subs[c] || c).join('');
+}
+
+function countOnesInWords(words) {
+    let total = 0;
+    for (let w of words) {
+        for (let ch of w) if (ch === '1') total++;
+    }
+    return total;
+}
+
+function formatBigCount(bigVal) {
+    if (typeof bigVal === 'bigint') {
+        let s = bigVal.toString();
+        if (s.length <= 9) return Number(bigVal).toLocaleString();
+        return s.slice(0, 1) + '.' + s.slice(1, 3) + '×10^' + (s.length - 1);
+    }
+    return Number(bigVal).toLocaleString();
+}
+
+function getSetMetadataForGroups(wordsArr) {
+    let key = canonical_words(wordsArr).join(',');
+    let pIdx = lastComputedP.findIndex(b => canonical_words(b).join(',') === key);
+    let eIdx = lastComputedE.findIndex(s => canonical_words(s).join(',') === key);
+    if (pIdx !== -1) {
+        let sub = toSubscriptDigits(pIdx + 1);
+        return {
+            key,
+            shortSym: `Γ${sub}`,
+            latexSym: `\\Gamma_{${pIdx + 1}}`,
+            displaySym: eIdx !== -1 ? `Γ${sub} ≡ S${toSubscriptDigits(eIdx + 1)}` : `Γ${sub}`,
+            displayLatex: eIdx !== -1 ? `\\Gamma_{${pIdx + 1}} \\equiv S_{${eIdx + 1}}` : `\\Gamma_{${pIdx + 1}}`,
+            stepTag: 'Init',
+            step_k: 0,
+            eIdx,
+            pIdx
+        };
+    }
+    if (eIdx !== -1) {
+        let sObj = lastComputedE[eIdx];
+        let sub = toSubscriptDigits(eIdx + 1);
+        return {
+            key,
+            shortSym: `S${sub}`,
+            latexSym: `S_{${eIdx + 1}}`,
+            displaySym: `S${sub}`,
+            displayLatex: `S_{${eIdx + 1}}`,
+            stepTag: `Step ${sObj.step_k || 1}`,
+            step_k: sObj.step_k || 1,
+            eIdx,
+            pIdx: -1
+        };
+    }
+    // Check if it was a Step 1 concatenation
+    if (wordsArr.origin_type === 'concatenation' && wordsArr.origin_label) {
+        let m = wordsArr.origin_label.match(/\\Gamma_\{(\d+)\}\s*\\cdot\s*\\Gamma_\{(\d+)\}/);
+        if (m) {
+            return {
+                key,
+                shortSym: `Γ${toSubscriptDigits(m[1])}·Γ${toSubscriptDigits(m[2])}`,
+                latexSym: `\\Gamma_{${m[1]}} \\cdot \\Gamma_{${m[2]}}`,
+                displaySym: `Γ${toSubscriptDigits(m[1])}·Γ${toSubscriptDigits(m[2])}`,
+                displayLatex: `\\Gamma_{${m[1]}} \\cdot \\Gamma_{${m[2]}}`,
+                stepTag: 'Step 1',
+                step_k: 1,
+                eIdx: -1,
+                pIdx: -1
+            };
+        }
+    }
+    let sk = wordsArr.step_k || 1;
+    return {
+        key,
+        shortSym: `T(k=${sk})`,
+        latexSym: `T^{(${sk})}`,
+        displaySym: `T(k=${sk})`,
+        displayLatex: `T^{(${sk})}`,
+        stepTag: `Step ${sk}`,
+        step_k: sk,
+        eIdx: -1,
+        pIdx: -1
+    };
+}
+
+// Generate all (or up to cap) exact sets in RepSet(A, {B})
+function enumerateSingleRepSetGroup(A_words, B_words, ENUM_CAP = 128, SAMPLE_CAP = 64) {
+    let wordsA = canonical_words(A_words);
+    let wordsB = canonical_words(B_words);
+    let c1 = countOnesInWords(wordsA);
+    let exactCombBig = 1n << BigInt(c1);
+
+    // Helper: materialize word set from a bitmask (array of 0/1 flags for each '1' position across wordsA)
+    function buildSetFromMask(flags) {
+        let out = new Set();
+        let flagPos = 0;
+        for (let alpha of wordsA) {
+            let cur = [''];
+            for (let ch of alpha) {
+                if (ch === '0') {
+                    cur = cur.map(w => w + '0');
+                } else {
+                    let useB = flags[flagPos++] === 1;
+                    if (!useB) {
+                        cur = cur.map(w => w + '1');
+                    } else {
+                        let nxt = new Set();
+                        for (let pre of cur) {
+                            for (let bw of wordsB) nxt.add(pre + bw);
+                        }
+                        cur = Array.from(nxt);
+                    }
+                }
+            }
+            for (let w of cur) out.add(w);
+        }
+        return Array.from(out).sort();
+    }
+
+    let seen = new Map();
+    let truncated = false;
+
+    if (exactCombBig <= BigInt(ENUM_CAP)) {
+        let total = Number(exactCombBig);
+        // Enumerate in order of increasing Hamming weight (0 replacements -> 1 -> 2 -> ...) for readability
+        let masks = [];
+        for (let m = 0; m < total; m++) {
+            let wt = 0;
+            let flags = new Array(c1);
+            for (let b = 0; b < c1; b++) {
+                let bit = (m >> b) & 1;
+                flags[b] = bit;
+                wt += bit;
+            }
+            masks.push({ wt, flags });
+        }
+        masks.sort((a, b) => a.wt - b.wt);
+        for (let item of masks) {
+            let ws = buildSetFromMask(item.flags);
+            let k = ws.join(',');
+            if (!seen.has(k)) seen.set(k, { words: ws, replCount: item.wt });
+        }
+    } else {
+        truncated = true;
+        // Weight 0 (base), Weight 1 (all single-1 replacements), Weight 2 (pairs), up to SAMPLE_CAP
+        let zeroFlags = new Array(c1).fill(0);
+        let baseWs = buildSetFromMask(zeroFlags);
+        seen.set(baseWs.join(','), { words: baseWs, replCount: 0 });
+
+        for (let i = 0; i < c1 && seen.size < SAMPLE_CAP; i++) {
+            let flags = new Array(c1).fill(0);
+            flags[i] = 1;
+            let ws = buildSetFromMask(flags);
+            let k = ws.join(',');
+            if (!seen.has(k)) seen.set(k, { words: ws, replCount: 1 });
+        }
+        for (let i = 0; i < c1 && seen.size < SAMPLE_CAP; i++) {
+            for (let j = i + 1; j < c1 && seen.size < SAMPLE_CAP; j++) {
+                let flags = new Array(c1).fill(0);
+                flags[i] = 1;
+                flags[j] = 1;
+                let ws = buildSetFromMask(flags);
+                let k = ws.join(',');
+                if (!seen.has(k)) seen.set(k, { words: ws, replCount: 2 });
+            }
+        }
+        // All-ones replacement as well
+        if (seen.size < SAMPLE_CAP) {
+            let allFlags = new Array(c1).fill(1);
+            let ws = buildSetFromMask(allFlags);
+            let k = ws.join(',');
+            if (!seen.has(k)) seen.set(k, { words: ws, replCount: c1 });
+        }
+    }
+
+    return {
+        exactCombBig,
+        truncated,
+        entries: Array.from(seen.values())
+    };
+}
+
+// Generate strictly mixed sets in RepSet(A, Y_list) using >= 2 distinct replacers from Y_list
+function enumerateMixedRepSetGroup(A_words, Y_list, newKeySet, baseIsNew, ENUM_CAP = 128, SAMPLE_CAP = 64) {
+    let wordsA = canonical_words(A_words);
+    let c1 = countOnesInWords(wordsA);
+    let rCount = Y_list.length;
+    if (c1 < 2 || rCount < 2) {
+        return { exactCombBig: 0n, truncated: false, entries: [] };
+    }
+
+    // Exact strictly-mixed combination count:
+    // All combinations with Y_list: (r + 1)^c1
+    // Single-or-zero replacer combinations: 1 + r * (2^c1 - 1)
+    let bigPow = (base, exp) => {
+        let res = 1n, b = BigInt(base);
+        for (let i = 0; i < exp; i++) res *= b;
+        return res;
+    };
+    let allMixedAll = bigPow(rCount + 1, c1) - (1n + BigInt(rCount) * (bigPow(2, c1) - 1n));
+    let exactCombBig = allMixedAll;
+    if (!baseIsNew && newKeySet && newKeySet.size > 0) {
+        // Subtract strictly-mixed combinations that ONLY use old replacers
+        let oldCount = Y_list.filter(Y => !newKeySet.has(canonical_words(Y).join(','))).length;
+        let oldMixed = oldCount >= 2 ? (bigPow(oldCount + 1, c1) - (1n + BigInt(oldCount) * (bigPow(2, c1) - 1n))) : 0n;
+        exactCombBig = allMixedAll - oldMixed;
+    }
+    if (exactCombBig <= 0n) {
+        return { exactCombBig: 0n, truncated: false, entries: [] };
+    }
+
+    let yWordsList = Y_list.map(Y => canonical_words(Y));
+    let yIsNew = Y_list.map(Y => !newKeySet || newKeySet.has(canonical_words(Y).join(',')));
+
+    function buildMixedFromChoices(choices) {
+        let out = new Set();
+        let pos = 0;
+        for (let alpha of wordsA) {
+            let cur = [''];
+            for (let ch of alpha) {
+                if (ch === '0') {
+                    cur = cur.map(w => w + '0');
+                } else {
+                    let choiceIdx = choices[pos++]; // -1 = keep '1', >=0 = Y_list[choiceIdx]
+                    if (choiceIdx < 0) {
+                        cur = cur.map(w => w + '1');
+                    } else {
+                        let replWords = yWordsList[choiceIdx];
+                        let nxt = new Set();
+                        for (let pre of cur) {
+                            for (let rw of replWords) nxt.add(pre + rw);
+                        }
+                        cur = Array.from(nxt);
+                    }
+                }
+            }
+            for (let w of cur) out.add(w);
+        }
+        return Array.from(out).sort();
+    }
+
+    let seen = new Map();
+    let truncated = false;
+    let totalSpace = bigPow(rCount + 1, c1);
+
+    if (totalSpace <= BigInt(ENUM_CAP * 4) && exactCombBig <= BigInt(ENUM_CAP)) {
+        let choices = new Array(c1).fill(-1);
+        function rec(idx, usedSet) {
+            if (idx === c1) {
+                if (usedSet.size < 2) return;
+                if (!baseIsNew && newKeySet && newKeySet.size > 0) {
+                    let hasNew = false;
+                    for (let ui of usedSet) if (yIsNew[ui]) { hasNew = true; break; }
+                    if (!hasNew) return;
+                }
+                let ws = buildMixedFromChoices(choices);
+                let k = ws.join(',');
+                if (!seen.has(k)) {
+                    seen.set(k, { words: ws, usedIndices: Array.from(usedSet).sort((a, b) => a - b) });
+                }
+                return;
+            }
+            // -1 (keep '1')
+            choices[idx] = -1;
+            rec(idx + 1, usedSet);
+            // each replacer
+            for (let r = 0; r < rCount; r++) {
+                choices[idx] = r;
+                let had = usedSet.has(r);
+                usedSet.add(r);
+                rec(idx + 1, usedSet);
+                if (!had) usedSet.delete(r);
+            }
+        }
+        rec(0, new Set());
+    } else {
+        truncated = true;
+        // Sample clean 2-position strictly-mixed replacements up to SAMPLE_CAP
+        for (let i = 0; i < c1 && seen.size < SAMPLE_CAP; i++) {
+            for (let j = i + 1; j < c1 && seen.size < SAMPLE_CAP; j++) {
+                for (let r1 = 0; r1 < rCount && seen.size < SAMPLE_CAP; r1++) {
+                    for (let r2 = 0; r2 < rCount && seen.size < SAMPLE_CAP; r2++) {
+                        if (r1 === r2) continue;
+                        if (!baseIsNew && newKeySet && newKeySet.size > 0 && !yIsNew[r1] && !yIsNew[r2]) continue;
+                        let choices = new Array(c1).fill(-1);
+                        choices[i] = r1;
+                        choices[j] = r2;
+                        let ws = buildMixedFromChoices(choices);
+                        let k = ws.join(',');
+                        if (!seen.has(k)) {
+                            seen.set(k, { words: ws, usedIndices: [r1, r2].sort((a, b) => a - b) });
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    return {
+        exactCombBig,
+        truncated,
+        entries: Array.from(seen.values())
+    };
+}
+
+function buildRepSetGroupsGraph(showSelfAndMixed) {
+    let P = lastComputedP;
+    let E = lastComputedE;
+    let meta = current_stabilizer_meta;
+    let nodeMap = {};
+    let ownerNodeByWordKey = {}; // maps canonical word-set key -> node id in this grouped graph
+
+    let eKeyToIdx = new Map();
+    E.forEach((s, idx) => eKeyToIdx.set(canonical_words(s).join(','), idx));
+
+    let snapshots = (meta && meta.step_snapshots && meta.step_snapshots.length > 0)
+        ? meta.step_snapshots
+        : [{ step_k: 1, sets: E.slice() }];
+
+    let e1KeySet = new Set((snapshots[0] ? snapshots[0].sets : []).map(s => canonical_words(s).join(',')));
+
+    // Helper: classify one generated set W against E, baseKey, and step_k
+    function classifyGeneratedSet(words, baseKey, baseMeta, step_k, explicitReplMetaList) {
+        let wCanon = canonical_words(words);
+        let wkey = wCanon.join(',');
+        let isBase = (wkey === baseKey);
+        let eIdx = eKeyToIdx.has(wkey) ? eKeyToIdx.get(wkey) : -1;
+        let isNewSurvivor = false;
+        let existingLabel = null;
+        let existingLatex = null;
+        let existingStepTag = null;
+
+        if (isBase) {
+            existingLabel = baseMeta.shortSym;
+            existingLatex = baseMeta.latexSym;
+            existingStepTag = baseMeta.stepTag;
+        } else if (eIdx !== -1) {
+            let sObj = E[eIdx];
+            let sMeta = getSetMetadataForGroups(sObj);
+            if ((sObj.step_k || 1) === step_k) {
+                isNewSurvivor = true;
+            }
+            existingLabel = sMeta.shortSym;
+            existingLatex = sMeta.latexSym;
+            existingStepTag = sMeta.stepTag;
+        }
+
+        // Find all final E elements strictly reducing (or equal if absorbed) this set
+        let reducers = [];
+        if (!isNewSurvivor && !isBase && eIdx === -1) {
+            for (let idx = 0; idx < E.length; idx++) {
+                let sWords = canonical_words(E[idx]);
+                if (set_ll(sWords, wCanon)) {
+                    let rMeta = getSetMetadataForGroups(E[idx]);
+                    reducers.push({
+                        eIdx: idx,
+                        key: rMeta.key,
+                        shortSym: rMeta.shortSym,
+                        latexSym: rMeta.latexSym,
+                        stepTag: rMeta.stepTag,
+                        ownerNodeId: null // populated in post-pass
+                    });
+                }
+            }
+        }
+
+        return {
+            words: wCanon,
+            key: wkey,
+            isBase,
+            eIdx,
+            isNewSurvivor,
+            existingLabel,
+            existingLatex,
+            existingStepTag,
+            reducers,
+            explicitReplMetaList: explicitReplMetaList || []
+        };
+    }
+
+    // 1. Lane 0: Initial Blocks
+    for (let i = 0; i < P.length; i++) {
+        let block = P[i];
+        let bMeta = getSetMetadataForGroups(block);
+        let id = `GG_init_${i + 1}`;
+        ownerNodeByWordKey[bMeta.key] = id;
+        let survivedFinal = (bMeta.eIdx !== -1);
+        nodeMap[id] = {
+            id,
+            isGroupNode: false,
+            shortTitle: bMeta.displaySym,
+            subtitle: block.length <= 2 ? `{${block.join(', ')}}` : `{${block[0]}, … (${block.length})}`,
+            kind: survivedFinal ? 'initial_survived' : 'absorbed',
+            origin_type: 'initial',
+            set_type: survivedFinal ? 'Initial Block (Minimal)' : 'Initial Block (Absorbed)',
+            display_label: bMeta.displayLatex,
+            origin_label: bMeta.latexSym,
+            survived: survivedFinal,
+            words: block,
+            step_k: 0,
+            lane_key: 0,
+            base_parent_id: null,
+            replacer_parent_ids: [],
+            parent_ids: [],
+            reducer_node_ids: []
+        };
+    }
+
+    // 2. Lane 1: Step 1 Concatenations (when |P| >= 2)
+    if (P.length >= 2) {
+        for (let i = 0; i < P.length; i++) {
+            for (let j = 0; j < P.length; j++) {
+                if (i === j) continue;
+                let leftMeta = getSetMetadataForGroups(P[i]);
+                let rightMeta = getSetMetadataForGroups(P[j]);
+                let concats = [];
+                for (let w1 of P[i]) for (let w2 of P[j]) concats.push(w1 + w2);
+                let cWords = canonical_words(concats);
+                let cKey = cWords.join(',');
+                let id = `GG_cat_${i + 1}_${j + 1}`;
+                let eIdx = eKeyToIdx.has(cKey) ? eKeyToIdx.get(cKey) : -1;
+                let survivedFinal = (eIdx !== -1 && (E[eIdx].origin_type === 'concatenation'));
+                let survivedStep1 = e1KeySet.has(cKey);
+                if ((survivedFinal || survivedStep1) && !ownerNodeByWordKey[cKey]) {
+                    ownerNodeByWordKey[cKey] = id;
+                }
+
+                let item = classifyGeneratedSet(cWords, '', leftMeta, 1, [rightMeta]);
+                if (survivedFinal) item.isNewSurvivor = true;
+
+                let primaryRed = item.reducers[0];
+                let shortTitle = survivedFinal
+                    ? `${leftMeta.shortSym}·${rightMeta.shortSym} ⇒ S${toSubscriptDigits(eIdx + 1)}`
+                    : `${leftMeta.shortSym}·${rightMeta.shortSym}`;
+                let subtitle = survivedFinal
+                    ? `1 set · ★ minimal (S${toSubscriptDigits(eIdx + 1)})`
+                    : (survivedStep1 && primaryRed
+                        ? `1 set · temp k=1 → ${primaryRed.shortSym}`
+                        : (primaryRed ? `1 set · by ${primaryRed.shortSym} [${primaryRed.stepTag}]` : '1 set · absorbed'));
+
+                nodeMap[id] = {
+                    id,
+                    isGroupNode: true,
+                    groupKind: 'concat',
+                    shortTitle,
+                    subtitle,
+                    kind: survivedFinal ? 'concatenation' : 'absorbed',
+                    origin_type: 'concatenation',
+                    set_type: survivedFinal ? 'Concatenation Group (Survived)' : 'Concatenation Group (Absorbed)',
+                    display_label: `${leftMeta.latexSym} \\cdot ${rightMeta.latexSym}`,
+                    origin_label: `${leftMeta.latexSym} \\cdot ${rightMeta.latexSym}`,
+                    survived: survivedFinal,
+                    words: cWords,
+                    step_k: 1,
+                    lane_key: 1,
+                    base_parent_id: ownerNodeByWordKey[leftMeta.key],
+                    replacer_parent_ids: [ownerNodeByWordKey[rightMeta.key]].filter(Boolean),
+                    parent_ids: [ownerNodeByWordKey[leftMeta.key], ownerNodeByWordKey[rightMeta.key]].filter(Boolean),
+                    baseMeta: leftMeta,
+                    baseWords: P[i],
+                    replacerMetas: [rightMeta],
+                    replacerWordsList: [P[j]],
+                    exactCombBig: 1n,
+                    truncated: false,
+                    groupItems: [item],
+                    survivorLabels: survivedFinal ? [`S${toSubscriptDigits(eIdx + 1)}`] : [],
+                    reducerSummary: [],
+                    reducer_node_ids: []
+                };
+            }
+        }
+    }
+
+    // 3. Lanes k >= 2: Exact RepSet(A, {B}) and Mixed Groups for each step k up to verification step
+    let maxStepToShow = (meta && meta.terminated)
+        ? (meta.k_star + 1)
+        : (snapshots.length + 1);
+    maxStepToShow = Math.min(maxStepToShow, snapshots.length + 1, 8);
+
+    let stepGroupSeq = 0;
+    for (let step_k = 2; step_k <= maxStepToShow; step_k++) {
+        let prevSnap = snapshots[step_k - 2];
+        if (!prevSnap || !prevSnap.sets || prevSnap.sets.length === 0) break;
+        let E_prev = prevSnap.sets;
+        let prevPrevKeys = step_k >= 3 && snapshots[step_k - 3]
+            ? new Set(snapshots[step_k - 3].sets.map(s => canonical_words(s).join(',')))
+            : new Set();
+        let newKeySet = new Set();
+        for (let s of E_prev) {
+            let k = canonical_words(s).join(',');
+            if (!prevPrevKeys.has(k)) newKeySet.add(k);
+        }
+        let isVerifyStep = !!(meta && meta.terminated && step_k === meta.k_star + 1);
+        let nextSnapKeys = snapshots[step_k - 1]
+            ? new Set(snapshots[step_k - 1].sets.map(s => canonical_words(s).join(',')))
+            : new Set();
+
+        for (let ai = 0; ai < E_prev.length; ai++) {
+            let A = E_prev[ai];
+            let aMeta = getSetMetadataForGroups(A);
+            let aIsNew = newKeySet.has(aMeta.key);
+            let aOwnerId = ownerNodeByWordKey[aMeta.key] || null;
+
+            // (a) Single-replacer groups: RepSet(A, {B})
+            for (let bi = 0; bi < E_prev.length; bi++) {
+                let B = E_prev[bi];
+                let bMeta = getSetMetadataForGroups(B);
+                let bIsNew = newKeySet.has(bMeta.key);
+                let isSelf = (aMeta.key === bMeta.key);
+
+                // Skip pairs already computed in an earlier step
+                if (step_k >= 3 && !aIsNew && !bIsNew) continue;
+                // Default hides self-replacements except for single-block partition at k=2
+                if (isSelf && !showSelfAndMixed && !(P.length === 1 && step_k === 2)) continue;
+
+                let enumRes = enumerateSingleRepSetGroup(A, B);
+                let items = enumRes.entries.map(ent => classifyGeneratedSet(ent.words, aMeta.key, aMeta, step_k, [bMeta]));
+
+                // Guarantee any final survivor born in step_k from this exact pair appears even if truncated
+                for (let idx = 0; idx < E.length; idx++) {
+                    let s = E[idx];
+                    if ((s.step_k || 1) !== step_k || s.origin_type !== 'replacement') continue;
+                    let skey = canonical_words(s).join(',');
+                    if (items.some(it => it.key === skey)) continue;
+                    // Check if s belongs to RepSet(A, {B})
+                    let canDerive = canonical_words(s).every(w =>
+                        canonical_words(A).some(alpha => !!find_word_replacement_derivation(alpha, w, [{ label: bMeta.latexSym, words: canonical_words(B) }]))
+                    );
+                    if (canDerive) {
+                        items.unshift(classifyGeneratedSet(s, aMeta.key, aMeta, step_k, [bMeta]));
+                    }
+                }
+
+                // Sort items: new survivors first, then base, then existing E, then absorbed by word length
+                items.sort((x, y) => {
+                    let rank = it => it.isNewSurvivor ? 0 : (it.isBase ? 1 : (it.eIdx !== -1 ? 2 : 3));
+                    let rx = rank(x), ry = rank(y);
+                    if (rx !== ry) return rx - ry;
+                    return total_word_len(x.words) - total_word_len(y.words);
+                });
+
+                let newSurvivors = items.filter(it => it.isNewSurvivor);
+                stepGroupSeq++;
+                let id = `GG_rep_k${step_k}_${stepGroupSeq}`;
+                let survLabels = [];
+                for (let sv of newSurvivors) {
+                    if (!ownerNodeByWordKey[sv.key]) {
+                        ownerNodeByWordKey[sv.key] = id;
+                    }
+                    survLabels.push(sv.existingLabel);
+                }
+                // Register temp survivors at step_k if any
+                for (let it of items) {
+                    if (!it.isBase && nextSnapKeys.has(it.key) && !ownerNodeByWordKey[it.key]) {
+                        ownerNodeByWordKey[it.key] = id;
+                    }
+                }
+
+                let hasSurvivor = newSurvivors.length > 0;
+                let totalStr = enumRes.truncated
+                    ? `${formatBigCount(enumRes.exactCombBig)} combos`
+                    : `${items.length} set${items.length !== 1 ? 's' : ''}`;
+                let shortTitle = hasSurvivor
+                    ? `RepSet(${aMeta.shortSym}, {${bMeta.shortSym}}) ⇒ ${survLabels.join(',')}`
+                    : `RepSet(${aMeta.shortSym}, {${bMeta.shortSym}})`;
+                let subtitle = hasSurvivor
+                    ? `${totalStr} · ★ ${newSurvivors.length} new (${survLabels.join(', ')})`
+                    : (isSelf ? `${totalStr} · self (by ${aMeta.shortSym})` : `${totalStr} · 0 new`);
+
+                let bOwnerId = ownerNodeByWordKey[bMeta.key] || null;
+                let replIds = (!isSelf && bOwnerId && bOwnerId !== aOwnerId) ? [bOwnerId] : [];
+                let parentIds = Array.from(new Set([aOwnerId, ...replIds].filter(Boolean)));
+
+                nodeMap[id] = {
+                    id,
+                    isGroupNode: true,
+                    groupKind: isSelf ? 'repset_self' : 'repset_single',
+                    shortTitle,
+                    subtitle,
+                    kind: hasSurvivor ? 'replacement' : 'absorbed',
+                    origin_type: 'replacement',
+                    set_type: isVerifyStep
+                        ? `Verification Group · Step k = ${step_k} (k* = ${meta.k_star})`
+                        : (hasSurvivor ? `RepSet Group (Produced ${survLabels.join(', ')})` : (isSelf ? 'Self-Replacement Group (All Absorbed)' : 'RepSet Group (All Absorbed)')),
+                    display_label: `\\operatorname{RepSet}(${aMeta.latexSym}, \\{${bMeta.latexSym}\\})`,
+                    origin_label: `\\operatorname{RepSet}(${aMeta.latexSym}, \\{${bMeta.latexSym}\\})`,
+                    survived: hasSurvivor,
+                    words: hasSurvivor ? newSurvivors[0].words : (items[0] ? items[0].words : []),
+                    step_k,
+                    lane_key: step_k,
+                    isVerifyStep,
+                    base_parent_id: aOwnerId,
+                    replacer_parent_ids: replIds,
+                    parent_ids: parentIds,
+                    baseMeta: aMeta,
+                    baseWords: canonical_words(A),
+                    replacerMetas: [bMeta],
+                    replacerWordsList: [canonical_words(B)],
+                    exactCombBig: enumRes.exactCombBig,
+                    truncated: enumRes.truncated,
+                    groupItems: items,
+                    survivorLabels: survLabels,
+                    reducerSummary: [],
+                    reducer_node_ids: []
+                };
+            }
+
+            // (b) Strictly mixed multi-block group: RepSet(A, mixed)
+            if (E_prev.length >= 2 && countOnesInWords(A) >= 2) {
+                // Check if any final survivor at step_k came from A using >=2 replacers
+                let mixedSurvivorsFromA = E.filter(s =>
+                    (s.step_k || 1) === step_k &&
+                    s.origin_type === 'replacement' &&
+                    (s.used_count >= 2 || (s.replacer_parent_ids && s.replacer_parent_ids.length >= 2)) &&
+                    (s.base_parent_id === A.node_id || (s.origin_label && s.origin_label.startsWith(`\\operatorname{RepSet}(${A.short_label || A.origin_label},`)))
+                );
+                if (showSelfAndMixed || mixedSurvivorsFromA.length > 0) {
+                    let mixedRes = enumerateMixedRepSetGroup(A, E_prev, newKeySet, aIsNew);
+                    if (mixedRes.exactCombBig > 0n) {
+                        let yMetas = E_prev.map(Y => getSetMetadataForGroups(Y));
+                        let items = mixedRes.entries.map(ent => {
+                            let usedMetas = ent.usedIndices.map(ui => yMetas[ui]);
+                            return classifyGeneratedSet(ent.words, aMeta.key, aMeta, step_k, usedMetas);
+                        });
+                        for (let ms of mixedSurvivorsFromA) {
+                            let mkey = canonical_words(ms).join(',');
+                            if (!items.some(it => it.key === mkey)) {
+                                items.unshift(classifyGeneratedSet(ms, aMeta.key, aMeta, step_k, yMetas));
+                            }
+                        }
+                        items.sort((x, y) => {
+                            let rank = it => it.isNewSurvivor ? 0 : (it.eIdx !== -1 ? 1 : 2);
+                            let rx = rank(x), ry = rank(y);
+                            if (rx !== ry) return rx - ry;
+                            return total_word_len(x.words) - total_word_len(y.words);
+                        });
+
+                        let newSurvivors = items.filter(it => it.isNewSurvivor);
+                        stepGroupSeq++;
+                        let id = `GG_mix_k${step_k}_${stepGroupSeq}`;
+                        let survLabels = [];
+                        for (let sv of newSurvivors) {
+                            if (!ownerNodeByWordKey[sv.key]) ownerNodeByWordKey[sv.key] = id;
+                            survLabels.push(sv.existingLabel);
+                        }
+                        let hasSurvivor = newSurvivors.length > 0;
+                        let totalStr = mixedRes.truncated
+                            ? `${formatBigCount(mixedRes.exactCombBig)} mixed`
+                            : `${items.length} mixed`;
+                        let shortTitle = hasSurvivor
+                            ? `RepSet(${aMeta.shortSym}, mixed) ⇒ ${survLabels.join(',')}`
+                            : `RepSet(${aMeta.shortSym}, mixed)`;
+                        let subtitle = hasSurvivor
+                            ? `${totalStr} · ★ ${newSurvivors.length} new (${survLabels.join(', ')})`
+                            : `${totalStr} · 0 new`;
+
+                        let allReplOwnerIds = Array.from(new Set(
+                            yMetas.map(ym => ownerNodeByWordKey[ym.key]).filter(oid => oid && oid !== aOwnerId)
+                        ));
+                        let parentIds = Array.from(new Set([aOwnerId, ...allReplOwnerIds].filter(Boolean)));
+
+                        nodeMap[id] = {
+                            id,
+                            isGroupNode: true,
+                            groupKind: 'repset_mixed',
+                            shortTitle,
+                            subtitle,
+                            kind: hasSurvivor ? 'replacement' : 'absorbed',
+                            origin_type: 'replacement',
+                            set_type: isVerifyStep
+                                ? `Mixed Verification Group · Step k = ${step_k}`
+                                : (hasSurvivor ? `Mixed RepSet Group (Produced ${survLabels.join(', ')})` : 'Mixed RepSet Group (All Absorbed)'),
+                            display_label: `\\operatorname{RepSet}(${aMeta.latexSym}, \\text{mixed } \\mathbb{E}_{${step_k - 1}})`,
+                            origin_label: `\\operatorname{RepSet}(${aMeta.latexSym}, \\mathbb{E}_{${step_k - 1}})`,
+                            survived: hasSurvivor,
+                            words: hasSurvivor ? newSurvivors[0].words : (items[0] ? items[0].words : []),
+                            step_k,
+                            lane_key: step_k,
+                            isVerifyStep,
+                            base_parent_id: aOwnerId,
+                            replacer_parent_ids: allReplOwnerIds,
+                            parent_ids: parentIds,
+                            baseMeta: aMeta,
+                            baseWords: canonical_words(A),
+                            replacerMetas: yMetas,
+                            replacerWordsList: E_prev.map(Y => canonical_words(Y)),
+                            exactCombBig: mixedRes.exactCombBig,
+                            truncated: mixedRes.truncated,
+                            groupItems: items,
+                            survivorLabels: survLabels,
+                            reducerSummary: [],
+                            reducer_node_ids: []
+                        };
+                    }
+                }
+            }
+        }
+    }
+
+    // 3b. Consolidate overly wide all-absorbed Verification lanes (> 12 boxes) per Base A for readability
+    let verifyStepK = (meta && meta.terminated) ? (meta.k_star + 1) : -1;
+    if (verifyStepK >= 2) {
+        let verifyNodes = Object.values(nodeMap).filter(nd => nd.isGroupNode && nd.lane_key === verifyStepK && !nd.survived);
+        if (verifyNodes.length > 12) {
+            let byBase = new Map();
+            for (let vnd of verifyNodes) {
+                let bk = vnd.baseMeta ? vnd.baseMeta.key : vnd.id;
+                if (!byBase.has(bk)) byBase.set(bk, []);
+                byBase.get(bk).push(vnd);
+                delete nodeMap[vnd.id];
+            }
+            let vSeq = 0;
+            for (let [bk, grpList] of byBase.entries()) {
+                vSeq++;
+                let first = grpList[0];
+                let mergedItems = [];
+                let seenItemKeys = new Set();
+                let totalExactBig = 0n;
+                let anyTrunc = false;
+                let allReplIds = new Set();
+                let allReplMetas = [];
+                let allReplWords = [];
+                let seenReplKeys = new Set();
+
+                for (let g of grpList) {
+                    totalExactBig += (g.exactCombBig || BigInt((g.groupItems || []).length));
+                    if (g.truncated) anyTrunc = true;
+                    for (let rid of (g.replacer_parent_ids || [])) allReplIds.add(rid);
+                    for (let ri = 0; ri < (g.replacerMetas || []).length; ri++) {
+                        let rm = g.replacerMetas[ri];
+                        if (!seenReplKeys.has(rm.key)) {
+                            seenReplKeys.add(rm.key);
+                            allReplMetas.push(rm);
+                            allReplWords.push(g.replacerWordsList[ri]);
+                        }
+                    }
+                    for (let it of (g.groupItems || [])) {
+                        if (seenItemKeys.has(it.key)) continue;
+                        seenItemKeys.add(it.key);
+                        // Preserve exact per-item replacer sources for Proof modal
+                        it.explicitReplWordsList = g.groupKind === 'repset_mixed'
+                            ? g.replacerWordsList
+                            : [g.replacerWordsList[0]];
+                        it.viaShortTag = g.groupKind === 'repset_mixed'
+                            ? 'mixed'
+                            : `{${g.replacerMetas[0].shortSym}}`;
+                        mergedItems.push(it);
+                    }
+                }
+                let capped = mergedItems.length > 64;
+                if (capped) {
+                    anyTrunc = true;
+                    mergedItems = mergedItems.slice(0, 64);
+                }
+                let id = `GG_vbase_k${verifyStepK}_${vSeq}`;
+                let pairCount = grpList.length;
+                let countStr = anyTrunc
+                    ? `${formatBigCount(totalExactBig)} combos`
+                    : `${mergedItems.length} set${mergedItems.length !== 1 ? 's' : ''}`;
+                nodeMap[id] = {
+                    id,
+                    isGroupNode: true,
+                    groupKind: 'repset_verify_base',
+                    shortTitle: `RepSet(${first.baseMeta.shortSym}, E${toSubscriptDigits(verifyStepK - 1)})`,
+                    subtitle: `${pairCount} groups · ${countStr} · 0 new`,
+                    kind: 'absorbed',
+                    origin_type: 'replacement',
+                    set_type: `Verification Summary · Step k = ${verifyStepK} (k* = ${meta.k_star})`,
+                    display_label: `\\operatorname{RepSet}(${first.baseMeta.latexSym}, \\mathbb{E}_{${verifyStepK - 1}})`,
+                    origin_label: `\\operatorname{RepSet}(${first.baseMeta.latexSym}, \\mathbb{E}_{${verifyStepK - 1}})`,
+                    survived: false,
+                    words: mergedItems[0] ? mergedItems[0].words : [],
+                    step_k: verifyStepK,
+                    lane_key: verifyStepK,
+                    isVerifyStep: true,
+                    base_parent_id: first.base_parent_id,
+                    replacer_parent_ids: Array.from(allReplIds),
+                    parent_ids: Array.from(new Set([first.base_parent_id, ...allReplIds].filter(Boolean))),
+                    baseMeta: first.baseMeta,
+                    baseWords: first.baseWords,
+                    replacerMetas: allReplMetas,
+                    replacerWordsList: allReplWords,
+                    exactCombBig: totalExactBig,
+                    truncated: anyTrunc,
+                    groupItems: mergedItems,
+                    survivorLabels: [],
+                    reducerSummary: [],
+                    reducer_node_ids: []
+                };
+            }
+        }
+    }
+
+    // 4. Post-pass: resolve exact reducer ownerNodeIds and build per-group reducer summaries
+    for (let nd of Object.values(nodeMap)) {
+        if (!nd.isGroupNode || !nd.groupItems) continue;
+        let summaryMap = new Map();
+        for (let item of nd.groupItems) {
+            if (!item.reducers || item.reducers.length === 0) continue;
+            for (let red of item.reducers) {
+                red.ownerNodeId = ownerNodeByWordKey[red.key] || null;
+            }
+            // Count primary reducer (first E element reducing this item) in summary
+            let primary = item.reducers[0];
+            if (!summaryMap.has(primary.eIdx)) {
+                summaryMap.set(primary.eIdx, {
+                    eIdx: primary.eIdx,
+                    shortSym: primary.shortSym,
+                    latexSym: primary.latexSym,
+                    stepTag: primary.stepTag,
+                    ownerNodeId: primary.ownerNodeId,
+                    count: 0
+                });
+            }
+            summaryMap.get(primary.eIdx).count++;
+        }
+        nd.reducerSummary = Array.from(summaryMap.values()).sort((a, b) => b.count - a.count);
+        nd.reducer_node_ids = Array.from(new Set(
+            nd.reducerSummary.map(r => r.ownerNodeId).filter(oid => oid && oid !== nd.id)
+        ));
+    }
+
+    return nodeMap;
+}
+
+function inspectGroupNode(node, activeFilter = 'all') {
+    let panel = document.getElementById('node-inspector-panel');
+    if (!panel || !node) return;
+    if (!node.isGroupNode) {
+        inspectNode(node);
+        return;
+    }
+
+    let items = node.groupItems || [];
+    let survItems = items.filter(it => it.isNewSurvivor);
+    let baseItems = items.filter(it => it.isBase);
+    let absItems = items.filter(it => !it.isNewSurvivor && !it.isBase);
+
+    let filteredItems = activeFilter === 'survived' ? survItems
+        : (activeFilter === 'absorbed' ? absItems : items);
+
+    let totalLabel = node.truncated
+        ? `Exact: ${formatBigCount(node.exactCombBig)} (${items.length} shown)`
+        : `Total: ${items.length} set${items.length !== 1 ? 's' : ''}`;
+
+    let reducerChipsHtml = '';
+    if (node.reducerSummary && node.reducerSummary.length > 0) {
+        let chips = node.reducerSummary.map(r => {
+            let canJump = r.ownerNodeId && currentDiagramState && currentDiagramState.nodeMap[r.ownerNodeId];
+            return `<button type="button" class="group-reducer-chip" data-jump-node="${canJump ? r.ownerNodeId : ''}" title="${canJump ? 'Click to highlight this reducer node in the diagram' : ''}">\\(${r.latexSym}\\) (${r.stepTag}) · ${r.count}</button>`;
+        }).join('');
+        reducerChipsHtml = `<div class="group-reducers-bar"><strong style="color:var(--text-secondary);">⬇️ Reducers:</strong> ${chips}</div>`;
+    } else if (node.groupKind === 'repset_self') {
+        reducerChipsHtml = `<div class="group-reducers-bar" style="color:var(--text-secondary);">ℹ️ Self-replacement: every set satisfies \\(${node.baseMeta.latexSym} \\ll W\\).</div>`;
+    }
+
+    let verifyNoteHtml = node.isVerifyStep
+        ? `<div style="margin-top:8px;padding:6px 9px;border-radius:7px;background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;font-size:0.76rem;line-height:1.45;">ℹ️ <strong>Verification step \\(k=${node.step_k}\\):</strong> tests new pairs after Step ${node.step_k - 1}; 0 survivors certifies termination at \\(k^* = ${node.step_k - 1}\\).</div>`
+        : '';
+
+    let rowsHtml = filteredItems.length === 0
+        ? `<div style="padding:12px;text-align:center;color:var(--text-secondary);font-size:0.82rem;">No sets in this filter category.</div>`
+        : filteredItems.map((it, idx) => {
+            let origIdx = items.indexOf(it);
+            let statusBadge = '';
+            if (it.isNewSurvivor) {
+                statusBadge = `<span style="color:var(--success);font-weight:700;">✅ Minimal → \\(${it.existingLatex}\\)</span>`;
+            } else if (it.isBase) {
+                statusBadge = `<span style="color:#475569;font-weight:600;">= \\(${it.existingLatex}\\) (unchanged · ${it.existingStepTag})</span>`;
+            } else if (it.eIdx !== -1) {
+                statusBadge = `<span style="color:#0369a1;font-weight:600;">= \\(${it.existingLatex}\\) (existing · ${it.existingStepTag})</span>`;
+            } else if (it.reducers && it.reducers.length > 0) {
+                let redStr = it.reducers.slice(0, 2).map(r => `\\(${r.latexSym}\\) (${r.stepTag})`).join(', ');
+                statusBadge = `<span style="color:var(--error);font-weight:600;">❌ Reduced by ${redStr}</span>`;
+            } else {
+                statusBadge = `<span style="color:var(--text-secondary);">Evaluated</span>`;
+            }
+
+            let wordsText = it.words.length > 4
+                ? `{${it.words.slice(0, 4).join(', ')}, … (+${it.words.length - 4})}`
+                : `{${it.words.join(', ')}}`;
+
+            let viaTag = it.viaShortTag ? `<span style="font-size:0.7rem;color:#64748b;background:#f1f5f9;padding:1px 5px;border-radius:4px;margin-left:4px;">via ${it.viaShortTag}</span>` : '';
+
+            return `
+                <div class="group-set-row ${it.isNewSurvivor ? 'is-survivor' : ''}">
+                    <div class="group-set-row-top">
+                        <div class="group-set-words"><strong>#${idx + 1}</strong> ${wordsText}${viaTag}</div>
+                        <button type="button" class="btn-log-detail btn-group-item-proof" data-item-idx="${origIdx}">🔎 Proof</button>
+                    </div>
+                    <div class="group-set-meta">${statusBadge}</div>
+                </div>
+            `;
+        }).join('');
+
+    let truncNoteHtml = node.truncated
+        ? `<div class="group-trunc-note">⚡ Combinatorial guard: this group has <strong>${formatBigCount(node.exactCombBig)}</strong> exact substitution combinations. All surviving sets plus ${items.length} representative sets are displayed.</div>`
+        : '';
+
+    panel.innerHTML = `
+        <div style="border-bottom: 1px dashed var(--glass-border); padding-bottom: 10px; margin-bottom: 8px;">
+            <span style="font-size:0.72rem; text-transform:uppercase; letter-spacing:0.7px; border: 1px solid var(--glass-border); background:var(--bg-secondary); padding:2px 7px; border-radius:6px; font-weight:700; color:var(--text-secondary);">${node.set_type}</span>
+            <h3 style="margin: 8px 0 4px 0; font-size: 1.15rem;">\\(${node.display_label}\\)</h3>
+            <div style="font-size: 0.82rem; color: var(--text-secondary);">Step \\(k = ${node.step_k}\\)</div>
+            <div class="group-stats-row">
+                <span class="group-stat-pill">${totalLabel}</span>
+                <span class="group-stat-pill surv">✅ Survived: ${survItems.length}</span>
+                ${baseItems.length > 0 ? `<span class="group-stat-pill base">= Base: ${baseItems.length}</span>` : ''}
+                <span class="group-stat-pill abs">❌ Absorbed: ${absItems.length}</span>
+            </div>
+            ${reducerChipsHtml}
+            ${verifyNoteHtml}
+        </div>
+        <div class="group-filter-tabs">
+            <button type="button" class="group-filter-btn ${activeFilter === 'all' ? 'active' : ''}" data-filter="all">All (${items.length})</button>
+            <button type="button" class="group-filter-btn ${activeFilter === 'survived' ? 'active' : ''}" data-filter="survived">Survived (${survItems.length})</button>
+            <button type="button" class="group-filter-btn ${activeFilter === 'absorbed' ? 'active' : ''}" data-filter="absorbed">Absorbed (${absItems.length})</button>
+        </div>
+        <div class="group-items-list">${rowsHtml}</div>
+        ${truncNoteHtml}
+    `;
+
+    panel.querySelectorAll('.group-filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => inspectGroupNode(node, btn.getAttribute('data-filter')));
+    });
+
+    panel.querySelectorAll('.group-reducer-chip').forEach(chip => {
+        chip.addEventListener('click', () => {
+            let targetId = chip.getAttribute('data-jump-node');
+            if (targetId && currentDiagramState && currentDiagramState.nodeMap[targetId]) {
+                selectedDiagramNodeId = targetId;
+                inspectGroupNode(currentDiagramState.nodeMap[targetId]);
+                drawDiagramSvg();
+            }
+        });
+    });
+
+    panel.querySelectorAll('.btn-group-item-proof').forEach(btn => {
+        btn.addEventListener('click', () => {
+            let idx = parseInt(btn.getAttribute('data-item-idx'), 10);
+            let it = items[idx];
+            if (!it) return;
+            let replSources = [];
+            if (node.groupKind === 'concat') {
+                replSources = [{ id: 'explicit_right', label: node.replacerMetas[0].latexSym, words: node.replacerWordsList[0] }];
+            } else if (node.groupKind === 'repset_verify_base' && it.explicitReplWordsList && it.explicitReplMetaList && it.explicitReplMetaList.length > 0) {
+                replSources = it.explicitReplMetaList.map((rm, ri) => ({
+                    id: `explicit_vr_${ri}`,
+                    label: rm.latexSym,
+                    words: it.explicitReplWordsList[ri] || it.explicitReplWordsList[0]
+                }));
+            } else if (node.groupKind === 'repset_mixed' || node.groupKind === 'repset_verify_base') {
+                replSources = node.replacerMetas.map((rm, ri) => ({
+                    id: `explicit_r_${ri}`,
+                    label: rm.latexSym,
+                    words: node.replacerWordsList[ri]
+                }));
+            } else {
+                replSources = [{ id: 'explicit_r_0', label: node.replacerMetas[0].latexSym, words: node.replacerWordsList[0] }];
+            }
+            let usedReplLatex = (it.explicitReplMetaList && it.explicitReplMetaList.length > 0)
+                ? it.explicitReplMetaList.map(m => m.latexSym).join(', ')
+                : node.replacerMetas.map(m => m.latexSym).join(', ');
+            let synthetic = {
+                id: `${node.id}_item_${idx}`,
+                origin_type: node.origin_type,
+                set_type: it.isNewSurvivor
+                    ? `${node.origin_type === 'concatenation' ? 'Concatenation' : 'Replacement'} (Minimal)`
+                    : (it.isBase ? 'Unchanged Base Set' : `Absorbed Candidate (${node.origin_type === 'concatenation' ? 'Concatenation' : 'Replacement'})`),
+                display_label: it.isNewSurvivor ? it.existingLatex : (it.isBase ? it.existingLatex : node.display_label),
+                origin_label: node.origin_type === 'concatenation'
+                    ? node.origin_label
+                    : `\\operatorname{RepSet}(${node.baseMeta.latexSym}, \\{${usedReplLatex}\\})`,
+                survived: it.isNewSurvivor || it.eIdx !== -1,
+                absorbed_by: (it.reducers && it.reducers[0]) ? it.reducers[0].latexSym : '\\mathbb{E}',
+                words: it.words,
+                step_k: node.step_k,
+                base_parent_id: node.base_parent_id,
+                replacer_parent_ids: node.replacer_parent_ids,
+                parent_ids: node.parent_ids,
+                explicit_base_set: { id: 'explicit_base', label: node.baseMeta.latexSym, words: node.baseWords },
+                explicit_replacer_sets: replSources
+            };
+            openProofDetailModal(synthetic);
+        });
+    });
+
+    safeTypeset([panel]);
+}
+
 function renderInteractiveDiagram(mode) {
     currentGraphMode = mode || 'wqo';
     let container = document.getElementById('network-graph-container');
@@ -2801,22 +3829,31 @@ function renderInteractiveDiagram(mode) {
 
     let btnWqo = document.getElementById('btn-graph-wqo');
     let btnLin = document.getElementById('btn-graph-lineage');
+    let btnGrp = document.getElementById('btn-graph-groups');
+    let btnSelfMix = document.getElementById('btn-graph-self-mixed');
     let btnRep = document.getElementById('btn-graph-replacers');
     let btnAbs = document.getElementById('btn-graph-absorbed');
     let legendBar = document.getElementById('diagram-legend-bar');
     let hintText = document.getElementById('diagram-hint-text');
 
     let isHasse = (currentGraphMode === 'wqo');
+    let isLineage = (currentGraphMode === 'lineage');
+    let isGroups = (currentGraphMode === 'groups');
     let includeAbsorbed = isHasse ? true : showAbsorbedInLineage;
 
     if (btnWqo) btnWqo.classList.toggle('active-mode', isHasse);
-    if (btnLin) btnLin.classList.toggle('active-mode', !isHasse);
+    if (btnLin) btnLin.classList.toggle('active-mode', isLineage);
+    if (btnGrp) btnGrp.classList.toggle('active-mode', isGroups);
+    if (btnSelfMix) {
+        btnSelfMix.classList.toggle('hidden', !isGroups);
+        btnSelfMix.classList.toggle('active-mode', showSelfAndMixedGroups);
+    }
     if (btnRep) {
         btnRep.classList.toggle('hidden', isHasse);
         btnRep.classList.toggle('active-mode', showReplacerEdges);
     }
     if (btnAbs) {
-        btnAbs.classList.toggle('hidden', isHasse);
+        btnAbs.classList.toggle('hidden', !isLineage);
         btnAbs.classList.toggle('active-mode', showAbsorbedInLineage);
     }
 
@@ -2828,6 +3865,15 @@ function renderInteractiveDiagram(mode) {
                 <span class="legend-item"><span class="legend-swatch" style="background:#fff7ed;color:#c2610c;"></span>Surviving Replacement</span>
                 <span class="legend-item"><span class="legend-swatch" style="background:#f8fafc;color:#64748b;border-style:dashed;"></span>Absorbed Candidate</span>
                 <span class="legend-item"><span class="legend-line" style="color:#7A5C3A;"></span>Covering relation (bottom \\(\\prec_{\\ll}\\) top)</span>
+            `;
+        } else if (isGroups) {
+            legendBar.innerHTML = `
+                <span class="legend-item"><span class="legend-swatch" style="background:#f0fdf4;color:#15803d;"></span>Initial Block</span>
+                <span class="legend-item"><span class="legend-swatch" style="background:#fff7ed;color:#c2610c;"></span>Group with Survivor</span>
+                <span class="legend-item"><span class="legend-swatch" style="background:#f8fafc;color:#64748b;border-style:dashed;"></span>Group (All Absorbed)</span>
+                <span class="legend-item"><span class="legend-swatch" style="background:#f0f9ff;color:#0284c7;"></span>Reducer Node (on select)</span>
+                <span class="legend-item"><span class="legend-line" style="color:#5c3d24;"></span>Base block</span>
+                <span class="legend-item"><span class="legend-line dashed" style="color:#c2610c;"></span>Replacer block</span>
             `;
         } else {
             legendBar.innerHTML = `
@@ -2843,13 +3889,15 @@ function renderInteractiveDiagram(mode) {
     if (hintText) {
         hintText.innerHTML = isHasse
             ? '👉 <strong>Hasse Convention:</strong> Minimal stabilizer sets \\(\\mathbb{E}(\\mathcal{P})\\) sit on the <strong>bottom row</strong>; absorbed sets sit above the minimal elements that reduce them. Click any node to highlight its down-set &amp; up-set.'
-            : '👉 <strong>Step Lineage:</strong> Each horizontal band is one iteration step. Click any node to highlight its exact base &amp; replacer parents and children without visual clutter.';
+            : (isGroups
+                ? '👉 <strong>RepSet Groups (Complete):</strong> Each box represents one complete operation \\(\\operatorname{RepSet}(A, \\{B\\})\\) with exact set counts. Click any box to inspect <strong>all generated sets</strong>, see which node &amp; step reduced each one (highlighted in blue), and open its exact proof.'
+                : '👉 <strong>Step Lineage:</strong> Each horizontal band is one iteration step. Click any node to highlight its exact base &amp; replacer parents and children without visual clutter.');
         safeTypeset([hintText]);
     }
 
     if (!lastComputedP.length || !lastComputedE.length) return;
 
-    let nodeMap = buildDiagramNodes(includeAbsorbed);
+    let nodeMap = isGroups ? buildRepSetGroupsGraph(showSelfAndMixedGroups) : buildDiagramNodes(includeAbsorbed);
     let nodesArray = Object.values(nodeMap);
     let edges = [];
 
@@ -2900,9 +3948,9 @@ function renderInteractiveDiagram(mode) {
                 }
             }
         }
-        let bounds = computeLineageSwimlaneLayout(nodesArray, edges.filter(e => e.kind === 'primary'));
+        let bounds = computeLineageSwimlaneLayout(nodesArray, edges.filter(e => e.kind === 'primary'), isGroups);
         currentDiagramState = {
-            mode: 'lineage',
+            mode: isGroups ? 'groups' : 'lineage',
             nodes: nodesArray,
             nodeMap,
             edges,
@@ -2916,11 +3964,16 @@ function renderInteractiveDiagram(mode) {
     if (!selectedDiagramNodeId || !nodeMap[selectedDiagramNodeId]) {
         let defNode = nodesArray.find(n => n.kind === 'replacement') ||
                       nodesArray.find(n => n.kind === 'concatenation') ||
+                      (isGroups ? nodesArray.find(n => n.isGroupNode) : null) ||
                       nodesArray[0];
         if (defNode) {
             selectedDiagramNodeId = defNode.id;
-            inspectNode(defNode);
+            if (isGroups) inspectGroupNode(defNode);
+            else inspectNode(defNode);
         }
+    } else {
+        if (isGroups) inspectGroupNode(nodeMap[selectedDiagramNodeId]);
+        else inspectNode(nodeMap[selectedDiagramNodeId]);
     }
 
     drawDiagramSvg();
@@ -2945,15 +3998,17 @@ function drawDiagramSvg() {
     if (!container || !st) return;
 
     const NS = 'http://www.w3.org/2000/svg';
-    const BOX_W = 132;
-    const BOX_H = 48;
-
     let { bounds, nodes, nodeMap, edges, mode } = st;
+    const isGroupsMode = (mode === 'groups');
+    const BOX_W = isGroupsMode ? 178 : 132;
+    const BOX_H = isGroupsMode ? 52 : 48;
+
     let selId = selectedDiagramNodeId;
 
     // Compute focus neighborhood when a node is selected
     let focusNodes = new Set();
     let focusEdges = new Set();
+    let reducerHighlightNodes = new Set();
     if (selId && nodeMap[selId]) {
         focusNodes.add(selId);
         if (mode === 'wqo') {
@@ -2974,7 +4029,7 @@ function drawDiagramSvg() {
                 }
             });
         } else {
-            // Lineage: highlight immediate parents (base + replacer) and children of selId
+            // Lineage & Groups: highlight immediate parents (base + replacer) and children of selId
             edges.forEach((e, idx) => {
                 if (e.from === selId || e.to === selId) {
                     focusEdges.add(idx);
@@ -2982,6 +4037,15 @@ function drawDiagramSvg() {
                     focusNodes.add(e.to);
                 }
             });
+            // In Groups mode, also highlight every reducer node that absorbed sets inside selId!
+            if (isGroupsMode && nodeMap[selId].reducer_node_ids) {
+                for (let rid of nodeMap[selId].reducer_node_ids) {
+                    if (nodeMap[rid]) {
+                        reducerHighlightNodes.add(rid);
+                        focusNodes.add(rid);
+                    }
+                }
+            }
         }
     }
 
@@ -3021,15 +4085,15 @@ function drawDiagramSvg() {
     addMarker('arrow-dim', '#cbd5e1');
     svg.appendChild(defs);
 
-    // 1. Background Swimlanes (Lineage mode) or Subtle Minimal-Rank Band (Hasse mode)
-    if (mode === 'lineage' && bounds.lanes) {
+    // 1. Background Swimlanes (Lineage & Groups modes) or Subtle Minimal-Rank Band (Hasse mode)
+    if ((mode === 'lineage' || mode === 'groups') && bounds.lanes) {
         let gLanes = document.createElementNS(NS, 'g');
         for (let lane of bounds.lanes) {
             let rect = document.createElementNS(NS, 'rect');
             rect.setAttribute('x', bounds.minX + 8);
-            rect.setAttribute('y', lane.y - 44);
+            rect.setAttribute('y', (lane.yTop !== undefined ? lane.yTop : lane.y - 44));
             rect.setAttribute('width', bounds.width - 16);
-            rect.setAttribute('height', 88);
+            rect.setAttribute('height', (lane.height !== undefined ? lane.height : 88));
             rect.setAttribute('rx', 10);
             rect.setAttribute('fill', lane.key === 0 ? 'rgba(21, 128, 61, 0.04)' : 'rgba(122, 92, 58, 0.03)');
             rect.setAttribute('stroke', 'rgba(122, 92, 58, 0.12)');
@@ -3083,8 +4147,8 @@ function drawDiagramSvg() {
         if (!u || !v) return;
 
         let isFocused = focusEdges.has(idx);
-        // In Lineage mode, hide secondary replacer edges unless toggle is ON or edge touches selected node
-        if (mode === 'lineage' && e.kind === 'replacer' && !showReplacerEdges && !isFocused) {
+        // In Lineage/Groups mode, hide secondary replacer edges unless toggle is ON or edge touches selected node
+        if ((mode === 'lineage' || mode === 'groups') && e.kind === 'replacer' && !showReplacerEdges && !isFocused) {
             return;
         }
 
@@ -3125,11 +4189,26 @@ function drawDiagramSvg() {
     for (let nd of nodes) {
         let pal = getNodePalette(nd.kind);
         let isSel = (nd.id === selId);
+        let isRedHighlight = reducerHighlightNodes.has(nd.id);
         let dimmed = selId && !focusNodes.has(nd.id);
 
         let g = document.createElementNS(NS, 'g');
         g.style.cursor = 'pointer';
         g.setAttribute('opacity', dimmed ? '0.26' : '1');
+
+        if (isRedHighlight && !isSel) {
+            let halo = document.createElementNS(NS, 'rect');
+            halo.setAttribute('x', (nd.sx - BOX_W / 2 - 4).toFixed(1));
+            halo.setAttribute('y', (nd.sy - BOX_H / 2 - 4).toFixed(1));
+            halo.setAttribute('width', BOX_W + 8);
+            halo.setAttribute('height', BOX_H + 8);
+            halo.setAttribute('rx', '13');
+            halo.setAttribute('fill', 'none');
+            halo.setAttribute('stroke', '#0284c7');
+            halo.setAttribute('stroke-width', '2.4');
+            halo.setAttribute('stroke-dasharray', '5 3');
+            g.appendChild(halo);
+        }
 
         let rect = document.createElementNS(NS, 'rect');
         rect.setAttribute('x', (nd.sx - BOX_W / 2).toFixed(1));
@@ -3138,40 +4217,73 @@ function drawDiagramSvg() {
         rect.setAttribute('height', BOX_H);
         rect.setAttribute('rx', '10');
         rect.setAttribute('fill', pal.fill);
-        rect.setAttribute('stroke', isSel ? '#111111' : pal.stroke);
-        rect.setAttribute('stroke-width', isSel ? '2.8' : '1.8');
-        if (pal.dash && !isSel) rect.setAttribute('stroke-dasharray', pal.dash);
+        rect.setAttribute('stroke', isSel ? '#111111' : (isRedHighlight ? '#0284c7' : pal.stroke));
+        rect.setAttribute('stroke-width', isSel ? '2.8' : (isRedHighlight ? '2.2' : '1.8'));
+        if (pal.dash && !isSel && !isRedHighlight) rect.setAttribute('stroke-dasharray', pal.dash);
         g.appendChild(rect);
+
+        if (isRedHighlight && !isSel) {
+            let badgeW = 54, badgeH = 15;
+            let bx = nd.sx + BOX_W / 2 - badgeW - 4;
+            let by = nd.sy - BOX_H / 2 - 9;
+            let bRect = document.createElementNS(NS, 'rect');
+            bRect.setAttribute('x', bx.toFixed(1));
+            bRect.setAttribute('y', by.toFixed(1));
+            bRect.setAttribute('width', badgeW);
+            bRect.setAttribute('height', badgeH);
+            bRect.setAttribute('rx', '7');
+            bRect.setAttribute('fill', '#0284c7');
+            g.appendChild(bRect);
+
+            let bTxt = document.createElementNS(NS, 'text');
+            bTxt.setAttribute('x', (bx + badgeW / 2).toFixed(1));
+            bTxt.setAttribute('y', (by + 10.5).toFixed(1));
+            bTxt.setAttribute('text-anchor', 'middle');
+            bTxt.setAttribute('fill', '#ffffff');
+            bTxt.setAttribute('font-size', '9');
+            bTxt.setAttribute('font-weight', '700');
+            bTxt.setAttribute('font-family', "'Outfit', sans-serif");
+            bTxt.textContent = 'Reducer';
+            g.appendChild(bTxt);
+        }
+
+        let maxTitleLen = isGroupsMode ? 24 : 18;
+        let maxSubLen = isGroupsMode ? 26 : 18;
+        let titleText = nd.shortTitle.length > maxTitleLen ? nd.shortTitle.slice(0, maxTitleLen - 1) + '…' : nd.shortTitle;
+        let subText = nd.subtitle.length > maxSubLen ? nd.subtitle.slice(0, maxSubLen - 1) + '…' : nd.subtitle;
 
         let titleEl = document.createElementNS(NS, 'text');
         titleEl.setAttribute('x', nd.sx.toFixed(1));
         titleEl.setAttribute('y', (nd.sy - 5).toFixed(1));
         titleEl.setAttribute('text-anchor', 'middle');
         titleEl.setAttribute('fill', pal.titleColor);
-        titleEl.setAttribute('font-size', '12.5');
+        titleEl.setAttribute('font-size', isGroupsMode ? '11.6' : '12.5');
         titleEl.setAttribute('font-weight', '700');
         titleEl.setAttribute('font-family', "'Outfit', -apple-system, sans-serif");
-        titleEl.textContent = nd.shortTitle;
+        titleEl.textContent = titleText;
         g.appendChild(titleEl);
 
         let subEl = document.createElementNS(NS, 'text');
         subEl.setAttribute('x', nd.sx.toFixed(1));
-        subEl.setAttribute('y', (nd.sy + 13).toFixed(1));
+        subEl.setAttribute('y', (nd.sy + 14).toFixed(1));
         subEl.setAttribute('text-anchor', 'middle');
         subEl.setAttribute('fill', pal.subColor);
-        subEl.setAttribute('font-size', '10.2');
+        subEl.setAttribute('font-size', isGroupsMode ? '9.8' : '10.2');
         subEl.setAttribute('font-family', "'Fira Code', ui-monospace, monospace");
-        subEl.textContent = nd.subtitle.length > 18 ? nd.subtitle.slice(0, 17) + '…' : nd.subtitle;
+        subEl.textContent = subText;
         g.appendChild(subEl);
 
         let tooltip = document.createElementNS(NS, 'title');
-        tooltip.textContent = `${nd.shortTitle} (${nd.set_type})\nWords: {${(nd.words || []).join(', ')}}`;
+        tooltip.textContent = nd.isGroupNode
+            ? `${nd.shortTitle} (${nd.set_type})\n${nd.subtitle}\nClick to inspect all generated sets & reducers.`
+            : `${nd.shortTitle} (${nd.set_type})\nWords: {${(nd.words || []).join(', ')}}`;
         g.appendChild(tooltip);
 
         g.addEventListener('click', (ev) => {
             ev.stopPropagation();
             selectedDiagramNodeId = nd.id;
-            inspectNode(nd);
+            if (isGroupsMode) inspectGroupNode(nd);
+            else inspectNode(nd);
             drawDiagramSvg();
         });
 
@@ -3237,6 +4349,8 @@ function drawDiagramSvg() {
 document.addEventListener('DOMContentLoaded', () => {
     let btnWqo = document.getElementById('btn-graph-wqo');
     let btnLin = document.getElementById('btn-graph-lineage');
+    let btnGrp = document.getElementById('btn-graph-groups');
+    let btnSelfMix = document.getElementById('btn-graph-self-mixed');
     let btnRep = document.getElementById('btn-graph-replacers');
     let btnAbs = document.getElementById('btn-graph-absorbed');
     let btnFit = document.getElementById('btn-graph-fit');
@@ -3246,9 +4360,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (btnWqo) btnWqo.addEventListener('click', () => renderInteractiveDiagram('wqo'));
     if (btnLin) btnLin.addEventListener('click', () => renderInteractiveDiagram('lineage'));
+    if (btnGrp) btnGrp.addEventListener('click', () => renderInteractiveDiagram('groups'));
+    if (btnSelfMix) btnSelfMix.addEventListener('click', () => {
+        showSelfAndMixedGroups = !showSelfAndMixedGroups;
+        renderInteractiveDiagram('groups');
+    });
     if (btnRep) btnRep.addEventListener('click', () => {
         showReplacerEdges = !showReplacerEdges;
-        renderInteractiveDiagram('lineage');
+        renderInteractiveDiagram(currentGraphMode === 'groups' ? 'groups' : 'lineage');
     });
     if (btnAbs) btnAbs.addEventListener('click', () => {
         showAbsorbedInLineage = !showAbsorbedInLineage;
