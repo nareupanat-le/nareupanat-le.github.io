@@ -932,7 +932,7 @@ function hunt_zero_bordered(num_blocks, options = {}) {
 
         if (is_valid_partition_antichain(P_test) && verify_zero_bordered(P_test).is_zero_bordered) {
             load_blocks_to_ui(P_test);
-            document.getElementById('btn-compute').click();
+            runComputeWithSpinner();
             return true;
         }
     }
@@ -947,7 +947,7 @@ function hunt_zero_bordered(num_blocks, options = {}) {
     } else {
         load_blocks_to_ui([['0100', '0010']]);
     }
-    document.getElementById('btn-compute').click();
+    runComputeWithSpinner();
     return false;
 }
 
@@ -1018,7 +1018,7 @@ function addBlockRow(initialWords = '', skipTypeset = false) {
     row.className = 'block-row';
     row.innerHTML = `
         <span class="block-label">\\(\\Gamma_{${blockCount}}\\):</span>
-        <input type="text" class="block-input" value="${initialWords}" placeholder="e.g. 0100, 0010 (comma-separated full words)">
+        <input type="text" class="block-input" value="${initialWords}" placeholder="e.g. 0100, 0010">
         <span class="block-live-pill"></span>
         <button class="btn-copy-block" type="button" tabindex="-1" title="Copy words in this block" style="border: 1px solid var(--glass-border);width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:0.95rem;flex-shrink:0;background:#ffffff;">📋</button>
         <button class="btn-remove-block" type="button" tabindex="-1" title="Remove Block">&times;</button>
@@ -1038,7 +1038,7 @@ function addBlockRow(initialWords = '', skipTypeset = false) {
     inputField.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') {
             e.preventDefault();
-            document.getElementById('btn-compute').click();
+            runComputeWithSpinner();
             return;
         }
         if (e.key === 'Tab') {
@@ -1112,7 +1112,7 @@ function randomizeBlocks(num_blocks) {
         blocks.push(words);
     }
     load_blocks_to_ui(blocks);
-    document.getElementById('btn-compute').click();
+    runComputeWithSpinner();
 }
 
 function load_blocks_to_ui(blocks) {
@@ -1127,51 +1127,56 @@ function load_blocks_to_ui(blocks) {
 }
 
 // ==========================================
-// 6. Preset, Hunter & Export Handlers
+// 6. Preset, Hunter & Export Handlers (null-safe bindings)
 // ==========================================
-document.getElementById('btn-preset-twosided').addEventListener('click', () => {
+function bindClick(id, handler) {
+    let el = document.getElementById(id);
+    if (el) el.addEventListener('click', handler);
+}
+
+bindClick('btn-preset-twosided', () => {
     load_blocks_to_ui([['10'], ['01']]);
-    document.getElementById('btn-compute').click();
+    runComputeWithSpinner();
 });
 
-document.getElementById('btn-preset-quasi').addEventListener('click', () => {
+bindClick('btn-preset-quasi', () => {
     load_blocks_to_ui([['10', '01']]);
-    document.getElementById('btn-compute').click();
+    runComputeWithSpinner();
 });
 
-document.getElementById('btn-preset-ex1').addEventListener('click', () => {
+bindClick('btn-preset-ex1', () => {
     load_blocks_to_ui([['0100', '0010'], ['101']]);
-    document.getElementById('btn-compute').click();
+    runComputeWithSpinner();
 });
 
-document.getElementById('btn-preset-ex2').addEventListener('click', () => {
+bindClick('btn-preset-ex2', () => {
     load_blocks_to_ui([['010100', '001010'], ['011000', '000110'], ['1001']]);
-    document.getElementById('btn-compute').click();
+    runComputeWithSpinner();
 });
 
-document.getElementById('btn-preset-rich3').addEventListener('click', () => {
+bindClick('btn-preset-rich3', () => {
     load_blocks_to_ui([['0001010', '01100'], ['0000001'], ['1010000']]);
-    document.getElementById('btn-compute').click();
+    runComputeWithSpinner();
 });
 
-document.getElementById('btn-preset-nonzb').addEventListener('click', () => {
+bindClick('btn-preset-nonzb', () => {
     load_blocks_to_ui([['01000', '0001'], ['000010', '00110']]);
-    document.getElementById('btn-compute').click();
+    runComputeWithSpinner();
 });
 
-document.getElementById('btn-hunt-zb-2').addEventListener('click', () => hunt_zero_bordered(2));
-document.getElementById('btn-hunt-zb-3').addEventListener('click', () => hunt_zero_bordered(3));
-document.getElementById('btn-hunt-zb-4').addEventListener('click', () => hunt_zero_bordered(4));
-document.getElementById('btn-hunt-rich-zb').addEventListener('click', () => hunt_zero_bordered(3, { require_rich: true }));
-document.getElementById('btn-random-antichain').addEventListener('click', () => randomizeBlocks(Math.random() < 0.5 ? 2 : 3));
+bindClick('btn-hunt-zb-2', () => hunt_zero_bordered(2));
+bindClick('btn-hunt-zb-3', () => hunt_zero_bordered(3));
+bindClick('btn-hunt-zb-4', () => hunt_zero_bordered(4));
+bindClick('btn-hunt-rich-zb', () => hunt_zero_bordered(3, { require_rich: true }));
+bindClick('btn-random-antichain', () => randomizeBlocks(Math.random() < 0.5 ? 2 : 3));
 
-document.getElementById('btn-add-block').addEventListener('click', () => {
+bindClick('btn-add-block', () => {
     addBlockRow('');
     let inputs = blocksContainer.querySelectorAll('.block-input');
     if (inputs.length > 0) inputs[inputs.length - 1].focus();
 });
 
-document.getElementById('btn-copy-formula').addEventListener('click', (e) => {
+bindClick('btn-copy-formula', (e) => {
     if (!current_formula_summands.length) return;
     let formula_latex = `\\langle a \\rangle_{\\mathcal{P}} = ${current_formula_summands.join(' \\vee ')}`;
     navigator.clipboard.writeText(formula_latex);
@@ -1181,7 +1186,7 @@ document.getElementById('btn-copy-formula').addEventListener('click', (e) => {
     setTimeout(() => { btn.innerHTML = oldText; }, 1600);
 });
 
-document.getElementById('btn-export-latex').addEventListener('click', (e) => {
+bindClick('btn-export-latex', (e) => {
     if (!current_P.length || !current_E.length || !current_zb_result) return;
     let P_latex = current_P.map((b, i) => `\\Gamma_${i + 1} = \\{ ${b.join(', ')} \\}`).join(',\\quad ');
     let E_latex = current_E.map((set, idx) => {
@@ -1223,9 +1228,70 @@ document.getElementById('btn-export-latex').addEventListener('click', (e) => {
 });
 
 // ==========================================
-// 7. Main Compute Pipeline
+// 7. Main Compute Pipeline (with live loading spinner & timing feedback)
 // ==========================================
-document.getElementById('btn-compute').addEventListener('click', () => {
+let isComputingNow = false;
+
+function runComputeWithSpinner() {
+    if (isComputingNow) return;
+    isComputingNow = true;
+
+    let computeBtn = document.getElementById('btn-compute');
+    let statusBar = document.getElementById('compute-status-bar');
+    let errorMsg = document.getElementById('error-msg');
+    if (errorMsg) {
+        errorMsg.style.display = 'none';
+        errorMsg.innerText = '';
+    }
+
+    let origBtnHtml = computeBtn ? computeBtn.innerHTML : '';
+    if (computeBtn) {
+        computeBtn.classList.add('is-computing');
+        computeBtn.disabled = true;
+        computeBtn.innerHTML = '<span class="btn-spinner"></span> Computing Stabilizer Family...';
+    }
+    if (statusBar) {
+        statusBar.className = 'compute-status-bar computing';
+        statusBar.innerHTML = '<span class="status-spinner"></span><span>Computing stabilizer family, checking termination, and laying out Hasse diagram...</span>';
+    }
+
+    // Yield two frames so the browser visibly paints the loading spinner before synchronous WQO math runs
+    const runWork = () => {
+        let t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+        let succeeded = executeComputeCore();
+        let t1 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+        let elapsedMs = Math.max(1, Math.round(t1 - t0));
+
+        if (computeBtn) {
+            computeBtn.classList.remove('is-computing');
+            computeBtn.disabled = false;
+            computeBtn.innerHTML = origBtnHtml || '🔍 Compute Stabilizer Family &amp; Generator Formula';
+        }
+        if (statusBar) {
+            if (succeeded && current_stabilizer_meta) {
+                statusBar.className = 'compute-status-bar done';
+                let termStr = current_stabilizer_meta.terminated
+                    ? `Certified at k* = ${current_stabilizer_meta.k_star}`
+                    : 'Step limit reached';
+                statusBar.innerHTML = `<span>✅</span><span>Done in <strong>${elapsedMs} ms</strong> · ${termStr} · |E(P)| = ${current_E.length}</span>`;
+            } else {
+                statusBar.className = 'compute-status-bar hidden';
+                statusBar.innerHTML = '';
+            }
+        }
+        isComputingNow = false;
+    };
+
+    if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(() => setTimeout(runWork, 35));
+    } else {
+        setTimeout(runWork, 35);
+    }
+}
+
+bindClick('btn-compute', runComputeWithSpinner);
+
+function executeComputeCore() {
     let errorMsg = document.getElementById('error-msg');
     let resultsSection = document.getElementById('results');
     errorMsg.style.display = 'none';
@@ -1589,13 +1655,15 @@ document.getElementById('btn-compute').addEventListener('click', () => {
 
         resultsSection.classList.remove('hidden');
         safeTypeset([resultsSection, blocksContainer]);
+        return true;
     } catch (err) {
         errorMsg.innerText = err.message;
         errorMsg.style.display = 'block';
         resultsSection.classList.add('hidden');
         safeTypeset([errorMsg, blocksContainer]);
+        return false;
     }
-});
+}
 
 // ==========================================
 // 8. Pure Interactive SVG Diagram Engine (Freese Hasse + Layered Step Lineage)
@@ -1863,7 +1931,7 @@ function computeFreeseHasseLayout(nodes, coverEdges) {
     const SCALE_X = 96;
     const SCALE_Y = 108;
     const PAD_X = 105;
-    const PAD_Y = 66;
+    const PAD_Y = 82;
 
     for (let i = 0; i < n; i++) {
         nodes[i].sx = (x[i] - midX) * SCALE_X;
@@ -2391,9 +2459,9 @@ function drawDiagramSvg() {
             let y0 = minNodes[0].sy;
             let band = document.createElementNS(NS, 'rect');
             band.setAttribute('x', bounds.minX + 10);
-            band.setAttribute('y', y0 - 38);
+            band.setAttribute('y', y0 - 34);
             band.setAttribute('width', bounds.width - 20);
-            band.setAttribute('height', 76);
+            band.setAttribute('height', 86);
             band.setAttribute('rx', 12);
             band.setAttribute('fill', 'rgba(21, 128, 61, 0.045)');
             band.setAttribute('stroke', 'rgba(21, 128, 61, 0.22)');
@@ -2403,7 +2471,7 @@ function drawDiagramSvg() {
 
             let lbl = document.createElementNS(NS, 'text');
             lbl.setAttribute('x', bounds.minX + 22);
-            lbl.setAttribute('y', y0 + 28);
+            lbl.setAttribute('y', y0 + 42);
             lbl.setAttribute('fill', '#15803d');
             lbl.setAttribute('font-size', '10.5');
             lbl.setAttribute('font-weight', '700');
@@ -2631,6 +2699,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    // Boot with a clean certified Zero-Bordered 2-block preset
+    // Boot with a clean certified Zero-Bordered 2-block preset and auto-compute immediately
     load_blocks_to_ui([['0100', '0010'], ['101']]);
+    runComputeWithSpinner();
 });

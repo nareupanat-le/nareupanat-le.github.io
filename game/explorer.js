@@ -981,16 +981,16 @@
         let html = `
             <div class="result-card" style="margin-top: 16px;">
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
-                    <h4 style="margin:0; color:var(--text-primary);">📊 Analysis Results for \(\mathcal{P}\) (LE Index #${entry.index}, Order #${entry.order_no})</h4>
+                    <h4 style="margin:0; color:var(--text-primary);">📊 Analysis Results for \\(\\mathcal{P}\\) (LE Index #${entry.index}, Order #${entry.order_no})</h4>
                     <span class="badge-status ${ideal_elements.length > 0 ? 'badge-admissible' : 'badge-inadmissible'}">
-                        \(${ideal_elements.length}\) Ideal Element${ideal_elements.length !== 1 ? 's' : ''} Found
+                        \\(${ideal_elements.length}\\) Ideal Element${ideal_elements.length !== 1 ? 's' : ''} Found
                     </span>
                 </div>
-                <p><strong>Configured Partition Blocks:</strong> ${blocks.map((b, i) => `\(\\Gamma_{${i + 1}} = \\{${b.join(', ')}\\}\\)`).join(', ')}</p>
+                <p><strong>Configured Partition Blocks:</strong> ${blocks.map((b, i) => `\\(\\Gamma_{${i + 1}} = \\{${b.join(', ')}\\}\\)`).join(', ')}</p>
                 <div style="background:var(--bg-secondary); padding:10px 16px; border-radius:10px; margin-bottom:16px; border:1px solid var(--glass-border);">
-                    <h5 style="margin:0 0 6px 0;">Principal \(\mathcal{P}\)-Ideal Elements Set:</h5>
+                    <h5 style="margin:0 0 6px 0;">Principal \\(\\mathcal{P}\\)-Ideal Elements Set:</h5>
                     <div style="font-size:1.15rem; font-weight:700; color:var(--accent-purple);">
-                        \(\\mathcal{I}_{\\mathcal{P}}(S) = \\{${ideal_elements.join(', ') || '\\emptyset'}\\}\)
+                        \\(\\mathcal{I}_{\\mathcal{P}}(S) = \\{${ideal_elements.join(', ') || '\\emptyset'}\\}\\)
                     </div>
                 </div>
 
@@ -998,20 +998,20 @@
                     <table class="data-table">
                         <thead>
                             <tr>
-                                <th>Element \(a\)</th>
-                                <th>Subidempotent (\(a^2 \\le a\))</th>
-                                ${blocks.map((b, i) => `<th>Block \(\\Gamma_{${i + 1}}\): Meet \\(\\bigwedge \\bar{\\alpha}(a)\\)</th>`).join('')}
+                                <th>Element \\(a\\)</th>
+                                <th>Subidempotent (\\(a^2 \\le a\\))</th>
+                                ${blocks.map((b, i) => `<th>Block \\(\\Gamma_{${i + 1}}\\): Meet \\(\\bigwedge \\bar{\\alpha}(a)\\)</th>`).join('')}
                                 <th>Status</th>
                             </tr>
                         </thead>
                         <tbody>
                             ${candidate_details.map(c => `
                                 <tr style="background:${c.is_ideal ? 'rgba(21, 128, 61, 0.06)' : 'transparent'};">
-                                    <td style="font-weight:700;">\(a = ${c.a}\) ${c.a === entry.top ? '<span style="color:#d97706;">(top e)</span>' : ''}</td>
+                                    <td style="font-weight:700;">\\(a = ${c.a}\\) ${c.a === entry.top ? '<span style="color:#d97706;">(top e)</span>' : ''}</td>
                                     <td>
                                         ${c.subidempotent
-                                            ? `<span style="color:var(--success);">✔ Pass (\(${c.a}^2 = ${c.a2} \\le ${c.a}\))</span>`
-                                            : `<span style="color:var(--error);">✘ Fail (\(${c.a}^2 = ${c.a2} \\not\\le ${c.a}\))</span>`}
+                                            ? `<span style="color:var(--success);">✔ Pass (\\(${c.a}^2 = ${c.a2} \\le ${c.a}\\))</span>`
+                                            : `<span style="color:var(--error);">✘ Fail (\\(${c.a}^2 = ${c.a2} \\not\\le ${c.a}\\))</span>`}
                                     </td>
                                     ${c.blocks_info.map(b => `
                                         <td>
@@ -2148,39 +2148,4 @@
                     if (blocks.length === 0) {
                         preview.innerHTML = `<span style="color:var(--text-secondary); font-size:0.8rem;">💡 Empty partition</span>`;
                     } else {
-                        let label = blocks.length === 1 ? '1 Block' : `${blocks.length} Blocks`;
-                        let content = blocks.map((b, i) => `<span style="background:rgba(122,92,58,0.08); padding:1px 6px; border-radius:4px; margin:1px 2px;">\\(\\Gamma_{${i + 1}} = \\{${b.join(', ')}\\}\\)</span>`).join(' ');
-                        preview.innerHTML = `<span class="badge-block-count">${label}</span> <span style="font-size:0.82rem;">${content}</span>`;
-                        if (window.MathJax && window.MathJax.typesetPromise) {
-                            window.MathJax.typesetPromise([preview]).catch(() => {});
-                        }
-                    }
-                } catch (e) {
-                    preview.innerHTML = `<span style="color:var(--error); font-size:0.8rem;">⚠️ ${e.message}</span>`;
-                }
-            }
-
-            input.addEventListener('input', update);
-            update();
-        }
-
-        bindBlockPreview('exp-p-blocks', 'exp-p-blocks-preview');
-        bindBlockPreview('exp-p1-blocks', 'exp-p1-blocks-preview');
-        bindBlockPreview('exp-p2-blocks', 'exp-p2-blocks-preview');
-        bindBlockPreview('exp-psimple-p', 'exp-psimple-p-preview');
-        bindBlockPreview('exp-psimple-p1', 'exp-psimple-p1-preview');
-        bindBlockPreview('exp-psimple-p2', 'exp-psimple-p2-preview');
-    }
-
-    // Initialize on DOM Ready
-    document.addEventListener('DOMContentLoaded', () => {
-        initDomElements();
-        setupEventListeners();
-
-        // Check hash
-        if (window.location.hash === '#explorer') {
-            switchPortalTab('explorer');
-        }
-    });
-
-})();
+                        let label = blocks.length === 1 ? '1 Block'

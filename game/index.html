@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Partition Ideal Generator &amp; Semigroups Explorer | Partition Ideal Theory</title>
     <link rel="stylesheet" href="/assets/style.css">
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style.css?v=20261224a">
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
     
     <script>
@@ -86,6 +86,7 @@
                 <button id="btn-add-block" class="btn btn-secondary" type="button">+ Add Block \(\Gamma_i\)</button>
                 <button id="btn-compute" class="btn btn-primary" type="button">🔍 Compute Stabilizer Family &amp; Generator Formula</button>
             </div>
+            <div id="compute-status-bar" class="compute-status-bar hidden" role="status" aria-live="polite"></div>
             <div id="error-msg" class="error-msg"></div>
         </section>
 
@@ -749,25 +750,7 @@
             </div> <!-- exp-workspace-split -->
         </div> <!-- portal-pane-explorer -->
     </div>
-    <script src="app.js"></script>
-    <script src="explorer.js"></script>
+    <script src="app.js?v=20261224a"></script>
+    <script src="explorer.js?v=20261224a"></script>
 
-<footer class="site-footer">
-  <p>© <span id="y"></span> Nareupanat Lekkoksung</p>
-</footer>
-<script>
-  document.getElementById('y').textContent = new Date().getFullYear();
-  document.addEventListener("DOMContentLoaded", function() {
-    var currentUrl = window.location.pathname; 
-    var navLinks = document.querySelectorAll('.nav a');
-    navLinks.forEach(function(link) {
-      var linkUrl = link.getAttribute('href');
-      if (linkUrl === currentUrl || (linkUrl === '/' && currentUrl === '/index.html')) {
-        link.classList.add('active');
-      }
-    });
-  });
-</script>
-
-</body>
-</html>
+<foo
