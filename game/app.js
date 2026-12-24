@@ -758,7 +758,7 @@ function compute_stabilizer_family(P) {
     if (!terminated) {
         strict_equality_reason = 'Termination not yet certified within step limit.';
     } else if (is_identity) {
-        strict_equality_reason = 'Identity ideal assignment set: every set in \\(\\mathcal{R}(\\mathcal{P})\\) is a singleton antichain, so \\(\\mathbb{E}(\\mathcal{P}) = \\mathbb{E}_{k^*}(\\mathcal{P})\\) holds strictly.';
+        strict_equality_reason = `Identity ideal assignment set: every set in \\(\\mathcal{R}(\\mathcal{P})\\) is a singleton antichain, so \\(\\mathbb{E}(\\mathcal{P}) = \\mathbb{E}_{${k_star}}(\\mathcal{P})\\) holds strictly.`;
     } else if (total_twins === 0 && all_E_antichains) {
         strict_equality_reason = `All sets in \\(\\mathbb{E}_{${k_star}}(\\mathcal{P})\\) are antichains and no distinct \\(\\ll\\)-equivalent twin was encountered; both \\(\\bigvee_{B \\in \\mathbb{E}} = \\bigvee_{B \\in \\mathbb{E}_{${k_star}}}\\) and minimal representatives are certified.`;
     } else {

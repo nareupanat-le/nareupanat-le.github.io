@@ -260,6 +260,24 @@ h1 { font-size: 2.15rem; font-weight: 700; }
 }
 .exit-fullscreen-btn:hover { background: #991b1b; }
 
+@media (max-width: 899px) {
+    .graph-grid-container.fullscreen {
+        grid-template-columns: 1fr !important;
+        grid-template-rows: 1fr 220px !important;
+        padding: 12px !important;
+        gap: 12px !important;
+    }
+    .graph-grid-container.fullscreen .svg-diagram-stage,
+    .graph-grid-container.fullscreen .node-inspector-panel {
+        height: 100% !important;
+        min-height: 0 !important;
+    }
+    .exit-fullscreen-btn {
+        top: 18px;
+        right: 20px;
+    }
+}
+
 .svg-diagram-stage {
     height: 490px;
     background: #fdfcfa;

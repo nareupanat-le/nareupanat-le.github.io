@@ -852,7 +852,7 @@
                                     <th>#</th>
                                     <th>${targetType.toUpperCase()} Index</th>
                                     <th>Order No</th>
-                                    <th>Top \(e\)</th>
+                                    <th>Top \\(e\\)</th>
                                     ${columns.map(col => `<th>${col.labelHtml}</th>`).join('')}
                                     <th>Action</th>
                                 </tr>
@@ -1056,7 +1056,10 @@
         }
 
         if (blocks1.length === 0 || blocks2.length === 0) {
-            dom.p1p2ResultsContainer.innerHTML = `<div class="error-msg">⚠️ Please enter at least 1 partition block for both \(\\mathcal{P}_1\) and \(\\mathcal{P}_2\).</div>`;
+            dom.p1p2ResultsContainer.innerHTML = `<div class="error-msg">⚠️ Please enter at least 1 partition block for both \\(\\mathcal{P}_1\\) and \\(\\mathcal{P}_2\\).</div>`;
+            if (window.MathJax && window.MathJax.typesetPromise) {
+                window.MathJax.typesetPromise([dom.p1p2ResultsContainer]).catch(() => {});
+            }
             return;
         }
 
@@ -1102,7 +1105,10 @@
         }
 
         if (blocks1.length === 0 || blocks2.length === 0) {
-            dom.p1p2ResultsContainer.innerHTML = `<div class="error-msg">⚠️ Please enter at least 1 partition block for both \(\\mathcal{P}_1\) and \(\\mathcal{P}_2\).</div>`;
+            dom.p1p2ResultsContainer.innerHTML = `<div class="error-msg">⚠️ Please enter at least 1 partition block for both \\(\\mathcal{P}_1\\) and \\(\\mathcal{P}_2\\).</div>`;
+            if (window.MathJax && window.MathJax.typesetPromise) {
+                window.MathJax.typesetPromise([dom.p1p2ResultsContainer]).catch(() => {});
+            }
             return;
         }
 
@@ -1137,10 +1143,10 @@
         if (!scan) return;
 
         renderBatchScanCard(dom.p1p2ResultsContainer, {
-            titleHtml: '🚀 Batch Scan Results: \(\\mathcal{P}_1 \\not\\subseteq \\mathcal{P}_2\\)',
+            titleHtml: '🚀 Batch Scan Results: \\(\\mathcal{P}_1 \\not\\subseteq \\mathcal{P}_2\\)',
             badgeText: `${scan.results.length} Semigroups Found`,
             summaryHtml: `Scanned entire LE dataset (<strong>${le_data.length.toLocaleString()}</strong> total semigroups, n=${state.datasetN}).`,
-            emptyText: 'No semigroups found where \(\\mathcal{P}_1\\) has an ideal element not in \(\\mathcal{P}_2\\).',
+            emptyText: 'No semigroups found where \\(\\mathcal{P}_1\\) has an ideal element not in \\(\\mathcal{P}_2\\).',
             targetType: 'le',
             csvFilename: `p1_not_p2_n${state.datasetN}.csv`,
             latexCaption: `LE-semigroups (n=${state.datasetN}) with I_P1 not subset I_P2`,
@@ -1263,10 +1269,10 @@
         if (!scan) return;
 
         renderBatchScanCard(dom.psimpleResultsContainer, {
-            titleHtml: '🚀 Scan Results: \(\\mathcal{P}\\)-Simple Semigroups',
+            titleHtml: '🚀 Scan Results: \\(\\mathcal{P}\\)-Simple Semigroups',
             badgeText: `${scan.results.length} Semigroups Found`,
             summaryHtml: `Scanned <strong>${le_data.length.toLocaleString()}</strong> LE-semigroups (n=${state.datasetN}).`,
-            emptyText: 'No semigroups matched the \(\\mathcal{P}\\)-simplicity criteria.',
+            emptyText: 'No semigroups matched the \\(\\mathcal{P}\\)-simplicity criteria.',
             targetType: 'le',
             csvFilename: `p_simple_n${state.datasetN}.csv`,
             latexCaption: `P-simple LE-semigroups (n=${state.datasetN})`,
@@ -1295,7 +1301,10 @@
         }
 
         if (blocks1.length === 0 || blocks2.length === 0) {
-            dom.psimpleResultsContainer.innerHTML = `<div class="error-msg">⚠️ Please enter at least 1 partition block for both \(\\mathcal{P}_1\) and \(\\mathcal{P}_2\).</div>`;
+            dom.psimpleResultsContainer.innerHTML = `<div class="error-msg">⚠️ Please enter at least 1 partition block for both \\(\\mathcal{P}_1\\) and \\(\\mathcal{P}_2\\).</div>`;
+            if (window.MathJax && window.MathJax.typesetPromise) {
+                window.MathJax.typesetPromise([dom.psimpleResultsContainer]).catch(() => {});
+            }
             return;
         }
 
@@ -1329,10 +1338,10 @@
         if (!scan) return;
 
         renderBatchScanCard(dom.psimpleResultsContainer, {
-            titleHtml: '🚀 Scan Results: \(\\mathcal{P}_1\\)-Simple but NOT \(\\mathcal{P}_2\\)-Simple',
+            titleHtml: '🚀 Scan Results: \\(\\mathcal{P}_1\\)-Simple but NOT \\(\\mathcal{P}_2\\)-Simple',
             badgeText: `${scan.results.length} Semigroups Found`,
             summaryHtml: `Scanned <strong>${le_data.length.toLocaleString()}</strong> LE-semigroups (n=${state.datasetN}).`,
-            emptyText: 'No semigroups matched \(\\mathcal{P}_1\\)-simple and NOT \(\\mathcal{P}_2\\)-simple.',
+            emptyText: 'No semigroups matched \\(\\mathcal{P}_1\\)-simple and NOT \\(\\mathcal{P}_2\\)-simple.',
             targetType: 'le',
             csvFilename: `p1_simple_not_p2_n${state.datasetN}.csv`,
             latexCaption: `LE-semigroups (n=${state.datasetN}) P1-simple but not P2-simple`,
@@ -1443,10 +1452,10 @@
         if (!scan) return;
 
         renderBatchScanCard(dom.rregResultsContainer, {
-            titleHtml: '🚀 Scan Results: \(\\mathcal{R}\\)-Regular Semigroups',
+            titleHtml: '🚀 Scan Results: \\(\\mathcal{R}\\)-Regular Semigroups',
             badgeText: `${scan.results.length} Semigroups Found`,
             summaryHtml: `Scanned <strong>${le_data.length.toLocaleString()}</strong> LE-semigroups (n=${state.datasetN}) for \\(R = \\{${raw.join(', ')}\\}\\).`,
-            emptyText: 'No LE-semigroups found having \(\\mathcal{R}\\)-regular elements for this word set.',
+            emptyText: 'No LE-semigroups found having \\(\\mathcal{R}\\)-regular elements for this word set.',
             targetType: 'le',
             csvFilename: `r_regular_n${state.datasetN}.csv`,
             latexCaption: `LE-semigroups (n=${state.datasetN}) R-regular for R={${raw.join(', ')}}`,
@@ -1507,7 +1516,7 @@
             titleHtml: '🚀 Scan Results: \\(R_1\\)-Regular but NOT \\(R_2\\)-Regular',
             badgeText: `${scan.results.length} Semigroups Found`,
             summaryHtml: `Scanned <strong>${le_data.length.toLocaleString()}</strong> LE-semigroups (n=${state.datasetN}) with \\(R_1=\\{${raw1.join(', ')}\\}\\) and \\(R_2=\\{${raw2.join(', ')}\\}\\).`,
-            emptyText: 'No LE-semigroups found where an element is \(R_1\)-regular but not \(R_2\)-regular.',
+            emptyText: 'No LE-semigroups found where an element is \\(R_1\\)-regular but not \\(R_2\\)-regular.',
             targetType: 'le',
             csvFilename: `r1_not_r2_n${state.datasetN}.csv`,
             latexCaption: `LE-semigroups (n=${state.datasetN}) R1-regular but not R2-regular`,
@@ -1592,9 +1601,9 @@
                     <table class="data-table">
                         <thead>
                             <tr>
-                                <th>Word \(\\alpha\)</th>
-                                <th>Valuation Formula \(\\bar{\\alpha}(a)\)</th>
-                                <th>\(\\alpha\)-Ideal Elements Set \(\\mathcal{I}_\\alpha(S)\)</th>
+                                <th>Word \\(\\alpha\\)</th>
+                                <th>Valuation Formula \\(\\bar{\\alpha}(a)\\)</th>
+                                <th>\\(\\alpha\\)-Ideal Elements Set \\(\\mathcal{I}_\\alpha(S)\\)</th>
                                 <th>Match Status</th>
                             </tr>
                         </thead>
@@ -1604,7 +1613,7 @@
                                 return `
                                     <tr>
                                         <td><code style="font-size:1rem; font-weight:700; color:var(--accent-purple);">${alpha}</code></td>
-                                        <td>Mapping \(0 \\mapsto e (${entry.top}), 1 \\mapsto a\)</td>
+                                        <td>Mapping \\(0 \\mapsto e (${entry.top}), 1 \\mapsto a\\)</td>
                                         <td><strong style="color:var(--text-primary); font-size:1rem;">\\(\\{${ideals.join(', ') || '\\emptyset'}\\}\\)</strong></td>
                                         <td>${res.is_coincident ? '<span style="color:var(--success); font-weight:700;">✔ Coincident</span>' : '<span style="color:var(--text-secondary);">Evaluated</span>'}</td>
                                     </tr>
