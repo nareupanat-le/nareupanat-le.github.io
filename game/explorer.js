@@ -2148,39 +2148,4 @@
                     if (blocks.length === 0) {
                         preview.innerHTML = `<span style="color:var(--text-secondary); font-size:0.8rem;">💡 Empty partition</span>`;
                     } else {
-                        let label = blocks.length === 1 ? '1 Block' : `${blocks.length} Blocks`;
-                        let content = blocks.map((b, i) => `<span style="background:rgba(122,92,58,0.08); padding:1px 6px; border-radius:4px; margin:1px 2px;">\\(\\Gamma_{${i + 1}} = \\{${b.join(', ')}\\}\\)</span>`).join(' ');
-                        preview.innerHTML = `<span class="badge-block-count">${label}</span> <span style="font-size:0.82rem;">${content}</span>`;
-                        if (window.MathJax && window.MathJax.typesetPromise) {
-                            window.MathJax.typesetPromise([preview]).catch(() => {});
-                        }
-                    }
-                } catch (e) {
-                    preview.innerHTML = `<span style="color:var(--error); font-size:0.8rem;">⚠️ ${e.message}</span>`;
-                }
-            }
-
-            input.addEventListener('input', update);
-            update();
-        }
-
-        bindBlockPreview('exp-p-blocks', 'exp-p-blocks-preview');
-        bindBlockPreview('exp-p1-blocks', 'exp-p1-blocks-preview');
-        bindBlockPreview('exp-p2-blocks', 'exp-p2-blocks-preview');
-        bindBlockPreview('exp-psimple-p', 'exp-psimple-p-preview');
-        bindBlockPreview('exp-psimple-p1', 'exp-psimple-p1-preview');
-        bindBlockPreview('exp-psimple-p2', 'exp-psimple-p2-preview');
-    }
-
-    // Initialize on DOM Ready
-    document.addEventListener('DOMContentLoaded', () => {
-        initDomElements();
-        setupEventListeners();
-
-        // Check hash
-        if (window.location.hash === '#explorer') {
-            switchPortalTab('explorer');
-        }
-    });
-
-})();
+                        let label = blocks.length === 1 ? '1 Block'
