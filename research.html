@@ -1,66 +1,61 @@
 <!doctype html>
-<html lang="en" class="debug">
-<!-- KaTeX CSS -->
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
-
-<!-- KaTeX core + auto-render plugin -->
-<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
-<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
-
-<!-- เปิดการเรนเดอร์อัตโนมัติ: inline $...$, block $$...$$ -->
-<script>
-  document.addEventListener("DOMContentLoaded", function() {
-    renderMathInElement(document.body, {
-      delimiters: [
-        {left: "$$", right: "$$", display: true},
-        {left: "$",  right: "$",  display: false},
-        {left: "\\(", right: "\\)", display: false},
-        {left: "\\[", right: "\\]", display: true}
-      ],
-      ignoredTags: ["script","noscript","style","textarea","pre","code"]
-    });
-  });
-</script>
+<html lang="en">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Research — Nareupanat Lekkoksung</title>
-  <link rel="stylesheet" href="/assets/style.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Research Interests — Nareupanat Lekkoksung</title>
+  <meta name="description" content="Research overview by Nareupanat Lekkoksung: ideal theory in ordered semigroups, full words, reduction relations, and partition ideal elements in le-semigroups.">
+  <link rel="canonical" href="https://nareupanat-le.github.io/research.html">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Research Interests — Nareupanat Lekkoksung">
+  <meta property="og:description" content="An introduction to ideal theory in ordered semigroups, full words, canonical tuples, reduction relations, and partition ideal elements in le-semigroups.">
+  <meta property="og:url" content="https://nareupanat-le.github.io/research.html">
+  <meta property="og:image" content="https://nareupanat-le.github.io/assets/me.jpg">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+  <link rel="stylesheet" href="/assets/style.css?v=20261226">
 </head>
 <body>
 <header class="site-header">
   <a class="brand" href="/">Home</a>
-  <nav class="nav">
+  <nav class="nav" aria-label="Primary navigation">
     <a href="/cv.html">CV</a>
     <a href="/publications.html">Publications</a>
     <a href="/talks.html">Talks</a>
     <a href="/research.html">Research Interests</a>
     <a href="/teaching.html">Teaching</a>
+    <a href="/tools.html">Tools</a>
   </nav>
 </header>
+
 <main>
-  <h3>Research Interests</h3>
+  <h1>Research Interests</h1>
+
+  <h2 class="section-heading">Classical Ideals in Ordered Semigroups</h2>
   <p class="justify">
     I am working on ideal theory in ordered semigroups.
     Let me provide some brief concepts of ideals in ordered semigroups as follows.
-    Let $\mathbb{N}$ be the set of all natural numbers, and $\mathbb{N}_0$ the set of all nonnegative integers.
-    That is, $\mathbb{N}_0 = \mathbb{N} \cup \{0\}$.
+    Let $\mathbb{N}$ be the set of all natural numbers, and $\mathbb{N}_0$ the set of all nonnegative integers;
+    that is, $\mathbb{N}_0 = \mathbb{N} \cup \{0\}$.
     For any $n \in \mathbb{N}$, we denote the set $\{1,\ldots,n\}$ by $[n]$.
   </p>
   <p class="justify">
     An <em>ordered semigroup</em> is an algebraic system $\langle S; \cdot, \leq \rangle$ consisting of a nonempty set $S$, an associative binary operation $\cdot$ on $S$, and a partial order $\leq$ defined on $S$ such that the partial order is compatible with the binary operation $\cdot$.
   </p>
   <p class="justify">
-    If $\langle S; \cdot, \leq \rangle$ is an ordered semigroup, we denote the product of elements in $S$ by avoding the symbol $\cdot$.
-    Since the operation $\cdot$ is associative, we can skip writing the parentheses.
-    For an element $a$ of $S$ and any $n \in \mathbb{N}$, we write the $n$-product of $a$ by $a^n$.
+    If $\langle S; \cdot, \leq \rangle$ is an ordered semigroup, we denote the product of elements in $S$ by avoiding the symbol $\cdot$.
+    Since the operation $\cdot$ is associative, we can omit parentheses.
+    For an element $a$ of $S$ and any $n \in \mathbb{N}$, we write the $n$-fold product of $a$ as $a^n$.
     Moreover, we set $a^0b = b = ba^0$ for all $a,b \in S$.
-    For the convenience, we denote an ordered semigroup $\langle S; \cdot, \leq \rangle$ by $\mathbf{S}$ the boldface of its underlying set.
+    For convenience, we denote an ordered semigroup $\langle S; \cdot, \leq \rangle$ by $\mathbf{S}$, the boldface of its underlying set.
   </p>
   <p class="justify">
     Let $\mathbf{S}$ be an ordered semigroup.
-    The operation $\cdot$ defined on $S$ can be extended to $\mathcal{P}(S)$ the set of all subsets of $S$, defined by $AB := \{ ab : a \in A \text{ and } b \in B \}$.
+    The operation $\cdot$ defined on $S$ can be extended to $\mathcal{P}(S)$, the set of all subsets of $S$, by $AB := \{ ab : a \in A \text{ and } b \in B \}$.
     We note here that $AB = \emptyset$ if $A$ or $B$ is empty.
-    For a nonempty subset $A$ of $S$ and $n \in \mathbb{N}$, we denote the $n$-product of $A$ by $A^n$.
+    For a nonempty subset $A$ of $S$ and $n \in \mathbb{N}$, we denote the $n$-fold product of $A$ by $A^n$.
     We set $A^0B = B = BA^0$ for any nonempty subsets $A$ and $B$ of $S$.
     Moreover, the partial order $\leq$ induces a subset $(A]$ of $S$ defined by $(A] := \{ x \in S : x \leq a \text{ for some } a \in A \}$ for all $A \subseteq S$.
   </p>
@@ -69,39 +64,41 @@
     Let $\mathbf{S}$ be an ordered semigroup.
     A nonempty subset $A$ of $S$ is said to be a <em>subsemigroup</em> of $\mathbf{S}$ if $AA \subseteq A$.
     We call a subsemigroup $A$ of an ordered semigroup $\mathbf{S}$ satisfying $(A] \subseteq A$:
-    <ul>
-      <li>a <em>left ideal</em> of $\mathbf{S}$ if $SA \subseteq A$;</li>
-      <li>a <em>right ideal</em> of $\mathbf{S}$ if $AS \subseteq A$;</li>
-      <li>a <em>two-sided ideal</em> of $\mathbf{S}$ if $A$ is both a left and a right ideal of $\mathbf{S}$;</li>
-      <li>a <em>quasi-ideal</em> of $\mathbf{S}$ if $(AS] \cap (SA] \subseteq A$;</li>
-      <li>a <em>bi-ideal</em> of $\mathbf{S}$ if $ASA \subseteq A$;</li>
-      <li>an <em>interior ideal</em> of $\mathbf{S}$ if $SAS \subseteq A$.</li>
-    </ul>
   </p>
+  <ul>
+    <li>a <em>left ideal</em> of $\mathbf{S}$ if $SA \subseteq A$;</li>
+    <li>a <em>right ideal</em> of $\mathbf{S}$ if $AS \subseteq A$;</li>
+    <li>a <em>two-sided ideal</em> of $\mathbf{S}$ if $A$ is both a left and a right ideal of $\mathbf{S}$;</li>
+    <li>a <em>quasi-ideal</em> of $\mathbf{S}$ if $(AS] \cap (SA] \subseteq A$;</li>
+    <li>a <em>bi-ideal</em> of $\mathbf{S}$ if $ASA \subseteq A$;</li>
+    <li>an <em>interior ideal</em> of $\mathbf{S}$ if $SAS \subseteq A$.</li>
+  </ul>
   <p class="justify">
-    In certain literatures, the subsemigroup property of bi-ideals and interior ideals is not necessary.
-    However, in this note such a property is required.
+    In some literature, the subsemigroup property of bi-ideals and interior ideals is not required.
+    However, in this note such a property is assumed.
   </p>
   <p class="justify">
     The above ideals are classical substructures used to investigate several algebraic properties of ordered semigroups.
-    Nevertheless, these notions are extended into the notions of $(m,n)$-ideals and $n$-interior ideals as follows.
+    Nevertheless, these notions have been extended to $(m,n)$-ideals and $n$-interior ideals as follows.
   </p>
   <p class="justify">
-    Let $m, n \in \mathbb{N}$, not all zero.
+    Let $m, n \in \mathbb{N}_0$, not both zero.
     A subsemigroup $A$ of an ordered semigroup $\mathbf{S}$ satisfying $(A] \subseteq A$ is said to be:
-    <ul>
-      <li>an <em>$(m,n)$-ideal</em> of $\mathbf{S}$ if $A^mSA^n \subseteq A$;</li>
-      <li>an <em>$n$-interior ideal</em> of $\mathbf{S}$ if $SA^nS \subseteq A$.</li>
-    </ul>
   </p>
+  <ul>
+    <li>an <em>$(m,n)$-ideal</em> of $\mathbf{S}$ if $A^mSA^n \subseteq A$;</li>
+    <li>an <em>$n$-interior ideal</em> of $\mathbf{S}$ if $SA^nS \subseteq A$ (for $n \in \mathbb{N}$).</li>
+  </ul>
   <p class="justify">
-    We observe that a left ideal, a right ideal, a bi-ideal, and an interior ideal is a $(0,1)$-ideal, a $(1,0)$-ideal, a $(1,1)$-ideal, and a $1$-interior ideal.
-    Therefore, the notions of $(m,n)$-ideals and $n$-interior ideals are generalizations of certain ideals.
+    We observe that a left ideal, a right ideal, a bi-ideal, and an interior ideal are a $(0,1)$-ideal, a $(1,0)$-ideal, a $(1,1)$-ideal, and a $1$-interior ideal, respectively.
+    Therefore, the notions of $(m,n)$-ideals and $n$-interior ideals generalize these classical ideals.
   </p>
+
+  <h2 class="section-heading">Full Words and $\alpha$-Ideals</h2>
   <p class="justify">
     However, the notions of $(m,n)$-ideals and $n$-interior ideals in ordered semigroups can be defined in a more abstract way.
-    It was started in semigroup theory, in 1989, Miccoli and Pondělíček introduced the concept of $\alpha$-ideals in semigroups.
-    In this note let we recall the notion of $\alpha$-ideals in the context of ordered semigroups.
+    In semigroup theory, Miccoli and Pondělíček introduced the concept of $\alpha$-ideals in 1989.
+    In this note, let us recall the notion of $\alpha$-ideals in the context of ordered semigroups.
     To this end, we need the concept of full words.
   </p>
   <p class="justify">
@@ -111,13 +108,13 @@
     That is, $X^+ = X^* \smallsetminus \{ \varepsilon \}$.
     For $\alpha \in X^*$, the <em>length</em> of $\alpha$ is denoted by $\vert \alpha \vert$.
     We note that $\vert \alpha \vert = 0$ if $\alpha = \varepsilon$.
-    If $X = \{0,1\}$, then we write $X^+$ by $\mathsf{B}$ and its elements are called <em>words</em>.
-    We denote by $\mathsf{F}$ the set of all words such that each word is built up from both variables $0$ and $1$.
+    If $X = \{0,1\}$, then we denote $X^+$ by $\mathsf{B}$ and its elements are called <em>words</em>.
+    We denote by $\mathsf{F}$ the set of all words built up from both variables $0$ and $1$.
     Each element in $\mathsf{F}$ is called a <em>full word</em>.
   </p>
   <p class="justify">
     Let $\mathbf{S}$ be an ordered semigroup, and $\alpha = \alpha_1 \cdots \alpha_m \in \mathsf{B}$ with $\vert \alpha \vert = m$ for some $m \in \mathbb{N}$.
-    We define a <em>valuation</em> of $\alpha$ in $\mathcal{P}(S)$ as a mapping $\overline{\alpha} \colon \mathcal{P}(S) \to \mathcal{P}(S)$ assigning by
+    We define the <em>valuation</em> of $\alpha$ in $\mathcal{P}(S)$ as a mapping $\overline{\alpha} \colon \mathcal{P}(S) \to \mathcal{P}(S)$ given by
     $$\overline{\alpha}(A) :=
     \begin{cases}
       \emptyset & \text{if } A = \emptyset, \\
@@ -134,38 +131,39 @@
     for all $i \in [m]$.
   </p>
   <p class="justify">
-    Now, we are ready to recall the notion of $\alpha$-ideals in ordered semigorups.
+    Now, we are ready to recall the notion of $\alpha$-ideals in ordered semigroups.
     Let $\mathbf{S}$ be an ordered semigroup, and $\alpha \in \mathsf{F}$.
     A subsemigroup $A$ of $\mathbf{S}$ satisfying $(A] \subseteq A$ is said to be an <em>$\alpha$-ideal</em> of $\mathbf{S}$ if
     $$\overline{\alpha}(A) \subseteq A.$$
-    We see that an $(m,n)$-ideal and $n$-interior ideal is a $1^m01^n$-ideal and $01^n0$-ideal, respectively.
-    In this case, we can regard the concept of $\alpha$-ideals a generalizations of $(m,n)$-ideals and $n$-interior ideals.
-    We observe that the notion of $\alpha$-ideals sheds us to understand several unknown ideals in ordered semigroups.
+    We see that an $(m,n)$-ideal and an $n$-interior ideal are a $1^m01^n$-ideal and a $01^n0$-ideal, respectively.
+    In this sense, we can regard the concept of $\alpha$-ideals as a generalization of $(m,n)$-ideals and $n$-interior ideals, helping us understand many other types of ideals in ordered semigroups.
   </p>
+
+  <h2 class="section-heading">Ideal Elements in $poe$- and $le$-Semigroups</h2>
   <p class="justify">
-    On March, 2022, I was assigned by MathSciNet to review a paper written by Niovi Kehayopulu.
+    In March 2022, I was assigned by MathSciNet to review a paper written by Niovi Kehayopulu.
     The paper considered three related concepts: $poe$-semigroups, $\vee e$-semigroups, and $le$-semigroups.
   </p>
   <p class="justify">
-    A <em>$poe$-semigroup</em> is an ordered semigroup $\mathbf{S}$ possess the greatest element $e$.
-    That is, $x \leq e$ for all $x \in S$.
+    A <em>$poe$-semigroup</em> is an ordered semigroup $\mathbf{S}$ possessing a greatest element $e$;
+    that is, $x \leq e$ for all $x \in S$.
     An algebra $\langle S; \cdot, \vee \rangle$ of type $(2,2)$ is said to be a <em>$\vee e$-semigroup</em> if $\langle S; \cdot \rangle$ is a semigroup, $\langle S; \vee \rangle$ is a $\vee$-semilattice with the greatest element $e$, and the operation $\cdot$ distributes over $\vee$.
-    Finally, an algebra $\langle S; \cdot, \vee, \wedge \rangle$ is called an <em>lattice ordered semigroup with the greatest element</em> or <em>$le$-semigroup</em> if $\langle S; \cdot \rangle$ is a semigroup, $\langle S; \vee, \wedge \rangle$ is a lattice with the greatest element $e$, and the operation $\cdot$ distributes over $\vee$.
+    Finally, an algebra $\langle S; \cdot, \vee, \wedge \rangle$ is called a <em>lattice-ordered semigroup with the greatest element</em> or <em>$le$-semigroup</em> if $\langle S; \cdot \rangle$ is a semigroup, $\langle S; \vee, \wedge \rangle$ is a lattice with the greatest element $e$, and the operation $\cdot$ distributes over $\vee$.
   </p>
   <p class="justify">
     It is not difficult to see that we can regard a $\vee e$-semigroup and an $le$-semigroup as a $poe$-semigroup in a natural way.
-    Indeed, the compatible property is induced by the distibutivity of $\cdot$ over $\vee$.
-    This means that the above three structures are ordered semigroups.
+    Indeed, the compatibility property is induced by the distributivity of $\cdot$ over $\vee$.
+    This means that all three structures above are ordered semigroups.
   </p>
   <p class="justify">
-    Kehayopulu described the relationships of (hyper)ideals among these three related structures and others, for instance, (ordered) semigroup and (ordered) hypersemigroups.
-    Moreover, the previous study of Kehayopulu illustrated that the concept of $poe$-semigroups is a representation of ordered semigroups.
-    This study inspire me for further study ideals in the context of these three structures.
+    Kehayopulu described the relationships of (hyper)ideals among these three related structures and others, for instance, (ordered) semigroups and (ordered) hypersemigroups.
+    Moreover, earlier studies of Kehayopulu illustrated that the concept of $poe$-semigroups provides a representation of ordered semigroups.
+    This study inspired me to further investigate ideals in the context of these three structures.
   </p>
   <p class="justify">
     Let $\mathbf{S}$ be a $poe$-semigroup, and $\alpha = \alpha_1 \cdots \alpha_m \in \mathsf{B}$ with $\vert \alpha \vert = m$ for some $m \in \mathbb{N}$.
     Let us modify the notion of valuation on $\mathcal{P}(S)$ as follows.
-    The <em>valuation</em> of $\alpha$ on $S$ is defined as a mapping $\overline{\alpha} \colon S \to S$ assigning by $\overline{\alpha}(a) := x_1 \cdots x_m$ for all $a \in S$, where
+    The <em>valuation</em> of $\alpha$ on $S$ is defined as a mapping $\overline{\alpha} \colon S \to S$ given by $\overline{\alpha}(a) := x_1 \cdots x_m$ for all $a \in S$, where
     $$x_i =
     \begin{cases}
       a & \text{if } \alpha_i = 1, \\
@@ -173,7 +171,7 @@
     \end{cases}
     $$
     for all $i \in [m]$.
-    By this defining, for every $\alpha, \beta \in \mathsf{B}$, we see that $\overline{\alpha \beta}(a) = \overline{\alpha}(a) \overline{\beta}(a)$ for all $a \in S$.
+    By this definition, for every $\alpha, \beta \in \mathsf{B}$, we see that $\overline{\alpha \beta}(a) = \overline{\alpha}(a) \overline{\beta}(a)$ for all $a \in S$.
   </p>
   <p class="justify">
     Let $\mathbf{S}$ be a $poe$-semigroup.
@@ -184,70 +182,76 @@
   </p>
   <p class="justify">
     Let $\mathbf{S}$ be an ordered semigroup.
-    Then, $\mathbf{S}$ induces an algebraic system $\mathbf{P(S)} := \langle \mathcal{P}(S); \widehat{\cdot}, \subseteq \rangle$.
-    Here we note that the operation $\widehat{\cdot}$ is the extension of $\cdot$ defined above.
-    One could examine that $\mathbf{P(S)}$ is a $poe$-semigroup with $e := S$.
-    By this configulations, we observe that any $\alpha$-ideal of $\mathbf{S}$ is an $\alpha$-ideal element of $\mathbf{P(S)}$.
+    Then $\mathbf{S}$ induces an algebraic system $\mathbf{P(S)} := \langle \mathcal{P}(S); \widehat{\cdot}, \subseteq \rangle$,
+    where the operation $\widehat{\cdot}$ is the extension of $\cdot$ defined above.
+    One can verify that $\mathbf{P(S)}$ is a $poe$-semigroup with $e := S$.
+    With this configuration, we observe that every $\alpha$-ideal of $\mathbf{S}$ is an $\alpha$-ideal element of $\mathbf{P(S)}$.
   </p>
+
+  <h2 class="section-heading">Reduction Relation and Partition Ideal Elements</h2>
   <p class="justify">
-    Now, we know that the notion of $\alpha$-ideal elements of $poe$-semigroups abstracts $(m,n)$-ideals and $n$-interior ideals.
-    We might ask that how about two-sided ideals, quasi-ideals, or even other type of ideals?
-    Can the notion of full words extend to this?
-    To extend this concept, we need some further investigations of full words.
+    Now we know that the notion of $\alpha$-ideal elements of $poe$-semigroups abstracts $(m,n)$-ideals and $n$-interior ideals.
+    One might ask: what about two-sided ideals, quasi-ideals, or other types of ideals?
+    Can the notion of full words be extended to capture these?
+    To extend this concept, we need some further investigation of full words.
   </p>
   <p class="justify">
     Let $\alpha \in \mathsf{F}$, and $n \in \mathbb{N}$ such that $n \geq \vert \alpha \vert$.
-    An $n$-tuple $(u_1, \ldots, u_n) \in \{\varepsilon,0,1\}^n$ is called a <em>canonical tuple</em> of $\alpha$ with length $n$ if $\alpha = u_1 \cdots u_n$ and the following statements hold: (1) $u_1 \not = \varepsilon$; (2) $u_i = \varepsilon$ implies $u_{i-1} \not = 1$ for all $1 < i \leq n$.
-    We denote the set of all canonical tuple of $\alpha$ with length $n$ by $\mathsf{C}_n(\alpha)$.
+    An $n$-tuple $(u_1, \ldots, u_n) \in \{\varepsilon,0,1\}^n$ is called a <em>canonical tuple</em> of $\alpha$ with length $n$ if $\alpha = u_1 \cdots u_n$ and the following statements hold: (1) $u_1 \neq \varepsilon$; (2) $u_i = \varepsilon$ implies $u_{i-1} \neq 1$ for all $1 < i \leq n$.
+    We denote the set of all canonical tuples of $\alpha$ with length $n$ by $\mathsf{C}_n(\alpha)$.
     For instance, let $\alpha = 1010$.
-    Then, $(1,0,1,0), (1,0,1,0,\varepsilon), (1,0,\varepsilon,1,0,\varepsilon)$ and $(1,0,1,0,\varepsilon,\varepsilon,\varepsilon)$ are canonical tuples of $\alpha$ with length $4,5,6$ and $7$, respective.
+    Then $(1,0,1,0)$, $(1,0,1,0,\varepsilon)$, $(1,0,\varepsilon,1,0,\varepsilon)$, and $(1,0,1,0,\varepsilon,\varepsilon,\varepsilon)$ are canonical tuples of $\alpha$ with lengths $4, 5, 6$, and $7$, respectively.
     However, $(1,0,1,\varepsilon,0)$ is not a canonical tuple of $\alpha$ with length $5$.
   </p>
   <p class="justify">
     Let $C = \{\varepsilon,0,1\}$ and ${\leq_C} := {\Delta_C \cup \{ (\varepsilon,0), (\varepsilon,1), (0,1) \}}$, where $\Delta_C$ is the equality relation on $C$.
-    Then, the structure $\mathbf{C} := \langle C; \leq_C \rangle$ is a totally ordered set.
+    Then the structure $\mathbf{C} := \langle C; \leq_C \rangle$ is a totally ordered set.
     This structure plays an important role in comparing full words.
   </p>
   <p class="justify">
     Let $\alpha,\beta \in \mathsf{F}$ and $n \in \mathbb{N}$ such that $n \geq \max\{ \vert \alpha \vert, \vert \beta \vert \}$.
     Suppose that $\mathbf{u} = (u_1,\ldots,u_n) \in \mathsf{C}_n(\alpha)$ and $\mathbf{v} = (v_1,\ldots,v_n) \in \mathsf{C}_n(\beta)$.
     We say that $\mathbf{u}$ is a <em>reduction</em> of $\mathbf{v}$ if $u_i \leq_C v_i$ for all $i \in [n]$.
-    In this case, we write $\mathbf{u} \leq \mathbf{v}$, otherwise $\mathbf{u} \not \leq \mathbf{v}$.
+    In this case, we write $\mathbf{u} \leq \mathbf{v}$; otherwise $\mathbf{u} \not\leq \mathbf{v}$.
     For example, let $\alpha = 1010$ and $\beta = 10110$.
-    Suppose that $\mathbf{u} = (1,0,\varepsilon,1,0,\varepsilon), \mathbf{v} = (1,0,1,0,\varepsilon,\varepsilon)$ and $\mathbf{w} = (1,0,\varepsilon,1,1,0,\varepsilon)$.
-    Then, $\mathbf{u}, \mathbf{v} \in \mathsf{C}_6(\alpha)$ and $\mathbf{w} \in \mathsf{C}_6(\beta)$.
-    We see that $\mathbf{u} \leq \mathbf{w}$, but $\mathbf{u} \not \leq \mathbf{w}$.
+    Suppose that $\mathbf{u} = (1,0,\varepsilon,1,0,\varepsilon)$, $\mathbf{v} = (1,0,1,0,\varepsilon,\varepsilon)$, and $\mathbf{w} = (1,0,\varepsilon,1,1,0)$.
+    Then $\mathbf{u}, \mathbf{v} \in \mathsf{C}_6(\alpha)$ and $\mathbf{w} \in \mathsf{C}_6(\beta)$.
+    We see that $\mathbf{u} \leq \mathbf{w}$, whereas $\mathbf{v} \not\leq \mathbf{w}$.
   </p>
   <p class="justify">
     Now, let us introduce the concept of the reduction relation on the set of all full words.
     Let $\alpha,\beta \in \mathsf{F}$.
     We say that $\alpha$ is a <em>reduction</em> of $\beta$, denoted by $\alpha \leq \beta$, if for any $n \in \mathbb{N}$ with $n \geq \vert \beta \vert$ and $\mathbf{v} \in \mathsf{C}_n(\beta)$, there exists $\mathbf{u} \in \mathsf{C}_n(\alpha)$ such that $\mathbf{u} \leq \mathbf{v}$.
-    Otherwise, we say that $\alpha$ is not a reduction of $\beta$ and we denote by $\alpha \not \leq \beta$.
-    For example, $10 \leq 101$, but $010 \not \leq 101$.
+    Otherwise, we say that $\alpha$ is not a reduction of $\beta$ and write $\alpha \not\leq \beta$.
+    For example, $10 \leq 101$, while $010 \not\leq 101$.
   </p>
   <p class="justify">
-    We observe that considering whether two full words are related under the reduction relation is not convenient.
-    In the 18th International Conference of Young Algebraists (ICYAT2025) in Thailand, Erkko Lehtonen suggested me the following criteria for determining this relation as follows.<br>
+    We observe that checking directly whether two full words are related under the reduction relation is not convenient.
+    At the 18th International Conference of Young Algebraists (ICYAT2025) in Thailand, Erkko Lehtonen suggested the following criterion for determining this relation.
   </p>
+  <div class="theorem-box">
+    <p class="justify">
+      <span class="theorem-box-title">Proposition.</span> Let $\alpha, \beta \in \mathsf{F}$.
+      Then $\alpha \leq \beta$ if and only if there exists $\mathbf{u} \in \mathsf{C}_{\vert \beta \vert}(\alpha)$ such that $\mathbf{u} \leq \mathbf{v}$, where $\mathbf{v} \in \mathsf{C}_{\vert \beta \vert}(\beta)$.
+    </p>
+  </div>
   <p class="justify">
-    <b>Proposition</b> Let $\alpha, \beta \in \mathsf{F}$.
-    Then, $\alpha \leq \beta$ if and only if there exists $\mathbf{u} \in \mathsf{C}_{\vert \beta \vert}(\alpha)$ such that $\mathbf{u} \leq \mathbf{v}$, where $\mathbf{v} \in \mathsf{C}_{\vert \beta \vert}(\beta)$.
+    Collecting the properties of the reduction relation, we obtain the following important result.
   </p>
-  <p class="justify">
-    Collecting all results of the reduction relation, we obtain the following important result.
-  </p>
-  <p class="justify">
-    <b>Theorem</b> For $\circ_{\mathrm{con}}$ the concatenation of words and $\leq$ the reduction relation, we have that the structure $\mathbf{F} := \langle \mathsf{F}; \circ_{\mathrm{con}}, \leq \rangle$ is an ordered semigroup.
-  </p>
+  <div class="theorem-box">
+    <p class="justify">
+      <span class="theorem-box-title">Theorem.</span> For $\circ_{\mathrm{con}}$ the concatenation of words and $\leq$ the reduction relation, the structure $\mathbf{F} := \langle \mathsf{F}; \circ_{\mathrm{con}}, \leq \rangle$ is an ordered semigroup.
+    </p>
+  </div>
   <p class="justify">
     The concept of the reduction relation not only helps us define an abstraction of $\alpha$-ideal elements in $poe$-semigroups, but also plays a crucial role in the investigation of several algebraic properties of $poe$-semigroups.
   </p>
   <p class="justify">
     Let $X$ be a nonempty finite antichain of $\mathbf{F}$.
-    A partition of $X$ is called an <em>ideal assignment set</em> of $X$, shortly an ideal assignment set.
-    If it is a trivial partition, we call a <em>trivial ideal assignment set</em>.
-    For instance, $\{ \{10\}, \{01,010\} \}, \{ \{10,0101\} \}$ are ideal assignment sets.
-    Indeed, $\{ \{10,0101\} \}$ is a trivial ideal assignment set.
+    A partition of $X$ is called an <em>ideal assignment set</em> of $X$, or simply an ideal assignment set.
+    If it is a trivial partition, we call it a <em>trivial ideal assignment set</em>.
+    For instance, $\{ \{10\}, \{01,010\} \}$ and $\{ \{10,0101\} \}$ are ideal assignment sets;
+    in fact, $\{ \{10,0101\} \}$ is a trivial ideal assignment set.
     However, $\{ \{10,101\}, \{010\} \}$ is not an ideal assignment set.
   </p>
   <p class="justify">
@@ -259,53 +263,50 @@
   </p>
   <p class="justify">
     We observe that:
-    <ul>
-      <li>an $\alpha$-ideal element is a $\{\{\alpha\}\}$-ideal element;</li>
-      <li>a two-sided ideal element is a $\{\{10\}, \{01\}\}$-ideal element;</li>
-      <li>a quasi-ideal element is a $\{\{10,01\}\}$-ideal element.</li>
-    </ul>
   </p>
+  <ul>
+    <li>an $\alpha$-ideal element is a $\{\{\alpha\}\}$-ideal element;</li>
+    <li>a two-sided ideal element is a $\{\{10\}, \{01\}\}$-ideal element;</li>
+    <li>a quasi-ideal element is a $\{\{10,01\}\}$-ideal element.</li>
+  </ul>
   <p class="justify">
-    The concept of partition ideal elements is a satisfactory concept that can describe the known notions of ideal elements.
-    Furthermore, this concept sheds light on understanding several unknown ideal elements.
-    This could be a beneficial tool in the investigation of ordered semigroup theory.
-    Therefore, in my focus, I am considering several algebraic properties of ordered semigroups in terms of partition ideal elements.
+    The concept of partition ideal elements is a satisfactory abstraction that captures the classical notions of ideal elements and sheds light on many previously unexplored types of ideal elements.
+    It provides a useful tool in the investigation of ordered semigroup theory.
+    Accordingly, my current research focuses on investigating algebraic properties of ordered semigroups in terms of partition ideal elements.
   </p>
-  <p class="justify" style="text-align: center; margin-top: 40px; font-size: 1.1rem;">
-    👉 Try out the tool: <a href="/game/index.html" style="font-weight: bold; text-decoration: underline;">the least partition ideal element calculation</a>
-  </p>
-  <p class="justify" style="text-align: center; margin-top: 16px; font-size: 1.1rem;">
-    👉 Try out the tool: <a href="/poset_draw/" style="font-weight: bold; text-decoration: underline;">Poset Studio (Symmetric Hasse Diagram &amp; TikZ Drawer)</a>
-  </p>
-  <p class="justify" style="text-align: center; margin-top: 16px; font-size: 1.1rem;">
-    👉 Try out the tool: <a href="/beamer_template/" style="font-weight: bold; text-decoration: underline;">Beamer Studio (Interactive LaTeX Beamer Theme, Color &amp; Style Builder)</a>
-  </p>
-  <p class="justify" style="text-align: center; margin-top: 16px; font-size: 1.1rem;">
-    👉 Download &amp; Guide: <a href="/thai_latex_mac/" style="font-weight: bold; text-decoration: underline;">Portable Thai LaTeX Kit for macOS (LATTE AI Word-Breaking &amp; Book Template)</a>
-  </p>
-  <p class="justify" style="text-align: center; margin-top: 16px; font-size: 1.1rem;">
-    👉 Download &amp; Guide: <a href="/thai_latex_win/" style="font-weight: bold; text-decoration: underline;">Portable Thai LaTeX Kit for Windows (LATTE AI Word-Breaking &amp; Book Template)</a>
-  </p>
-</main>
-<footer class="site-footer"><p>© <span id="y"></span> Nareupanat Lekkoksung</p></footer>
-<!-- Scripts ควรอยู่ท้ายสุดของ body เพื่อโหลดหน้าเว็บให้เสร็จก่อน -->
-<script>
-  // Script แสดงปีปัจจุบัน
-  document.getElementById('y').textContent = new Date().getFullYear();
 
-  // Script สำหรับ Highlight เมนูปัจจุบัน
-  document.addEventListener("DOMContentLoaded", function() {
-    var currentUrl = window.location.pathname; 
-    var navLinks = document.querySelectorAll('.nav a');
-    
-    navLinks.forEach(function(link) {
-      var linkUrl = link.getAttribute('href');
-      
-      // ตรวจสอบทั้งแบบปกติ และกรณี index.html (บาง Server home คือ / บางทีคือ /index.html)
-      if (linkUrl === currentUrl || (linkUrl === '/' && currentUrl === '/index.html')) {
-        link.classList.add('active');
-      }
-    });
+  <aside class="callout-box">
+    <h3>Interactive Research Tools</h3>
+    <p>
+      Explore the least partition ideal element calculator, stabilizer family analyzer, and finite $le$-/$poe$-semigroup explorer directly in your browser:
+      <a href="/game/index.html"><strong>Partition Ideal Theory &amp; Semigroups Explorer &rarr;</strong></a>
+    </p>
+    <p>
+      Looking for Poset Studio (Hasse &amp; TikZ), Beamer Studio, or Portable Thai LaTeX Kits?
+      Browse all utilities on the <a href="/tools.html"><strong>Tools page &rarr;</strong></a>.
+    </p>
+  </aside>
+</main>
+
+<footer class="site-footer">
+  <p>&copy; <span id="y"></span> Nareupanat Lekkoksung</p>
+</footer>
+
+<script defer src="/assets/site.js?v=20261226"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (typeof renderMathInElement === "function") {
+      renderMathInElement(document.body, {
+        delimiters: [
+          {left: "$$", right: "$$", display: true},
+          {left: "$",  right: "$",  display: false},
+          {left: "\\(", right: "\\)", display: false},
+          {left: "\\[", right: "\\]", display: true}
+        ],
+        ignoredTags: ["script", "noscript", "style", "textarea", "pre", "code"]
+      });
+    }
   });
 </script>
-</body></html>
+</body>
+</html>
