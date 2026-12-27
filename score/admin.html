@@ -1,0 +1,1829 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ระบบจัดการคะแนน - Admin</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="./config.js"></script>
+  <style>
+    body { background-color: #fcf8f2; font-family: 'Segoe UI', Tahoma, sans-serif; transition: padding-bottom 0.2s ease; }
+    body.has-sticky-bar { padding-bottom: 84px; }
+    .header-logo { text-align: center; padding: 20px 0; }
+    .header-logo img { 
+      max-width: 100%;
+      width: 250px;
+      height: auto;
+    }
+    .card-custom { border-radius: 15px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); border: none; background-color: #ffffff; }
+    .bg-pastel-blue { background-color: #C7CEEA; color: #333; }
+    .bg-pastel-green { background-color: #B5EAD7; }
+    .btn-pastel-primary { background-color: #FFB7B2; border: none; color: white; font-weight: bold; }
+    .btn-pastel-primary:hover { background-color: #ff9e99; color: white; }
+    
+    /* Quick Buttons */
+    .btn-score { border-radius: 20px; margin: 2px; padding: 5px 15px; border: 1px solid #ddd; background: white; color: #555; }
+    .btn-val-1.active { background-color: #B5EAD7; border-color: #B5EAD7; font-weight: bold; color: #333; }
+    .btn-val-05.active { background-color: #FDFD96; border-color: #FDFD96; font-weight: bold; color: #333; }
+    .btn-val-0.active { background-color: #FFB7B2; border-color: #FFB7B2; font-weight: bold; color: #333; }
+    
+    /* Navigation Pills Styling */
+    .nav-pills .nav-link { color: #555; background-color: #ffffff; border: 1px solid #dee2e6; border-radius: 12px; transition: all 0.2s ease; }
+    .nav-pills .nav-link:hover:not(.active) { background-color: #f8f9fa; color: #212529; }
+    .nav-pills .nav-link.active { background-color: #B5EAD7; color: #212529; border-color: #B5EAD7; box-shadow: 0 4px 12px rgba(181, 234, 215, 0.4); }
+
+    #dashboardArea { display: none; width: 100%; }
+
+    /* แถวที่มีการแก้ไขแต่ยังไม่บันทึก */
+    tr.row-dirty > td { background-color: #fffbe6 !important; }
+
+    /* Sticky Save Bar ด้านล่างจอ */
+    #stickySaveBar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 1040;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(8px);
+      border-top: 2px solid #FFB7B2;
+      box-shadow: 0 -4px 18px rgba(0,0,0,0.08);
+      padding: 12px 16px;
+      display: none;
+    }
+
+    /* Multi-group checkbox chips ในแท็บ Library */
+    .group-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #ffffff;
+      border: 1px solid #ced4da;
+      border-radius: 999px;
+      padding: 4px 12px;
+      font-size: 0.85rem;
+      cursor: pointer;
+      user-select: none;
+      transition: all 0.15s ease;
+    }
+    .group-chip:has(input:checked) {
+      background: #e7f6ef;
+      border-color: #198754;
+      color: #0f5132;
+      font-weight: 600;
+    }
+
+    /* ปรับแต่งสำหรับจอมือถือและป้องกัน Checkbox บี้ */
+    .form-check-input { flex-shrink: 0; }
+    .modal { z-index: 1060; }
+    .modal-backdrop { z-index: 1050; }
+    @media (max-width: 767.98px) {
+      .card-custom.p-4 { padding: 1rem !important; }
+      .btn-score { padding: 4px 11px; font-size: 0.82rem; margin: 1px; }
+      .att-controls-wrap { flex-direction: column-reverse !important; align-items: center !important; gap: 6px !important; }
+      .att-controls-wrap .form-check { margin-right: 0 !important; }
+      .table td, .table th { padding: 0.55rem 0.4rem; font-size: 0.85rem; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Toast Notification Container (แทน alert() แบบเดิม) -->
+<div class="toast-container position-fixed top-0 end-0 p-3" id="toastContainer" style="z-index: 1090;"></div>
+
+<div class="container mt-4 mb-5">
+  <div class="header-logo">
+    <img src="./logo.png" alt="คณิตศาสตร์ ราชมงคลขอนแก่น" width="600" height="358" />
+    <h3 class="mt-3 text-secondary">Admin Dashboard</h3>
+  </div>
+
+  <div class="row justify-content-center" id="loginArea">
+    <div class="col-md-5 mx-auto">
+      <div id="localPreviewNotice" class="alert alert-warning py-2 px-3 small text-center mb-3" style="display:none; border-radius:10px;">
+        💻 โหมดทดสอบบนเครื่อง (Mock Data): รหัส PIN ทดสอบคือ <strong>0000</strong>
+      </div>
+      <div class="card card-custom p-4 text-center">
+        <h5 class="mb-3">กรุณาใส่รหัสผ่าน (PIN)</h5>
+        <input type="password" id="pinInput" class="form-control text-center mb-3" placeholder="****" autocomplete="current-password">
+        <button id="btnLogin" class="btn btn-pastel-primary w-100" onclick="checkPin()">เข้าสู่ระบบ</button>
+        <div id="loginError" class="alert alert-danger py-2 px-3 small mt-3 mb-0" style="display:none; border-radius:10px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="dashboardArea" style="display: none; width: 100%;">
+    <div class="row justify-content-center">
+      <div class="col-12 col-lg-10 col-xl-9 mx-auto">
+        <div id="localDashboardNotice" class="alert alert-info py-2 px-3 small text-center mb-3" style="display:none; border-radius:10px;">
+          💡 ขณะนี้กำลังทดสอบในโหมด Mock Data (สามารถทดสอบเช็คชื่อ, บันทึกคะแนน และจัดการคลังเอกสารจำลองได้ครบทุกปุ่ม)
+        </div>
+
+        <!-- Navigation Tabs + Logout -->
+        <div class="d-flex justify-content-center align-items-center flex-wrap gap-2 mb-4">
+          <ul class="nav nav-pills justify-content-center gap-2" id="adminTab" role="tablist">
+            <li class="nav-item" role="presentation">
+              <button class="nav-link active fw-bold px-4 py-2" id="scores-tab" data-bs-toggle="pill" data-bs-target="#paneScores" type="button" role="tab" aria-controls="paneScores" aria-selected="true">
+                📊 จัดการคะแนนและเช็คชื่อ
+              </button>
+            </li>
+            <li class="nav-item" role="presentation">
+              <button class="nav-link fw-bold px-4 py-2" id="library-tab" data-bs-toggle="pill" data-bs-target="#paneLibrary" type="button" role="tab" aria-controls="paneLibrary" aria-selected="false" onclick="loadLibraryDocs()">
+                📚 จัดการคลังเอกสาร (Library)
+              </button>
+            </li>
+          </ul>
+          <button class="btn btn-outline-secondary btn-sm px-3 py-2 fw-semibold" style="border-radius:12px;" onclick="logoutAdminSession()" title="ออกจากระบบผู้สอน">
+            🔒 ออกจากระบบ
+          </button>
+        </div>
+
+        <div class="tab-content" id="adminTabContent">
+          <!-- TAB 1: จัดการคะแนนและเช็คชื่อ -->
+          <div class="tab-pane fade show active" id="paneScores" role="tabpanel" aria-labelledby="scores-tab">
+            <div class="card card-custom p-4">
+              <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom flex-wrap gap-2">
+                <h5 class="fw-bold text-secondary mb-0">📊 จัดการคะแนน</h5>
+                <button class="btn btn-sm btn-outline-success fw-bold px-3 py-2" onclick="openImportModal()">
+                  ➕ นำเข้ารายชื่อ / สร้างกลุ่มเรียนใหม่
+                </button>
+              </div>
+              <div class="row g-2 mb-3">
+                <div class="col-md-4">
+                  <select id="selGroup" class="form-select" onchange="onFilterControlChange('group')">
+                    <option value="">กำลังโหลดกลุ่มเรียน...</option>
+                  </select>
+                </div>
+                <div class="col-md-4">
+                  <select id="selType" class="form-select" onchange="onFilterControlChange('type')">
+                    <option value="att">เช็คชื่อเข้าเรียน</option>
+                    <option value="hw">การบ้าน</option>
+                    <option value="midterm">สอบกลางภาค</option>
+                    <option value="final">สอบปลายภาค</option>
+                    <option value="attitude">จิตพิสัย</option>
+                  </select>
+                </div>
+                <div class="col-md-2" id="weekWrapper">
+                  <select id="selWeek" class="form-select" onchange="onFilterControlChange('week')">
+                    <option value="1">Week 1</option><option value="2">Week 2</option><option value="3">Week 3</option><option value="4">Week 4</option><option value="5">Week 5</option>
+                    <option value="6">Week 6</option><option value="7">Week 7</option><option value="8">Week 8</option><option value="9">Week 9</option><option value="10">Week 10</option>
+                    <option value="11">Week 11</option><option value="12">Week 12</option><option value="13">Week 13</option><option value="14">Week 14</option><option value="15">Week 15</option>
+                  </select>
+                </div>
+                <div class="col-md-2">
+                  <button class="btn bg-pastel-blue w-100 fw-bold" onclick="loadData()">โหลดรายชื่อ</button>
+                </div>
+              </div>
+
+              <div id="loading" class="text-center text-secondary my-3" style="display:none;">
+                <div class="spinner-border spinner-border-sm me-2" role="status"></div>กำลังประมวลผล...
+              </div>
+
+              <div id="studentListArea" style="display:none;">
+                <input type="text" id="searchInput" class="form-control mb-3 border-primary" placeholder="🔍 ค้นหารหัสนักศึกษา หรือ ชื่อ..." onkeyup="filterTable()">
+
+                <!-- แถบเครื่องมือด่วน (Bulk Actions) + สถิติแบบ Real-time สำหรับเช็คชื่อและการบ้าน -->
+                <div id="bulkActionBar" class="bg-light border rounded-3 p-2 px-3 mb-3 d-flex justify-content-between align-items-center flex-wrap gap-2" style="display:none !important;">
+                  <div class="d-flex flex-wrap gap-2">
+                    <button type="button" id="btnBulkAll1" class="btn btn-sm btn-success fw-semibold" onclick="fillBulkScore(1, false)">
+                      ✅ เช็คมาทุกคน (1)
+                    </button>
+                    <button type="button" id="btnBulkEmpty1" class="btn btn-sm btn-outline-success fw-semibold" onclick="fillBulkScore(1, true)">
+                      ⚡ เติมเฉพาะช่องว่างเป็น 1
+                    </button>
+                  </div>
+                  <div id="liveStatsSummary" class="small text-secondary fw-semibold"></div>
+                </div>
+
+                <div class="table-responsive">
+                  <table class="table align-middle mt-2 mb-0">
+                    <thead class="table-light">
+                      <tr>
+                        <th class="d-none d-sm-table-cell">รหัส</th>
+                        <th>ชื่อ-สกุล</th>
+                        <th class="text-center">บันทึกคะแนน</th>
+                      </tr>
+                    </thead>
+                    <tbody id="studentTableBody"></tbody>
+                  </table>
+                </div>
+                <button id="btnSaveData" class="btn btn-pastel-primary w-100 mt-3 btn-lg" onclick="saveData()">💾 บันทึกข้อมูล (Save)</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 2: จัดการคลังเอกสาร (Library) -->
+          <div class="tab-pane fade" id="paneLibrary" role="tabpanel" aria-labelledby="library-tab">
+            <div class="card card-custom p-4">
+              <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom flex-wrap gap-2">
+                <div>
+                  <h5 class="fw-bold text-secondary mb-1">📚 จัดการคลังเอกสาร (Library)</h5>
+                  <div class="text-muted small">อัปโหลดไฟล์ PDF หรือวางลิงก์เอกสาร รองรับการแชร์หลายกลุ่มเรียนพร้อมกันในการอัปโหลดครั้งเดียว</div>
+                </div>
+              </div>
+
+              <!-- กล่องเพิ่มเอกสารใหม่ -->
+              <div class="bg-light p-3 rounded-3 mb-4 border">
+                <h6 class="fw-bold text-dark mb-3">➕ เพิ่มเอกสารใหม่</h6>
+                <div class="row g-2 mb-3">
+                  <div class="col-md-6">
+                    <label class="form-label small fw-bold text-secondary mb-1">กลุ่มเรียนที่กำลังดู (Sheet)</label>
+                    <select id="selLibGroup" class="form-select" onchange="onLibGroupViewChange()">
+                      <option value="">กำลังโหลดกลุ่มเรียน...</option>
+                    </select>
+                  </div>
+                  <div class="col-md-6">
+                    <label class="form-label small fw-bold text-secondary mb-1">สัปดาห์</label>
+                    <select id="selLibWeek" class="form-select">
+                      <option value="สัปดาห์ที่ 0">สัปดาห์ที่ 0 (เอกสารทั่วไป / แนะนำวิชา / Syllabus)</option>
+                      <option value="สัปดาห์ที่ 1">สัปดาห์ที่ 1</option>
+                      <option value="สัปดาห์ที่ 2">สัปดาห์ที่ 2</option>
+                      <option value="สัปดาห์ที่ 3">สัปดาห์ที่ 3</option>
+                      <option value="สัปดาห์ที่ 4">สัปดาห์ที่ 4</option>
+                      <option value="สัปดาห์ที่ 5">สัปดาห์ที่ 5</option>
+                      <option value="สัปดาห์ที่ 6">สัปดาห์ที่ 6</option>
+                      <option value="สัปดาห์ที่ 7">สัปดาห์ที่ 7</option>
+                      <option value="สัปดาห์ที่ 8">สัปดาห์ที่ 8</option>
+                      <option value="สัปดาห์ที่ 9">สัปดาห์ที่ 9</option>
+                      <option value="สัปดาห์ที่ 10">สัปดาห์ที่ 10</option>
+                      <option value="สัปดาห์ที่ 11">สัปดาห์ที่ 11</option>
+                      <option value="สัปดาห์ที่ 12">สัปดาห์ที่ 12</option>
+                      <option value="สัปดาห์ที่ 13">สัปดาห์ที่ 13</option>
+                      <option value="สัปดาห์ที่ 14">สัปดาห์ที่ 14</option>
+                      <option value="สัปดาห์ที่ 15">สัปดาห์ที่ 15</option>
+                    </select>
+                  </div>
+                </div>
+
+                <!-- เลือกแชร์ได้หลายกลุ่มเรียนพร้อมกัน -->
+                <div class="mb-3 p-2 px-3 bg-white rounded border">
+                  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                    <label class="form-label small fw-bold text-secondary mb-0">🎯 แชร์เอกสารนี้ไปยังกลุ่มเรียน (เลือกได้หลายกลุ่ม)</label>
+                    <div class="form-check form-check-inline m-0">
+                      <input class="form-check-input" type="checkbox" id="chkLibAllGroups" onchange="toggleAllLibGroups(this.checked)">
+                      <label class="form-check-label small fw-bold text-success" for="chkLibAllGroups">เลือกทุกกลุ่มเรียน</label>
+                    </div>
+                  </div>
+                  <div id="libTargetGroupsContainer" class="d-flex flex-wrap gap-2"></div>
+                  <div id="libShareSummary" class="form-text small text-muted mt-1"></div>
+                </div>
+
+                <div class="mb-3">
+                  <label class="form-label small fw-bold text-secondary mb-1">ชื่อเอกสาร / หัวข้อการเรียนรู้ <span class="text-danger">*</span></label>
+                  <input type="text" id="libDocName" class="form-control" placeholder="เช่น ประมวลรายวิชา (Syllabus) หรือ สไลด์บทที่ 1: Introduction">
+                </div>
+
+                <!-- เลือกรูปแบบ: อัปโหลด PDF vs วางลิงก์ -->
+                <div class="mb-3">
+                  <label class="form-label small fw-bold text-secondary mb-1">รูปแบบเอกสาร</label>
+                  <div class="d-flex gap-3 mb-2 flex-wrap">
+                    <div class="form-check">
+                      <input class="form-check-input" type="radio" name="libInputType" id="typeUpload" value="upload" checked onchange="toggleLibMode()">
+                      <label class="form-check-label fw-bold" for="typeUpload">
+                        ☁️ อัปโหลดไฟล์ PDF จากเครื่อง (แชร์ผ่าน Google Drive อัตโนมัติ)
+                      </label>
+                    </div>
+                    <div class="form-check">
+                      <input class="form-check-input" type="radio" name="libInputType" id="typeLink" value="link" onchange="toggleLibMode()">
+                      <label class="form-check-label fw-bold" for="typeLink">
+                        🔗 วางลิงก์ URL
+                      </label>
+                    </div>
+                  </div>
+
+                  <div id="libUploadArea">
+                    <input type="file" id="libFileInput" class="form-control" accept=".pdf,.doc,.docx,.ppt,.pptx,.zip,.rar,image/*">
+                    <div class="form-text small text-muted">
+                      💡 อัปโหลดไฟล์ขึ้นโฟลเดอร์ <code>Course_Materials_Library</code> เพียงครั้งเดียว แม้แชร์หลายกลุ่มเรียน (แนะนำขนาดไม่เกิน 15MB)
+                    </div>
+                  </div>
+
+                  <div id="libLinkArea" style="display:none;">
+                    <input type="url" id="libDocLink" class="form-control" placeholder="วางลิงก์ เช่น https://drive.google.com/... หรือ https://...">
+                  </div>
+                </div>
+
+                <div id="libLoading" class="text-center text-primary my-2" style="display:none;">
+                  <div class="spinner-border spinner-border-sm me-2" role="status"></div>
+                  <span id="libLoadingText">กำลังอัปโหลดไฟล์ขึ้น Google Drive และบันทึกข้อมูล กรุณารอสักครู่...</span>
+                </div>
+
+                <button class="btn btn-success fw-bold px-4 w-100" id="btnSaveLibDoc" onclick="saveLibraryDoc()">
+                  ➕ บันทึกเอกสารเข้า Library
+                </button>
+              </div>
+
+              <!-- รายการเอกสารที่มีอยู่ใน Sheet Library -->
+              <div>
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                  <h6 class="fw-bold text-secondary mb-0">📄 เอกสารในระบบของกลุ่มเรียนนี้</h6>
+                  <button class="btn btn-sm btn-outline-secondary" onclick="loadLibraryDocs()">🔄 รีเฟรช</button>
+                </div>
+
+                <div id="libTableLoading" class="text-center text-secondary my-3" style="display:none;">
+                  กำลังโหลดรายการเอกสาร...
+                </div>
+
+                <div class="table-responsive">
+                  <table class="table table-bordered align-middle mb-0">
+                    <thead class="table-light">
+                      <tr>
+                        <th style="width: 140px;">สัปดาห์</th>
+                        <th>ชื่อเอกสาร</th>
+                        <th class="text-center" style="width: 110px;">เปิดดู</th>
+                        <th class="text-center" style="width: 90px;">ลบ</th>
+                      </tr>
+                    </thead>
+                    <tbody id="libTableBody"></tbody>
+                  </table>
+                </div>
+                <div id="libEmptyAlert" class="alert alert-light text-center text-muted mt-3 py-3" style="display:none; border-radius:10px;">
+                  ยังไม่มีเอกสารในกลุ่มเรียนนี้
+                </div>
+              </div>
+
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Sticky Save Bar (แสดงอัตโนมัติเมื่อมีการแก้ไขที่ยังไม่บันทึก) -->
+<div id="stickySaveBar">
+  <div class="container">
+    <div class="row justify-content-center">
+      <div class="col-12 col-lg-10 col-xl-9 d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div class="fw-bold text-dark small">
+          📝 มีการแก้ไขที่ยังไม่บันทึก <span id="dirtyCountBadge" class="badge bg-warning text-dark fs-6 mx-1">0</span> รายการ
+        </div>
+        <div class="d-flex gap-2">
+          <button type="button" class="btn btn-sm btn-outline-secondary fw-semibold" onclick="discardUnsavedChanges()">
+            ↩ ยกเลิกการแก้
+          </button>
+          <button type="button" id="btnStickySave" class="btn btn-sm btn-pastel-primary px-4 fw-bold" onclick="saveData()">
+            💾 บันทึกข้อมูล (Save)
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal ยืนยันการลบเอกสาร (พร้อมตัวเลือกลบไฟล์ใน Google Drive อย่างปลอดภัย) -->
+<div class="modal fade" id="deleteDocModal" tabindex="-1" aria-labelledby="deleteDocModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content" style="border-radius: 15px;">
+      <div class="modal-header bg-light">
+        <h6 class="modal-title fw-bold text-danger" id="deleteDocModalLabel">🗑️ ยืนยันการลบเอกสาร</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p class="mb-2">ต้องการลบเอกสารนี้ออกจากกลุ่มเรียนใช่หรือไม่?</p>
+        <div class="p-2 px-3 bg-light rounded border small mb-3">
+          <div><span class="text-muted">สัปดาห์:</span> <strong id="delDocWeek"></strong></div>
+          <div><span class="text-muted">ชื่อเอกสาร:</span> <strong id="delDocName"></strong></div>
+        </div>
+        <div id="delDriveOptionWrap" class="form-check p-2 px-3 bg-warning-subtle rounded border border-warning" style="display:none;">
+          <input class="form-check-input ms-0 me-2" type="checkbox" id="chkDeleteFromDrive" checked>
+          <label class="form-check-label small fw-semibold text-dark" for="chkDeleteFromDrive">
+            ย้ายไฟล์ใน Google Drive ลงถังขยะด้วย
+          </label>
+          <div class="form-text small text-muted ms-4 mb-0">
+            ปลอดภัย: ระบบจะเก็บไฟล์ใน Drive ไว้ให้อัตโนมัติหากกลุ่มเรียนอื่นยังใช้ลิงก์เดียวกันอยู่
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer bg-light">
+        <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">ยกเลิก</button>
+        <button type="button" class="btn btn-sm btn-danger fw-bold px-3" id="btnConfirmDeleteDoc" onclick="confirmDeleteDoc()">🗑️ ยืนยันการลบ</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal สำหรับนำเข้ารายชื่อ / สร้างกลุ่มเรียนใหม่ -->
+<div class="modal fade" id="importModal" tabindex="-1" aria-labelledby="importModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content" style="border-radius: 15px;">
+      <div class="modal-header bg-light">
+        <h5 class="modal-title fw-bold text-secondary" id="importModalLabel">📁 นำเข้ารายชื่อนักศึกษาและสร้างกลุ่มเรียนใหม่</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body p-4">
+        <div class="mb-3">
+          <label class="form-label fw-bold text-secondary">ชื่อกลุ่มเรียน (ชื่อ Sheet ใหม่) <span class="text-danger">*</span></label>
+          <input type="text" id="newGroupName" class="form-control form-control-lg" placeholder="เช่น CPE-67-1 หรือ กลุ่ม 1">
+          <div class="form-text small">ระบบจะสร้าง Sheet ใหม่ตามชื่อนี้ใน Google Sheet พร้อมผูกสูตรคำนวณคะแนนอัตโนมัติ</div>
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label fw-bold text-secondary">เลือกไฟล์รายชื่อดิบจากมหาวิทยาลัย (.xlsx, .xls, .csv)</label>
+          <input type="file" id="importFileInput" class="form-control" accept=".csv, .xlsx, .xls" onchange="handleFileSelect(event)">
+        </div>
+
+        <div class="mb-3">
+          <a class="small text-decoration-none fw-bold" data-bs-toggle="collapse" href="#pasteCollapse" role="button">
+            📋 หรือคลิกที่นี่เพื่อวางข้อความโดยตรง (Copy-Paste Text)
+          </a>
+          <div class="collapse mt-2" id="pasteCollapse">
+            <textarea id="importTextInput" class="form-control font-monospace small" rows="5" placeholder="วางข้อมูล เช่น:&#10;STUDENT_NO,FULLNAME,FULLNAME_EN&#10;66332110130-0,นาย วัชรพงษ์  สมแวง,Mr. WATCHARAPONG  SOMWAENG" oninput="handleTextPaste()"></textarea>
+          </div>
+        </div>
+
+        <div id="importPreviewArea" style="display:none;" class="mt-3 p-3 bg-light rounded border">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <h6 class="fw-bold text-success mb-0" id="previewCountText">✅ ตรวจพบข้อมูลนักศึกษา 0 คน</h6>
+            <span class="badge bg-secondary">พรีวิว 5 คนแรก</span>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-sm table-bordered bg-white mb-0 small">
+              <thead class="table-light">
+                <tr>
+                  <th>รหัสนักศึกษา</th>
+                  <th>ชื่อ-สกุล (ไทย)</th>
+                  <th>ชื่อ-สกุล (อังกฤษ)</th>
+                </tr>
+              </thead>
+              <tbody id="previewTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="importLoading" class="text-center text-primary my-3" style="display:none;">
+          <div class="spinner-border spinner-border-sm me-2" role="status"></div> กำลังสร้าง Sheet และนำเข้าข้อมูล กรุณารอสักครู่...
+        </div>
+      </div>
+      <div class="modal-footer bg-light">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">ยกเลิก</button>
+        <button type="button" class="btn btn-success fw-bold px-4" id="btnConfirmImport" onclick="submitImport()" disabled>
+          🚀 ยืนยันการสร้างกลุ่มเรียนและนำเข้า
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // รองรับ 3 โหมด: 1) GAS โดยตรง, 2) GitHub Pages (window.GAS_API_URL), 3) Local Mock Preview
+  const hasGasRuntime = typeof google !== 'undefined' && google.script && google.script.run;
+  const forceMock = (typeof window !== 'undefined' && window.location && window.location.search.includes('mock=1'));
+  const apiUrl = (!forceMock && typeof window !== 'undefined' && typeof window.GAS_API_URL === 'string' && window.GAS_API_URL.trim())
+    ? window.GAS_API_URL.trim()
+    : "";
+  const isLocalPreview = forceMock || (!hasGasRuntime && !apiUrl);
+
+  let adminToken = null;
+  let isCheckingPin = false;
+  let allGroupSheets = [];
+  let currentStudents = [];
+  let currentLibDocs = [];
+  let pendingDeleteDocIdx = -1;
+  let hasLoadedScoresOnce = false;
+  let lastLoadedState = { group: "", type: "att", week: "1" };
+
+  // ================= Utilities: XSS Safety, Toast & Unified Transport =================
+  function escapeHtml(str) {
+    return String(str === null || str === undefined ? "" : str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function sanitizeUrl(url) {
+    const trimmed = String(url || "").trim();
+    if (/^https?:\/\//i.test(trimmed) || trimmed === "#") {
+      return trimmed;
+    }
+    return "#";
+  }
+
+  function showToast(message, variant) {
+    const container = document.getElementById('toastContainer');
+    if (!container) { alert(message); return; }
+    const type = variant || 'success';
+    const bgMap = {
+      success: 'text-bg-success',
+      danger: 'text-bg-danger',
+      warning: 'text-bg-warning',
+      info: 'text-bg-info'
+    };
+    const toastEl = document.createElement('div');
+    toastEl.className = `toast align-items-center ${bgMap[type] || 'text-bg-success'} border-0 shadow`;
+    toastEl.setAttribute('role', 'alert');
+    toastEl.setAttribute('aria-live', 'assertive');
+    toastEl.setAttribute('aria-atomic', 'true');
+    toastEl.innerHTML = `
+      <div class="d-flex">
+        <div class="toast-body fw-semibold">${escapeHtml(message)}</div>
+        <button type="button" class="btn-close ${type === 'warning' || type === 'info' ? '' : 'btn-close-white'} me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+      </div>
+    `;
+    container.appendChild(toastEl);
+    if (typeof bootstrap !== 'undefined' && bootstrap.Toast) {
+      const toast = new bootstrap.Toast(toastEl, { delay: 3800 });
+      toastEl.addEventListener('hidden.bs.toast', function() { toastEl.remove(); });
+      toast.show();
+    } else {
+      setTimeout(() => toastEl.remove(), 4000);
+    }
+  }
+
+  /**
+   * ฟังก์ชันกลางเรียก Backend (สลับอัตโนมัติระหว่าง GAS google.script.run กับ GitHub Pages JSON API)
+   */
+  function callBackend(action, apiBody, gasArgs, onSuccess, onFailure) {
+    if (apiUrl) {
+      fetch(apiUrl, {
+        method: 'POST',
+        redirect: 'follow',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(Object.assign({ action: action }, apiBody || {}))
+      })
+        .then(r => {
+          if (!r.ok) throw new Error("HTTP " + r.status);
+          return r.json();
+        })
+        .then(onSuccess)
+        .catch(onFailure);
+      return;
+    }
+
+    const runner = google.script.run
+      .withSuccessHandler(onSuccess)
+      .withFailureHandler(onFailure);
+    runner[action].apply(runner, gasArgs || []);
+  }
+
+  // ================= กลุ่มเรียน & Multi-group Library Chips =================
+  function populateGroupDropdowns(sheets, selectedGroup) {
+    allGroupSheets = Array.isArray(sheets) ? sheets.slice() : [];
+    const sel = document.getElementById('selGroup');
+    const selLib = document.getElementById('selLibGroup');
+    if (sel) sel.innerHTML = '';
+    if (selLib) selLib.innerHTML = '';
+
+    if (allGroupSheets.length === 0) {
+      [sel, selLib].forEach(el => {
+        if (!el) return;
+        const opt = document.createElement('option');
+        opt.value = '';
+        opt.textContent = '-- ยังไม่มีกลุ่มเรียน --';
+        el.appendChild(opt);
+      });
+      renderLibTargetGroupChips([]);
+      return;
+    }
+
+    allGroupSheets.forEach(function(sheetName) {
+      [sel, selLib].forEach(el => {
+        if (!el) return;
+        const opt = document.createElement('option');
+        opt.value = sheetName;
+        opt.textContent = sheetName;
+        if (selectedGroup && sheetName === selectedGroup) {
+          opt.selected = true;
+        }
+        el.appendChild(opt);
+      });
+    });
+
+    const activeLibGroup = selLib ? selLib.value : allGroupSheets[0];
+    renderLibTargetGroupChips([activeLibGroup]);
+  }
+
+  function renderLibTargetGroupChips(checkedGroups) {
+    const container = document.getElementById('libTargetGroupsContainer');
+    const chkAll = document.getElementById('chkLibAllGroups');
+    if (!container) return;
+
+    const checkedSet = new Set(checkedGroups || []);
+    const chipsHtml = allGroupSheets.map((g, i) => {
+      const safeG = escapeHtml(g);
+      const isChecked = checkedSet.has(g) ? 'checked' : '';
+      return `
+        <label class="group-chip">
+          <input type="checkbox" class="form-check-input m-0 lib-target-chk" value="${safeG}" id="libGrpChk_${i}" ${isChecked} onchange="updateLibShareSummary()">
+          <span>${safeG}</span>
+        </label>
+      `;
+    });
+
+    container.innerHTML = chipsHtml.join('');
+    if (chkAll) {
+      chkAll.checked = (allGroupSheets.length > 0 && checkedSet.size === allGroupSheets.length);
+    }
+    updateLibShareSummary();
+  }
+
+  function getSelectedLibTargetGroups() {
+    const boxes = document.querySelectorAll('.lib-target-chk:checked');
+    return Array.from(boxes).map(b => b.value);
+  }
+
+  function toggleAllLibGroups(checked) {
+    document.querySelectorAll('.lib-target-chk').forEach(b => { b.checked = checked; });
+    updateLibShareSummary();
+  }
+
+  function updateLibShareSummary() {
+    const selected = getSelectedLibTargetGroups();
+    const chkAll = document.getElementById('chkLibAllGroups');
+    const summaryEl = document.getElementById('libShareSummary');
+    if (chkAll) {
+      chkAll.checked = (allGroupSheets.length > 0 && selected.length === allGroupSheets.length);
+    }
+    if (summaryEl) {
+      if (selected.length === 0) {
+        summaryEl.innerHTML = `<span class="text-danger">⚠️ กรุณาเลือกอย่างน้อย 1 กลุ่มเรียน</span>`;
+      } else if (selected.length === 1) {
+        summaryEl.textContent = `จะบันทึกเอกสารให้กลุ่มเรียน: ${selected[0]}`;
+      } else {
+        summaryEl.innerHTML = `<span class="text-success fw-semibold">✨ จะแชร์ให้ ${selected.length} กลุ่มเรียนพร้อมกัน (อัปโหลดไฟล์ขึ้น Drive เพียง 1 ไฟล์)</span>`;
+      }
+    }
+  }
+
+  function onLibGroupViewChange() {
+    const selLib = document.getElementById('selLibGroup');
+    if (selLib && selLib.value) {
+      renderLibTargetGroupChips([selLib.value]);
+    }
+    loadLibraryDocs();
+  }
+
+  // ================= Session & Auth Helpers =================
+  function resetToLogin(message) {
+    adminToken = null;
+    currentStudents = [];
+    currentLibDocs = [];
+    hasLoadedScoresOnce = false;
+    updateDirtyUI();
+    const pinInput = document.getElementById('pinInput');
+    if (pinInput) pinInput.value = '';
+    const loginErr = document.getElementById('loginError');
+    if (loginErr) loginErr.style.display = 'none';
+    document.getElementById('dashboardArea').style.display = 'none';
+    document.getElementById('loginArea').style.display = 'flex';
+    document.getElementById('studentListArea').style.display = 'none';
+    document.getElementById('studentTableBody').innerHTML = '';
+    document.getElementById('libTableBody').innerHTML = '';
+    if (message) showToast(message, 'warning');
+    if (pinInput) pinInput.focus();
+  }
+
+  function handleAuthError(res) {
+    if (res && res.authError) {
+      resetToLogin(res.error || "เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่อีกครั้ง");
+      return true;
+    }
+    return false;
+  }
+
+  function initAdmin() {
+    const pinInput = document.getElementById('pinInput');
+    if (pinInput) {
+      pinInput.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          checkPin();
+        }
+      });
+      pinInput.focus();
+    }
+
+    if (isLocalPreview) {
+      const notice = document.getElementById('localPreviewNotice');
+      if (notice) notice.style.display = 'block';
+      const dashNotice = document.getElementById('localDashboardNotice');
+      if (dashNotice) dashNotice.style.display = 'block';
+    }
+
+    // ป้องกันการเผลอปิดหรือรีเฟรชหน้าขณะมีคะแนนที่ยังไม่ได้บันทึก
+    window.addEventListener('beforeunload', function(e) {
+      if (getChangedPayload().length > 0) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener("DOMContentLoaded", initAdmin);
+  } else {
+    initAdmin();
+  }
+
+  function loadGroupList(selectedGroup, onLoaded) {
+    if (isLocalPreview) {
+      const mockSheets = [
+        "กลุ่ม 1 (CPE-64-1)",
+        "กลุ่ม 2 (CPE-64-2)",
+        "กลุ่ม 3 (EE-64-1)"
+      ];
+      populateGroupDropdowns(mockSheets, selectedGroup);
+      if (typeof onLoaded === 'function') onLoaded();
+      return;
+    }
+
+    callBackend(
+      'getSheetNames',
+      { token: adminToken },
+      [adminToken],
+      function(res) {
+        if (handleAuthError(res)) return;
+        if (res && res.error) {
+          showToast("เกิดข้อผิดพลาดในการโหลดกลุ่มเรียน: " + res.error, 'danger');
+          return;
+        }
+        const sheets = (res && res.sheets) ? res.sheets : [];
+        populateGroupDropdowns(sheets, selectedGroup);
+        if (typeof onLoaded === 'function') onLoaded();
+      },
+      function(err) {
+        showToast("เกิดข้อผิดพลาดในการโหลดกลุ่มเรียน: " + (err.message || err), 'danger');
+      }
+    );
+  }
+
+  function showLoginError(msg) {
+    const el = document.getElementById('loginError');
+    if (!el) return;
+    el.textContent = msg;
+    el.style.display = 'block';
+  }
+
+  function checkPin() {
+    if (isCheckingPin) return;
+    const pinInput = document.getElementById('pinInput');
+    const btnLogin = document.getElementById('btnLogin');
+    const loginErr = document.getElementById('loginError');
+    if (loginErr) loginErr.style.display = 'none';
+
+    const pin = pinInput ? pinInput.value.trim() : "";
+    if (!pin) {
+      showLoginError("กรุณาใส่รหัสผ่าน (PIN)");
+      if (pinInput) pinInput.focus();
+      return;
+    }
+
+    if (isLocalPreview) {
+      if (pin === "0000") {
+        adminToken = "local-mock-token";
+        document.getElementById('loginArea').style.display = 'none';
+        document.getElementById('dashboardArea').style.display = 'block';
+        loadGroupList(null, function() {
+          loadData();
+          loadLibraryDocs();
+        });
+      } else {
+        showLoginError("PIN ไม่ถูกต้อง (รหัสทดสอบโหมด Mock คือ 0000)");
+      }
+      return;
+    }
+
+    isCheckingPin = true;
+    if (btnLogin) {
+      btnLogin.disabled = true;
+      btnLogin.textContent = "กำลังตรวจสอบ...";
+    }
+
+    callBackend(
+      'verifyPin',
+      { pin: pin },
+      [pin],
+      function(res) {
+        isCheckingPin = false;
+        if (btnLogin) {
+          btnLogin.disabled = false;
+          btnLogin.textContent = "เข้าสู่ระบบ";
+        }
+
+        if (res && res.success && res.token) {
+          adminToken = res.token;
+          if (pinInput) pinInput.value = "";
+          document.getElementById('loginArea').style.display = 'none';
+          document.getElementById('dashboardArea').style.display = 'block';
+          showToast("เข้าสู่ระบบผู้สอนเรียบร้อยแล้ว", 'success');
+          loadGroupList(null, function() {
+            loadLibraryDocs();
+          });
+        } else {
+          showLoginError((res && res.error) ? res.error : "รหัสผ่าน (PIN) ไม่ถูกต้อง");
+          if (pinInput) {
+            pinInput.select();
+            pinInput.focus();
+          }
+        }
+      },
+      function(err) {
+        isCheckingPin = false;
+        if (btnLogin) {
+          btnLogin.disabled = false;
+          btnLogin.textContent = "เข้าสู่ระบบ";
+        }
+        showLoginError("เกิดข้อผิดพลาดในการเข้าสู่ระบบ: " + (err.message || err));
+      }
+    );
+  }
+
+  function logoutAdminSession() {
+    const dirtyCount = getChangedPayload().length;
+    const msg = dirtyCount > 0
+      ? `มีข้อมูลคะแนนที่ยังไม่ได้บันทึก ${dirtyCount} รายการ ต้องการออกจากระบบและละทิ้งการแก้ไขใช่หรือไม่?`
+      : "ต้องการออกจากระบบผู้สอนใช่หรือไม่?";
+    if (!confirm(msg)) return;
+
+    const tokenToRevoke = adminToken;
+    resetToLogin("ออกจากระบบผู้สอนเรียบร้อยแล้ว");
+
+    if (!isLocalPreview && tokenToRevoke) {
+      callBackend('logoutAdmin', { token: tokenToRevoke }, [tokenToRevoke], function() {}, function() {});
+    }
+  }
+
+  // ================= Unsaved Changes Protection & Filter Controls =================
+  function isCellValueChanged(oldVal, newVal) {
+    const normOld = (oldVal === null || oldVal === undefined) ? "" : String(oldVal).trim();
+    const normNew = (newVal === null || newVal === undefined) ? "" : String(newVal).trim();
+    return normOld !== normNew;
+  }
+
+  function getChangedPayload() {
+    const changed = [];
+    currentStudents.forEach(st => {
+      if (st.hasOwnProperty('newVal') && isCellValueChanged(st.currentVal, st.newVal)) {
+        changed.push({ row: st.row, id: st.id, val: st.newVal });
+      }
+    });
+    return changed;
+  }
+
+  function getEffectiveVal(st) {
+    const raw = st.hasOwnProperty('newVal') ? st.newVal : st.currentVal;
+    return (raw === null || raw === undefined) ? "" : String(raw).trim();
+  }
+
+  function updateDirtyUI() {
+    const dirtyCount = getChangedPayload().length;
+    const bar = document.getElementById('stickySaveBar');
+    const badge = document.getElementById('dirtyCountBadge');
+    if (badge) badge.textContent = dirtyCount;
+    if (bar) {
+      bar.style.display = dirtyCount > 0 ? 'block' : 'none';
+    }
+    if (document.body) {
+      document.body.classList.toggle('has-sticky-bar', dirtyCount > 0);
+    }
+
+    // ไฮไลต์แถวที่แก้ไขแล้ว
+    currentStudents.forEach((st, idx) => {
+      const tr = document.getElementById(`studentRow_${idx}`);
+      if (tr) {
+        const isDirty = st.hasOwnProperty('newVal') && isCellValueChanged(st.currentVal, st.newVal);
+        tr.classList.toggle('row-dirty', isDirty);
+      }
+    });
+
+    updateLiveStatsSummary();
+  }
+
+  function updateLiveStatsSummary() {
+    const summaryEl = document.getElementById('liveStatsSummary');
+    if (!summaryEl || currentStudents.length === 0) return;
+    const type = lastLoadedState.type || document.getElementById('selType').value;
+    if (type !== 'att' && type !== 'hw') return;
+
+    let c1 = 0, c05 = 0, c0 = 0, cMs = 0, cEmpty = 0;
+    currentStudents.forEach(st => {
+      const v = getEffectiveVal(st);
+      if (v === "") cEmpty++;
+      else if (v === "มส") cMs++;
+      else if (Number(v) === 1) c1++;
+      else if (Number(v) === 0.5) c05++;
+      else if (Number(v) === 0) c0++;
+    });
+
+    if (type === 'att') {
+      summaryEl.innerHTML = `ทั้งหมด ${currentStudents.length} คน · <span class="text-success">มา ${c1}</span> · <span class="text-warning-emphasis">สาย ${c05}</span> · <span class="text-danger">ขาด ${c0}</span>${cMs > 0 ? ` · <span class="text-dark">มส ${cMs}</span>` : ''}${cEmpty > 0 ? ` · <span class="text-muted">ว่าง ${cEmpty}</span>` : ''}`;
+    } else {
+      summaryEl.innerHTML = `ทั้งหมด ${currentStudents.length} คน · <span class="text-success">ครบ ${c1}</span> · <span class="text-warning-emphasis">ไม่ครบ ${c05}</span> · <span class="text-danger">ไม่ส่ง ${c0}</span>${cEmpty > 0 ? ` · <span class="text-muted">ว่าง ${cEmpty}</span>` : ''}`;
+    }
+  }
+
+  function confirmDiscardIfDirty() {
+    const dirtyCount = getChangedPayload().length;
+    if (dirtyCount === 0) return true;
+    return confirm(`มีข้อมูลที่ยังไม่ได้บันทึก ${dirtyCount} รายการ ต้องการละทิ้งการแก้ไขใช่หรือไม่?`);
+  }
+
+  function toggleWeek() {
+    const type = document.getElementById('selType').value;
+    if (type === 'att' || type === 'hw') {
+      document.getElementById('weekWrapper').style.display = 'block';
+    } else {
+      document.getElementById('weekWrapper').style.display = 'none';
+    }
+  }
+
+  function onFilterControlChange(changedField) {
+    if (hasLoadedScoresOnce && getChangedPayload().length > 0) {
+      if (!confirmDiscardIfDirty()) {
+        // คืนค่า dropdown กลับเป็นชุดข้อมูลที่กำลังแก้อยู่
+        document.getElementById('selGroup').value = lastLoadedState.group;
+        document.getElementById('selType').value = lastLoadedState.type;
+        document.getElementById('selWeek').value = lastLoadedState.week;
+        toggleWeek();
+        return;
+      }
+      // ผู้ใช้ยืนยันละทิ้งการแก้ไข -> เคลียร์ตารางเดิมเพื่อป้องกันความสับสน
+      currentStudents.forEach(st => { delete st.newVal; });
+      updateDirtyUI();
+    }
+    if (changedField === 'type') {
+      toggleWeek();
+    }
+  }
+
+  function discardUnsavedChanges() {
+    const dirtyCount = getChangedPayload().length;
+    if (dirtyCount === 0) return;
+    if (!confirm(`ต้องการยกเลิกการแก้ไขทั้ง ${dirtyCount} รายการ กลับเป็นค่าเดิมใช่หรือไม่?`)) return;
+    currentStudents.forEach(st => { delete st.newVal; });
+    renderTable({ success: true, students: currentStudents }, true);
+    showToast("ยกเลิกการแก้ไขและคืนค่าเดิมแล้ว", 'info');
+  }
+
+  // ================= Load, Bulk Fill & Render Scoring Table =================
+  function loadData(skipDirtyCheck) {
+    if (!skipDirtyCheck && hasLoadedScoresOnce && !confirmDiscardIfDirty()) {
+      return;
+    }
+
+    const group = document.getElementById('selGroup').value;
+    const type = document.getElementById('selType').value;
+    const week = document.getElementById('selWeek').value;
+
+    if (!group) {
+      showToast("กรุณาเลือกกลุ่มเรียน", 'warning');
+      return;
+    }
+
+    lastLoadedState = { group: group, type: type, week: week };
+    document.getElementById('loading').style.display = 'block';
+    document.getElementById('studentListArea').style.display = 'none';
+
+    if (isLocalPreview) {
+      setTimeout(() => {
+        let mockStudents = [
+          { row: 2, id: "64301234001", name: "นายสมชาย เรียนดี", currentVal: (type === 'att' || type === 'hw' ? 1 : (type === 'attitude' ? 5 : 35)), absentCount: 0, hasMs: false, isDisqualified: false },
+          { row: 3, id: "64301234002", name: "นางสาวสมหญิง จริงใจ", currentVal: (type === 'att' || type === 'hw' ? 0.5 : (type === 'attitude' ? 4 : 38)), absentCount: 1.5, hasMs: false, isDisqualified: false },
+          { row: 4, id: "64301234003", name: "นายมานพ ส่งงานไว", currentVal: (type === 'att' || type === 'hw' ? "" : (type === 'attitude' ? 5 : 28)), absentCount: 2.0, hasMs: false, isDisqualified: false },
+          { row: 5, id: "64301234004", name: "นางสาวกานดา ตรงเวลา", currentVal: (type === 'att' ? 0 : (type === 'hw' ? 0 : (type === 'attitude' ? 3 : 40))), absentCount: 4.5, hasMs: false, isDisqualified: true },
+          { row: 6, id: "64301234005", name: "นายวีระ ขยันยิ่ง", currentVal: (type === 'att' ? "มส" : (type === 'hw' ? 1 : (type === 'attitude' ? 5 : 32))), absentCount: 5.0, hasMs: true, isDisqualified: true },
+          { row: 7, id: "64301234006", name: "นายธนากร สู้ไม่ถอย", currentVal: (type === 'att' || type === 'hw' ? "" : (type === 'attitude' ? 4 : (type === 'midterm' || type === 'final' ? "ขส" : 30))), absentCount: 3.0, hasMs: false, isDisqualified: false }
+        ];
+        renderTable({ success: true, students: mockStudents });
+      }, 250);
+      return;
+    }
+
+    callBackend(
+      'loadAdminData',
+      { token: adminToken, group: group, type: type, week: week },
+      [adminToken, group, type, week],
+      renderTable,
+      err => {
+        document.getElementById('loading').style.display = 'none';
+        showToast("เกิดข้อผิดพลาดในการโหลดข้อมูล: " + (err.message || err), 'danger');
+      }
+    );
+  }
+
+  function renderTable(res, keepSearch) {
+    document.getElementById('loading').style.display = 'none';
+    if (handleAuthError(res)) return;
+    if (!res || res.error) {
+      showToast((res && res.error) ? res.error : "ไม่สามารถโหลดข้อมูลได้", 'danger');
+      return;
+    }
+    
+    hasLoadedScoresOnce = true;
+    currentStudents = res.students || [];
+    const type = lastLoadedState.type || document.getElementById('selType').value;
+    const tbody = document.getElementById('studentTableBody');
+
+    if (!keepSearch) {
+      document.getElementById("searchInput").value = "";
+    }
+
+    // แสดง/ซ่อนแถบปุ่มลัด (Bulk Actions)
+    const bulkBar = document.getElementById('bulkActionBar');
+    const btnAll1 = document.getElementById('btnBulkAll1');
+    if (bulkBar) {
+      if (type === 'att' || type === 'hw') {
+        bulkBar.style.setProperty('display', 'flex', 'important');
+        if (btnAll1) {
+          btnAll1.textContent = (type === 'att') ? '✅ เช็คมาทุกคน (1)' : '✅ ส่งครบทุกคน (1)';
+        }
+      } else {
+        bulkBar.style.setProperty('display', 'none', 'important');
+      }
+    }
+
+    const rowsHtml = [];
+    currentStudents.forEach((st, index) => {
+      let inputHtml = "";
+      const absentCount = Number(st.absentCount || 0);
+      const trimmedVal = getEffectiveVal(st);
+      const isMsCurrentWeek = (trimmedVal === "มส");
+      const isDisqualifiedAny = (type === 'att') && (Boolean(st.isDisqualified) || absentCount > 4 || Boolean(st.hasMs) || isMsCurrentWeek);
+
+      if (type === 'att') {
+        const val = (trimmedVal !== "" && !isMsCurrentWeek) ? Number(trimmedVal) : "";
+        const btn1 = `<button type="button" class="btn btn-sm btn-score btn-val-1 ${val === 1 && !isMsCurrentWeek ? 'active' : ''}" onclick="setScore(${index}, 1, this)">1</button>`;
+        const btn05 = `<button type="button" class="btn btn-sm btn-score btn-val-05 ${val === 0.5 && !isMsCurrentWeek ? 'active' : ''}" onclick="setScore(${index}, 0.5, this)">0.5</button>`;
+        const btn0 = `<button type="button" class="btn btn-sm btn-score btn-val-0 ${val === 0 && !isMsCurrentWeek ? 'active' : ''}" onclick="setScore(${index}, 0, this)">0</button>`;
+        
+        inputHtml = `
+          <div class="d-flex align-items-center justify-content-center att-controls-wrap">
+            <div class="form-check m-0 me-2 d-flex align-items-center gap-1">
+              <input class="form-check-input ${isDisqualifiedAny ? 'border-danger' : ''}" type="checkbox" id="ms_${index}" ${isMsCurrentWeek ? 'checked' : ''} onchange="toggleMs(${index}, this)">
+              <label class="form-check-label small text-nowrap ${isDisqualifiedAny ? 'text-danger fw-bold' : 'text-secondary'}" for="ms_${index}">หมดสิทธิ์สอบ</label>
+            </div>
+            <div id="btnGroup_${index}" class="d-flex justify-content-center ${isMsCurrentWeek ? 'opacity-50 pe-none' : ''}">
+              ${btn1}${btn05}${btn0}
+            </div>
+          </div>
+        `;
+      } else if (type === 'hw') {
+        const val = trimmedVal !== "" ? Number(trimmedVal) : "";
+        const btn1 = `<button type="button" class="btn btn-sm btn-score btn-val-1 ${val === 1 ? 'active' : ''}" onclick="setScore(${index}, 1, this)">1</button>`;
+        const btn05 = `<button type="button" class="btn btn-sm btn-score btn-val-05 ${val === 0.5 ? 'active' : ''}" onclick="setScore(${index}, 0.5, this)">0.5</button>`;
+        const btn0 = `<button type="button" class="btn btn-sm btn-score btn-val-0 ${val === 0 ? 'active' : ''}" onclick="setScore(${index}, 0, this)">0</button>`;
+        inputHtml = `<div id="btnGroup_${index}" class="d-flex justify-content-center">${btn1}${btn05}${btn0}</div>`;
+      } else if (type === 'midterm' || type === 'final') {
+        const isAbsent = (trimmedVal === "ขส");
+        const displayVal = isAbsent ? "" : (trimmedVal !== "" ? escapeHtml(trimmedVal) : "");
+        inputHtml = `
+          <div class="d-flex align-items-center justify-content-center gap-2">
+            <div class="form-check m-0 d-flex align-items-center gap-1">
+              <input class="form-check-input" type="checkbox" id="absent_${index}" ${isAbsent ? 'checked' : ''} onchange="toggleAbsent(${index}, this)">
+              <label class="form-check-label small text-nowrap text-danger fw-bold" for="absent_${index}">ขาดสอบ</label>
+            </div>
+            <input type="number" step="any" id="scoreInput_${index}" class="form-control text-center" style="width:75px;" value="${displayVal}" ${isAbsent ? 'disabled' : ''} oninput="updateScoreObj(${index}, this.value)" placeholder="คะแนน">
+          </div>
+        `;
+      } else {
+        const val = trimmedVal !== "" ? escapeHtml(trimmedVal) : "";
+        inputHtml = `<input type="number" step="any" class="form-control text-center mx-auto" style="width:80px;" value="${val}" oninput="updateScoreObj(${index}, this.value)">`;
+      }
+
+      const safeId = escapeHtml(st.id);
+      const safeName = escapeHtml(st.name);
+
+      let nameHtml = safeName;
+      if (isDisqualifiedAny) {
+        const badgeLabel = ((st.hasMs || isMsCurrentWeek) && absentCount <= 4)
+          ? `⚠️ หมดสิทธิ์สอบ (มส)`
+          : `⚠️ หมดสิทธิ์สอบ (ขาด ${absentCount})`;
+        nameHtml = `
+          <span class="text-danger fw-bold">${safeName}</span>
+          <span class="badge bg-danger ms-1" style="font-size:0.75rem;" title="ขาดเรียนสะสม ${absentCount} ครั้ง (เกณฑ์ขาดได้ไม่เกิน 4 ครั้ง)">
+            ${badgeLabel}
+          </span>
+        `;
+      } else if (type === 'att' && absentCount >= 2.5) {
+        const remaining = Math.round(Math.max(0, 4 - absentCount) * 10) / 10;
+        nameHtml = `
+          <span class="fw-semibold">${safeName}</span>
+          <span class="badge bg-warning text-dark ms-1" style="font-size:0.75rem;" title="ขาดเรียนสะสม ${absentCount} ครั้ง (ขาดได้อีก ${remaining} ครั้ง)">
+            ⚠️ ระวัง (ขาด ${absentCount}/เหลือ ${remaining})
+          </span>
+        `;
+      }
+
+      rowsHtml.push(`
+        <tr id="studentRow_${index}">
+          <td class="d-none d-sm-table-cell text-secondary small text-nowrap">${safeId}</td>
+          <td>
+            <div>${nameHtml}</div>
+            <div class="d-sm-none text-secondary mt-1" style="font-size:0.74rem;">${safeId}</div>
+          </td>
+          <td class="text-center">${inputHtml}</td>
+        </tr>
+      `);
+    });
+
+    tbody.innerHTML = rowsHtml.join('');
+    document.getElementById('studentListArea').style.display = 'block';
+    updateDirtyUI();
+    if (keepSearch) filterTable();
+  }
+
+  function fillBulkScore(targetVal, onlyEmpty) {
+    const type = lastLoadedState.type || document.getElementById('selType').value;
+    if (type !== 'att' && type !== 'hw') return;
+
+    let affected = 0;
+    currentStudents.forEach((st, idx) => {
+      const eff = getEffectiveVal(st);
+      // ไม่ทับนักศึกษาที่ติ๊ก "มส" ไว้แล้วในสัปดาห์นี้
+      if (type === 'att' && eff === "มส") return;
+      if (onlyEmpty && eff !== "") return;
+      if (eff === String(targetVal)) return;
+
+      st.newVal = targetVal;
+      affected++;
+
+      // อัปเดตปุ่ม active บนหน้าจอทันที
+      const btnGroup = document.getElementById(`btnGroup_${idx}`);
+      if (btnGroup) {
+        btnGroup.querySelectorAll('.btn-score').forEach(b => b.classList.remove('active'));
+        const selector = targetVal === 1 ? '.btn-val-1' : (targetVal === 0.5 ? '.btn-val-05' : '.btn-val-0');
+        const targetBtn = btnGroup.querySelector(selector);
+        if (targetBtn) targetBtn.classList.add('active');
+      }
+    });
+
+    updateDirtyUI();
+    if (affected === 0) {
+      showToast(onlyEmpty ? "ไม่มีช่องว่างให้เติมเพิ่มเติมแล้ว" : "ข้อมูลทั้งหมดเป็น 1 อยู่แล้ว", 'info');
+    } else {
+      const label = (type === 'att') ? 'มาเรียน (1)' : 'ส่งครบ (1)';
+      showToast(`ตั้งค่า ${label} ให้ ${affected} คนแล้ว (กดปุ่มบันทึกเพื่อยืนยัน)`, 'info');
+    }
+  }
+
+  function toggleMs(index, checkboxElem) {
+    const btnGroup = document.getElementById(`btnGroup_${index}`);
+    if (checkboxElem.checked) {
+      currentStudents[index].newVal = "มส";
+      if (btnGroup) {
+        btnGroup.classList.add('opacity-50', 'pe-none');
+        btnGroup.querySelectorAll('.btn-score').forEach(b => b.classList.remove('active'));
+      }
+    } else {
+      currentStudents[index].newVal = "";
+      if (btnGroup) {
+        btnGroup.classList.remove('opacity-50', 'pe-none');
+      }
+    }
+    updateDirtyUI();
+  }
+
+  function setScore(index, val, btnElem) {
+    currentStudents[index].newVal = val;
+    const parent = btnElem.parentNode;
+    const btns = parent.querySelectorAll('.btn-score');
+    btns.forEach(b => b.classList.remove('active'));
+    btnElem.classList.add('active');
+
+    const chkMs = document.getElementById(`ms_${index}`);
+    if (chkMs && chkMs.checked) {
+      chkMs.checked = false;
+      parent.classList.remove('opacity-50', 'pe-none');
+    }
+    updateDirtyUI();
+  }
+
+  function toggleAbsent(index, checkboxElem) {
+    const scoreInput = document.getElementById(`scoreInput_${index}`);
+    if (checkboxElem.checked) {
+      currentStudents[index].newVal = "ขส";
+      if (scoreInput) {
+        scoreInput.value = "";
+        scoreInput.disabled = true;
+      }
+    } else {
+      currentStudents[index].newVal = "";
+      if (scoreInput) {
+        scoreInput.disabled = false;
+        scoreInput.focus();
+      }
+    }
+    updateDirtyUI();
+  }
+
+  function updateScoreObj(index, val) {
+    currentStudents[index].newVal = val;
+    const chk = document.getElementById(`absent_${index}`);
+    if (chk && chk.checked) {
+      chk.checked = false;
+    }
+    updateDirtyUI();
+  }
+
+  function saveData() {
+    const group = lastLoadedState.group || document.getElementById('selGroup').value;
+    const type = lastLoadedState.type || document.getElementById('selType').value;
+    const week = lastLoadedState.week || document.getElementById('selWeek').value;
+
+    const changedPayload = getChangedPayload();
+    if (changedPayload.length === 0) {
+      showToast("ไม่มีข้อมูลที่เปลี่ยนแปลง", 'info');
+      return;
+    }
+
+    const btnSave = document.getElementById('btnSaveData');
+    const btnSticky = document.getElementById('btnStickySave');
+    if (btnSave) btnSave.disabled = true;
+    if (btnSticky) btnSticky.disabled = true;
+    document.getElementById('loading').style.display = 'block';
+    document.getElementById('studentListArea').style.display = 'none';
+
+    if (isLocalPreview) {
+      setTimeout(() => {
+        if (btnSave) btnSave.disabled = false;
+        if (btnSticky) btnSticky.disabled = false;
+        document.getElementById('loading').style.display = 'none';
+        document.getElementById('studentListArea').style.display = 'block';
+        currentStudents.forEach(st => {
+          if (st.hasOwnProperty('newVal')) {
+            st.currentVal = st.newVal;
+            delete st.newVal;
+          }
+        });
+        updateDirtyUI();
+        showToast(`บันทึกข้อมูลเรียบร้อยแล้ว! (อัปเดต ${changedPayload.length} รายการ - โหมด Mock)`, 'success');
+      }, 300);
+      return;
+    }
+
+    callBackend(
+      'saveAdminData',
+      { token: adminToken, group: group, type: type, week: week, scores: changedPayload },
+      [adminToken, group, type, week, changedPayload],
+      res => {
+        if (btnSave) btnSave.disabled = false;
+        if (btnSticky) btnSticky.disabled = false;
+        document.getElementById('loading').style.display = 'none';
+        if (handleAuthError(res)) return;
+        if (!res || res.error) {
+          document.getElementById('studentListArea').style.display = 'block';
+          showToast("เกิดข้อผิดพลาดในการบันทึก: " + ((res && res.error) || "ไม่ทราบสาเหตุ"), 'danger');
+          return;
+        }
+        const count = (typeof res.updatedCount === 'number') ? res.updatedCount : changedPayload.length;
+        showToast(`บันทึกข้อมูลเรียบร้อยแล้ว! (อัปเดต ${count} รายการ)`, 'success');
+        loadData(true);
+      },
+      err => {
+        if (btnSave) btnSave.disabled = false;
+        if (btnSticky) btnSticky.disabled = false;
+        document.getElementById('loading').style.display = 'none';
+        document.getElementById('studentListArea').style.display = 'block';
+        showToast("เกิดข้อผิดพลาดในการบันทึก: " + (err.message || err), 'danger');
+      }
+    );
+  }
+
+  function filterTable() {
+    const input = document.getElementById("searchInput");
+    const filter = input.value.toUpperCase();
+    const tbody = document.getElementById("studentTableBody");
+    const tr = tbody.getElementsByTagName("tr");
+
+    for (let i = 0; i < tr.length; i++) {
+      const tdId = tr[i].getElementsByTagName("td")[0];
+      const tdName = tr[i].getElementsByTagName("td")[1];
+      
+      if (tdId || tdName) {
+        const txtId = tdId ? (tdId.textContent || tdId.innerText) : "";
+        const txtName = tdName ? (tdName.textContent || tdName.innerText) : "";
+        
+        if (txtId.toUpperCase().indexOf(filter) > -1 || txtName.toUpperCase().indexOf(filter) > -1) {
+          tr[i].style.display = "";
+        } else {
+          tr[i].style.display = "none";
+        }
+      }
+    }
+  }
+
+  // ================= ระบบนำเข้ารายชื่อและสร้างกลุ่มเรียนใหม่ =================
+  let parsedStudents = [];
+
+  function openImportModal() {
+    parsedStudents = [];
+    document.getElementById('newGroupName').value = '';
+    document.getElementById('importFileInput').value = '';
+    document.getElementById('importTextInput').value = '';
+    document.getElementById('importPreviewArea').style.display = 'none';
+    document.getElementById('btnConfirmImport').disabled = true;
+    document.getElementById('importLoading').style.display = 'none';
+    const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('importModal'));
+    modal.show();
+  }
+
+  function processRawRows(rows) {
+    if (!rows || rows.length === 0) {
+      showToast("ไม่พบข้อมูลในไฟล์", 'warning');
+      return;
+    }
+
+    parsedStudents = [];
+    let startIdx = 0;
+
+    const firstRowStr = rows[0].join(" ").toLowerCase();
+    if (firstRowStr.includes("student") || firstRowStr.includes("รหัส") || firstRowStr.includes("no") || firstRowStr.includes("name")) {
+      startIdx = 1;
+    }
+
+    for (let i = startIdx; i < rows.length; i++) {
+      const row = rows[i];
+      if (!row || row.length === 0) continue;
+      
+      const id = String(row[0] || "").trim();
+      const name = String(row[1] || "").trim();
+      const nameEn = String(row[2] || "").trim();
+
+      if (id !== "" && name !== "") {
+        parsedStudents.push({ id: id, name: name, nameEn: nameEn });
+      }
+    }
+
+    updateImportPreview();
+  }
+
+  function handleFileSelect(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    const fileName = file.name.toLowerCase();
+    const groupInput = document.getElementById('newGroupName');
+    if (!groupInput.value.trim()) {
+      groupInput.value = file.name.replace(/\.[^/.]+$/, "");
+    }
+
+    if (fileName.endsWith('.csv')) {
+      const reader = new FileReader();
+      reader.onload = function(e) { parseCSVText(e.target.result); };
+      reader.readAsText(file, "UTF-8");
+    } else if (fileName.endsWith('.xlsx') || fileName.endsWith('.xls')) {
+      if (typeof XLSX === 'undefined') {
+        showToast("กำลังโหลดตัวอ่าน Excel กรุณาลองใหม่อีกครั้งใน 2-3 วินาที", 'warning');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const data = new Uint8Array(e.target.result);
+        const workbook = XLSX.read(data, { type: 'array' });
+        const firstSheetName = workbook.SheetNames[0];
+        const worksheet = workbook.Sheets[firstSheetName];
+        const jsonRows = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+        processRawRows(jsonRows);
+      };
+      reader.readAsArrayBuffer(file);
+    } else {
+      showToast("รองรับเฉพาะไฟล์ .xlsx, .xls หรือ .csv เท่านั้น", 'warning');
+    }
+  }
+
+  function handleTextPaste() {
+    parseCSVText(document.getElementById('importTextInput').value);
+  }
+
+  function parseCSVText(text) {
+    if (!text || !text.trim()) {
+      parsedStudents = [];
+      updateImportPreview();
+      return;
+    }
+    const lines = text.split(/\r\n|\n|\r/);
+    const rows = [];
+    lines.forEach(line => {
+      const trimmed = line.trim();
+      if (!trimmed) return;
+      const cols = trimmed.includes('\t') ? trimmed.split('\t') : trimmed.split(',');
+      rows.push(cols.map(c => c.trim().replace(/^["']|["']$/g, '')));
+    });
+    processRawRows(rows);
+  }
+
+  function updateImportPreview() {
+    const previewArea = document.getElementById('importPreviewArea');
+    const previewCount = document.getElementById('previewCountText');
+    const previewTable = document.getElementById('previewTableBody');
+    const btnConfirm = document.getElementById('btnConfirmImport');
+
+    if (parsedStudents.length > 0) {
+      previewCount.innerText = `✅ ตรวจพบข้อมูลนักศึกษา ${parsedStudents.length} คน`;
+      const previewRows = parsedStudents.slice(0, 5).map(st => `
+        <tr>
+          <td class="font-monospace">${escapeHtml(st.id)}</td>
+          <td>${escapeHtml(st.name)}</td>
+          <td class="text-muted">${escapeHtml(st.nameEn || "-")}</td>
+        </tr>
+      `);
+      previewTable.innerHTML = previewRows.join('');
+      previewArea.style.display = 'block';
+      btnConfirm.disabled = false;
+    } else {
+      previewArea.style.display = 'none';
+      btnConfirm.disabled = true;
+    }
+  }
+
+  function submitImport() {
+    const groupName = document.getElementById('newGroupName').value.trim();
+    if (!groupName) {
+      showToast("กรุณาระบุชื่อกลุ่มเรียน", 'warning');
+      document.getElementById('newGroupName').focus();
+      return;
+    }
+    if (groupName.toLowerCase() === 'library') {
+      showToast('ไม่สามารถใช้ชื่อ "Library" เป็นชื่อกลุ่มเรียนได้', 'warning');
+      document.getElementById('newGroupName').focus();
+      return;
+    }
+    if (parsedStudents.length === 0) {
+      showToast("ไม่พบข้อมูลนักศึกษา", 'warning');
+      return;
+    }
+
+    document.getElementById('importLoading').style.display = 'block';
+    document.getElementById('btnConfirmImport').disabled = true;
+
+    if (isLocalPreview) {
+      setTimeout(() => {
+        document.getElementById('importLoading').style.display = 'none';
+        const modalEl = document.getElementById('importModal');
+        const modal = bootstrap.Modal.getInstance(modalEl);
+        if (modal) modal.hide();
+
+        const updated = allGroupSheets.concat([groupName]);
+        populateGroupDropdowns(updated, groupName);
+
+        showToast(`🎉 สร้างกลุ่มเรียน "${groupName}" และนำเข้านักศึกษา ${parsedStudents.length} คนสำเร็จ! (Mock)`, 'success');
+        loadData(true);
+      }, 400);
+      return;
+    }
+
+    callBackend(
+      'importNewGroupSheet',
+      { token: adminToken, groupName: groupName, students: parsedStudents },
+      [adminToken, groupName, parsedStudents],
+      res => {
+        document.getElementById('importLoading').style.display = 'none';
+        document.getElementById('btnConfirmImport').disabled = false;
+        
+        if (handleAuthError(res)) {
+          const modalEl = document.getElementById('importModal');
+          const modal = bootstrap.Modal.getInstance(modalEl);
+          if (modal) modal.hide();
+          return;
+        }
+
+        if (!res || res.error) {
+          showToast("เกิดข้อผิดพลาด: " + ((res && res.error) || "ไม่ทราบสาเหตุ"), 'danger');
+          return;
+        }
+
+        const modalEl = document.getElementById('importModal');
+        const modal = bootstrap.Modal.getInstance(modalEl);
+        if (modal) modal.hide();
+
+        showToast(`🎉 สร้างกลุ่มเรียน "${res.groupName}" และนำเข้านักศึกษา ${res.count} คนสำเร็จ!`, 'success');
+        
+        loadGroupList(res.groupName, function() {
+          loadData(true);
+          loadLibraryDocs();
+        });
+      },
+      err => {
+        document.getElementById('importLoading').style.display = 'none';
+        document.getElementById('btnConfirmImport').disabled = false;
+        showToast("เกิดข้อผิดพลาดในการนำเข้า: " + (err.message || err), 'danger');
+      }
+    );
+  }
+
+  // ================= ระบบจัดการคลังเอกสาร (Library) =================
+  let mockLibDocs = [
+    { row: 2, group: "กลุ่ม 1 (CPE-64-1)", week: "สัปดาห์ที่ 0", name: "ประมวลการสอน (Course Syllabus) และเกณฑ์การวัดผล.pdf", link: "https://drive.google.com/file/d/mock-syllabus-123/view" },
+    { row: 3, group: "กลุ่ม 1 (CPE-64-1)", week: "สัปดาห์ที่ 1", name: "เอกสารประกอบการสอนบทที่ 1: Introduction.pdf", link: "https://drive.google.com/file/d/mock-lec1-456/view" },
+    { row: 4, group: "กลุ่ม 1 (CPE-64-1)", week: "สัปดาห์ที่ 2", name: "โจทย์แบบฝึกหัด Lab 2.pdf", link: "https://example.com/lab2.pdf" },
+    { row: 5, group: "กลุ่ม 2 (CPE-64-2)", week: "สัปดาห์ที่ 0", name: "Course Syllabus (CPE-64-2).pdf", link: "https://drive.google.com/file/d/mock-syllabus-123/view" }
+  ];
+
+  function toggleLibMode() {
+    const isUpload = document.getElementById('typeUpload').checked;
+    document.getElementById('libUploadArea').style.display = isUpload ? 'block' : 'none';
+    document.getElementById('libLinkArea').style.display = isUpload ? 'none' : 'block';
+  }
+
+  function loadLibraryDocs() {
+    const selLib = document.getElementById('selLibGroup');
+    if (!selLib) return;
+    const group = selLib.value;
+
+    const tbody = document.getElementById('libTableBody');
+    const emptyAlert = document.getElementById('libEmptyAlert');
+    const loadingElem = document.getElementById('libTableLoading');
+
+    tbody.innerHTML = '';
+    emptyAlert.style.display = 'none';
+
+    if (!group) {
+      emptyAlert.style.display = 'block';
+      return;
+    }
+
+    loadingElem.style.display = 'block';
+
+    if (isLocalPreview) {
+      setTimeout(() => {
+        loadingElem.style.display = 'none';
+        const filtered = mockLibDocs.filter(d => !group || d.group === group);
+        renderLibTable(filtered);
+      }, 250);
+      return;
+    }
+
+    callBackend(
+      'getLibraryDocuments',
+      { token: adminToken, group: group },
+      [adminToken, group],
+      res => {
+        loadingElem.style.display = 'none';
+        if (handleAuthError(res)) return;
+        if (!res || res.error) {
+          showToast("เกิดข้อผิดพลาดในการโหลดเอกสาร: " + ((res && res.error) || "ไม่ทราบสาเหตุ"), 'danger');
+          return;
+        }
+        renderLibTable(res.documents || []);
+      },
+      err => {
+        loadingElem.style.display = 'none';
+        showToast("เกิดข้อผิดพลาดในการโหลดเอกสาร: " + (err.message || err), 'danger');
+      }
+    );
+  }
+
+  function renderLibTable(docs) {
+    const tbody = document.getElementById('libTableBody');
+    const emptyAlert = document.getElementById('libEmptyAlert');
+    currentLibDocs = docs || [];
+
+    if (currentLibDocs.length === 0) {
+      tbody.innerHTML = '';
+      emptyAlert.style.display = 'block';
+      return;
+    }
+
+    emptyAlert.style.display = 'none';
+    const rowsHtml = currentLibDocs.map((doc, idx) => {
+      const isWeek0 = (doc.week === "สัปดาห์ที่ 0" || doc.week === "Week 0");
+      const badgeStyle = isWeek0 ? 'bg-primary text-white shadow-sm' : 'bg-light text-dark border';
+      const safeWeek = escapeHtml(doc.week);
+      const safeName = escapeHtml(doc.name);
+      const safeLink = escapeHtml(sanitizeUrl(doc.link));
+
+      return `
+        <tr>
+          <td><span class="badge ${badgeStyle}">${safeWeek}</span></td>
+          <td class="fw-medium">${safeName}</td>
+          <td class="text-center">
+            <a href="${safeLink}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary py-1 px-2" style="font-size:0.8rem;">
+              เปิดดู ↗
+            </a>
+          </td>
+          <td class="text-center">
+            <button type="button" class="btn btn-sm btn-outline-danger py-1 px-2" style="font-size:0.8rem;" onclick="openDeleteDocModal(${idx})">
+              🗑️ ลบ
+            </button>
+          </td>
+        </tr>
+      `;
+    });
+
+    tbody.innerHTML = rowsHtml.join('');
+  }
+
+  function saveLibraryDoc() {
+    const targetGroups = getSelectedLibTargetGroups();
+    const week = document.getElementById('selLibWeek').value;
+    const name = document.getElementById('libDocName').value.trim();
+    const isUpload = document.getElementById('typeUpload').checked;
+
+    if (targetGroups.length === 0) {
+      showToast("กรุณาเลือกกลุ่มเรียนอย่างน้อย 1 กลุ่ม", 'warning');
+      return;
+    }
+    if (!name) {
+      showToast("กรุณาระบุชื่อเอกสาร", 'warning');
+      document.getElementById('libDocName').focus();
+      return;
+    }
+
+    const btnSave = document.getElementById('btnSaveLibDoc');
+    const loadingElem = document.getElementById('libLoading');
+    const loadingText = document.getElementById('libLoadingText');
+
+    if (isUpload) {
+      const fileInput = document.getElementById('libFileInput');
+      const file = fileInput.files[0];
+      if (!file) {
+        showToast("กรุณาเลือกไฟล์ PDF หรือเอกสารที่ต้องการอัปโหลด", 'warning');
+        return;
+      }
+
+      if (file.size > 20 * 1024 * 1024) {
+        showToast("ไฟล์มีขนาดเกิน 20MB แนะนำให้อัปโหลดลง Google Drive โดยตรงแล้ววางลิงก์ URL แทน", 'warning');
+        return;
+      }
+
+      btnSave.disabled = true;
+      loadingText.innerText = targetGroups.length > 1
+        ? `กำลังอัปโหลดไฟล์ขึ้น Google Drive และแชร์ให้ ${targetGroups.length} กลุ่มเรียน กรุณารอสักครู่...`
+        : "กำลังอัปโหลดไฟล์ขึ้น Google Drive และบันทึกข้อมูล กรุณารอสักครู่...";
+      loadingElem.style.display = 'block';
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const base64Data = e.target.result.split(',')[1];
+        const payload = {
+          groups: targetGroups,
+          week: week,
+          name: name,
+          fileName: file.name,
+          mimeType: file.type || 'application/pdf',
+          fileBase64: base64Data
+        };
+        executeSaveDoc(payload);
+      };
+      reader.onerror = function() {
+        btnSave.disabled = false;
+        loadingElem.style.display = 'none';
+        showToast("เกิดข้อผิดพลาดในการอ่านไฟล์", 'danger');
+      };
+      reader.readAsDataURL(file);
+    } else {
+      const link = document.getElementById('libDocLink').value.trim();
+      if (!link) {
+        showToast("กรุณากรอกลิงก์ URL ของเอกสาร", 'warning');
+        document.getElementById('libDocLink').focus();
+        return;
+      }
+      if (!/^https?:\/\/.+/i.test(link)) {
+        showToast("ลิงก์เอกสารต้องขึ้นต้นด้วย http:// หรือ https:// เท่านั้น", 'warning');
+        document.getElementById('libDocLink').focus();
+        return;
+      }
+
+      btnSave.disabled = true;
+      loadingText.innerText = "กำลังบันทึกลิงก์เอกสาร กรุณารอสักครู่...";
+      loadingElem.style.display = 'block';
+
+      const payload = {
+        groups: targetGroups,
+        week: week,
+        name: name,
+        link: link
+      };
+      executeSaveDoc(payload);
+    }
+  }
+
+  function executeSaveDoc(payload) {
+    const btnSave = document.getElementById('btnSaveLibDoc');
+    const loadingElem = document.getElementById('libLoading');
+
+    if (isLocalPreview) {
+      setTimeout(() => {
+        btnSave.disabled = false;
+        loadingElem.style.display = 'none';
+
+        const finalLink = payload.link || ("https://drive.google.com/file/d/mock-" + Date.now() + "/view");
+        (payload.groups || []).forEach(g => {
+          mockLibDocs.push({
+            row: mockLibDocs.length + 2,
+            group: g,
+            week: payload.week,
+            name: payload.name,
+            link: finalLink
+          });
+        });
+
+        document.getElementById('libDocName').value = '';
+        document.getElementById('libFileInput').value = '';
+        document.getElementById('libDocLink').value = '';
+
+        showToast(`🎉 บันทึกเอกสาร "${payload.name}" ให้ ${payload.groups.length} กลุ่มเรียนเรียบร้อย! (Mock)`, 'success');
+        loadLibraryDocs();
+      }, 450);
+      return;
+    }
+
+    callBackend(
+      'addLibraryDocument',
+      { token: adminToken, data: payload },
+      [adminToken, payload],
+      res => {
+        btnSave.disabled = false;
+        loadingElem.style.display = 'none';
+        if (handleAuthError(res)) return;
+        if (!res || res.error) {
+          showToast("เกิดข้อผิดพลาด: " + ((res && res.error) || "ไม่ทราบสาเหตุ"), 'danger');
+          return;
+        }
+
+        document.getElementById('libDocName').value = '';
+        document.getElementById('libFileInput').value = '';
+        document.getElementById('libDocLink').value = '';
+
+        const grpCount = (res.addedGroups && res.addedGroups.length) ? res.addedGroups.length : payload.groups.length;
+        showToast(`🎉 บันทึกเอกสาร "${payload.name}" ให้ ${grpCount} กลุ่มเรียนเรียบร้อยแล้ว!`, 'success');
+        loadLibraryDocs();
+      },
+      err => {
+        btnSave.disabled = false;
+        loadingElem.style.display = 'none';
+        showToast("เกิดข้อผิดพลาดในการบันทึกเอกสาร: " + (err.message || err), 'danger');
+      }
+    );
+  }
+
+  function openDeleteDocModal(idx) {
+    const doc = currentLibDocs[idx];
+    if (!doc) return;
+    pendingDeleteDocIdx = idx;
+
+    document.getElementById('delDocWeek').textContent = doc.week;
+    document.getElementById('delDocName').textContent = doc.name;
+
+    const isDriveLink = /drive\.google\.com/i.test(doc.link || "");
+    const driveWrap = document.getElementById('delDriveOptionWrap');
+    const chkDrive = document.getElementById('chkDeleteFromDrive');
+    if (driveWrap) driveWrap.style.display = isDriveLink ? 'block' : 'none';
+    if (chkDrive) chkDrive.checked = isDriveLink;
+
+    const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('deleteDocModal'));
+    modal.show();
+  }
+
+  function confirmDeleteDoc() {
+    const doc = currentLibDocs[pendingDeleteDocIdx];
+    if (!doc) return;
+
+    const isDriveLink = /drive\.google\.com/i.test(doc.link || "");
+    const chkDrive = document.getElementById('chkDeleteFromDrive');
+    const deleteFromDrive = isDriveLink && chkDrive && chkDrive.checked;
+
+    const modalEl = document.getElementById('deleteDocModal');
+    const modal = bootstrap.Modal.getInstance(modalEl);
+    if (modal) modal.hide();
+
+    if (isLocalPreview) {
+      mockLibDocs = mockLibDocs.filter(d => !(d.row === doc.row && d.name === doc.name && d.group === doc.group));
+      const stillUsed = mockLibDocs.some(d => d.link === doc.link);
+      if (deleteFromDrive && stillUsed) {
+        showToast("ลบรายการแล้ว (เก็บไฟล์ใน Drive ไว้เนื่องจากกลุ่มอื่นยังใช้อยู่ - Mock)", 'info');
+      } else if (deleteFromDrive) {
+        showToast("ลบรายการและย้ายไฟล์ใน Drive ลงถังขยะแล้ว! (Mock)", 'success');
+      } else {
+        showToast("ลบเอกสารออกจากรายการเรียบร้อยแล้ว! (Mock)", 'success');
+      }
+      loadLibraryDocs();
+      return;
+    }
+
+    const loadingElem = document.getElementById('libTableLoading');
+    if (loadingElem) loadingElem.style.display = 'block';
+
+    callBackend(
+      'deleteLibraryDocument',
+      { token: adminToken, row: doc.row, expectedName: doc.name, expectedLink: doc.link, deleteFromDrive: deleteFromDrive },
+      [adminToken, doc.row, doc.name, doc.link, deleteFromDrive],
+      res => {
+        if (loadingElem) loadingElem.style.display = 'none';
+        if (handleAuthError(res)) return;
+        if (!res || res.error) {
+          showToast("เกิดข้อผิดพลาดในการลบ: " + ((res && res.error) || "ไม่ทราบสาเหตุ"), 'danger');
+          return;
+        }
+        if (res.driveDeleted) {
+          showToast("ลบเอกสารและย้ายไฟล์ใน Google Drive ลงถังขยะเรียบร้อยแล้ว!", 'success');
+        } else if (res.driveNote) {
+          showToast("ลบรายการในชีตแล้ว (" + res.driveNote + ")", 'info');
+        } else {
+          showToast("ลบเอกสารเรียบร้อยแล้ว!", 'success');
+        }
+        loadLibraryDocs();
+      },
+      err => {
+        if (loadingElem) loadingElem.style.display = 'none';
+        showToast("เกิดข้อผิดพลาดในการลบเอกสาร: " + (err.message || err), 'danger');
+      }
+    );
+  }
+</script>
+</body>
+</html>

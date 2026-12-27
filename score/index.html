@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ระบบตรวจสอบคะแนน - Student</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <script src="./config.js"></script>
+  <style>
+    body { background-color: #f2f7f5; font-family: 'Segoe UI', Tahoma, sans-serif; }
+    .header-logo { text-align: center; padding: 24px 0 8px 0; }
+    .header-logo img { 
+      max-width: 100%;
+      width: 250px;
+      height: auto;
+    }
+    .card-custom { border-radius: 20px; box-shadow: 0 8px 20px rgba(0,0,0,0.05); border: none; overflow: hidden; background-color: white; }
+    .bg-pastel-pink { background-color: #FFDAC1; color: #444; padding: 18px 20px; text-align: center; }
+    .score-box { background-color: #E2F0CB; border-radius: 12px; padding: 12px 6px; text-align: center; margin-bottom: 10px; }
+    .score-title { font-size: 0.85rem; color: #555; font-weight: bold; margin-bottom: 5px; }
+    .score-val { font-size: 1.5rem; color: #333; font-weight: 800; }
+    
+    /* ประวัติการเช็คชื่อเข้าเรียนและการบ้าน */
+    .att-item { display: inline-flex; flex-direction: column; align-items: center; min-width: 24px; padding: 0 2px; }
+    .att-num { font-size: 0.78rem; font-weight: 700; color: #495057; line-height: 1.2; margin-bottom: 4px; }
+    .att-dot { 
+      width: 18px; 
+      height: 18px; 
+      border-radius: 50%; 
+      display: inline-block; 
+      box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+      border: 2px solid #ffffff;
+      cursor: pointer;
+      transition: transform 0.15s ease-in-out;
+    }
+    .att-dot:hover { transform: scale(1.25); }
+    .att-dot-1 { background-color: #28a745; }
+    .att-dot-05 { background-color: #ffc107; }
+    .att-dot-0 { background-color: #dc3545; }
+    .att-dot-ms { background-color: #343a40; border: 2px solid #dc3545; }
+
+    /* Legend อธิบายจุดสีสำหรับมือถือและเดสก์ท็อป */
+    .dot-legend {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 8px 12px;
+      font-size: 0.72rem;
+      color: #495057;
+      margin-top: 2px;
+      margin-bottom: 6px;
+    }
+    .dot-legend-item { display: inline-flex; align-items: center; gap: 4px; }
+    .dot-legend-swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+      border: 1px solid rgba(255,255,255,0.9);
+      box-shadow: 0 1px 2px rgba(0,0,0,0.15);
+    }
+
+    .btn-search { background-color: #B5EAD7; border: none; color: #333; font-weight: bold; border-radius: 10px; }
+    .btn-search:hover { background-color: #9cdac4; }
+    .doc-btn { background-color: #C7CEEA; border: none; color: #333; font-weight: bold; border-radius: 12px; transition: 0.2s; }
+    .doc-btn:hover { background-color: #b5bddc; }
+  </style>
+</head>
+<body>
+
+<div class="container mt-3 mb-5">
+  <div class="row justify-content-center">
+    <div class="col-md-6 col-lg-5">
+      <div class="mb-1">
+        <a href="/teaching.html" class="text-decoration-none small fw-semibold text-secondary">&larr; กลับหน้า Teaching</a>
+      </div>
+      
+      <div class="header-logo">
+        <img src="./logo.png" alt="คณิตศาสตร์ ราชมงคลขอนแก่น" width="600" height="358" />
+      </div>
+
+      <div class="card card-custom mt-2">
+        <div class="bg-pastel-pink">
+          <h5 class="mb-0 fw-bold">ตรวจสอบคะแนนและเอกสาร</h5>
+        </div>
+        <div class="card-body p-4">
+          <div id="localPreviewNotice" class="alert alert-warning py-2 px-3 small text-center mb-3" style="display:none; border-radius:10px;">
+            💻 โหมดทดสอบบนเครื่อง (Mock Data): กรอกรหัสใดก็ได้เพื่อดูตัวอย่างหน้าตาคะแนน
+          </div>
+
+          <label for="studentId" class="form-label text-secondary fw-bold">รหัสนักศึกษา</label>
+          <div class="input-group mb-3">
+            <input type="text" id="studentId" class="form-control form-control-lg" placeholder="กรอกรหัสของคุณ" autocomplete="off" oninput="onStudentInputChange()">
+            <button type="button" id="btnClearId" class="btn btn-outline-secondary" style="display:none;" onclick="clearStudentId()" title="ล้างรหัส">✕</button>
+          </div>
+          <button class="btn btn-search w-100 btn-lg" id="btnSearch" onclick="search()">ค้นหาข้อมูล</button>
+
+          <!-- แถบแจ้งเตือน Inline แทน alert() -->
+          <div id="searchAlert" class="alert alert-danger py-2 px-3 small text-center mt-3 mb-0" style="display:none; border-radius:10px;" role="alert"></div>
+          
+          <div id="loading" class="text-center mt-3" style="display:none;">
+            <div class="spinner-border text-success spinner-border-sm" role="status"></div> กำลังค้นหา...
+          </div>
+
+          <div id="resultArea" style="display:none;" class="mt-4">
+            <hr>
+            <h5 class="fw-bold text-success mb-1" id="sName"></h5>
+            <p class="text-muted mb-3">กลุ่มเรียน: <span id="sGroup" class="fw-bold"></span></p>
+
+            <div class="row g-2">
+              <div class="col-12">
+                <div class="score-box" style="background-color: #E2F0CB;">
+                  <div class="score-title">เข้าเรียน (10)</div>
+                  <div id="sAttWarning" class="alert alert-danger py-1 px-2 small mt-1 mb-2 fw-bold text-center" style="display:none; border-radius: 8px;"></div>
+                  <div id="sAttHistory" class="d-flex justify-content-center align-items-center flex-wrap gap-2 my-2 py-1"></div>
+                  <div id="sAttLegend" class="dot-legend" style="display:none;">
+                    <span class="dot-legend-item"><span class="dot-legend-swatch att-dot-1"></span>มา (1)</span>
+                    <span class="dot-legend-item"><span class="dot-legend-swatch att-dot-05"></span>สาย (0.5)</span>
+                    <span class="dot-legend-item"><span class="dot-legend-swatch att-dot-0"></span>ขาด (0)</span>
+                    <span class="dot-legend-item"><span class="dot-legend-swatch att-dot-ms"></span>มส</span>
+                  </div>
+                  <div class="score-val" id="sAtt"></div>
+                </div>
+              </div>
+              <div class="col-12">
+                <div class="score-box" style="background-color: #C7CEEA;">
+                  <div class="score-title">การบ้าน (20)</div>
+                  <div id="sHwHistory" class="d-flex justify-content-center align-items-center flex-wrap gap-2 my-2 py-1"></div>
+                  <div id="sHwLegend" class="dot-legend" style="display:none;">
+                    <span class="dot-legend-item"><span class="dot-legend-swatch att-dot-1"></span>ส่งครบ (1)</span>
+                    <span class="dot-legend-item"><span class="dot-legend-swatch att-dot-05"></span>ส่งช้า/ไม่ครบ (0.5)</span>
+                    <span class="dot-legend-item"><span class="dot-legend-swatch att-dot-0"></span>ไม่ส่ง (0)</span>
+                  </div>
+                  <div class="score-val" id="sHw"></div>
+                </div>
+              </div>
+              <div class="col-4">
+                <div class="score-box h-100 d-flex flex-column justify-content-between mb-0" style="background-color: #FFDAC1;">
+                  <div class="score-title">กลางภาค (40)</div>
+                  <div class="score-val" id="sMid"></div>
+                </div>
+              </div>
+              <div class="col-4">
+                <div class="score-box h-100 d-flex flex-column justify-content-between mb-0" style="background-color: #FFDAC1;">
+                  <div class="score-title">ปลายภาค (40)</div>
+                  <div class="score-val" id="sFin"></div>
+                </div>
+              </div>
+              <div class="col-4">
+                <div class="score-box h-100 d-flex flex-column justify-content-between mb-0" style="background-color: #FFB7B2;">
+                  <div class="score-title">จิตพิสัย (5)</div>
+                  <div class="score-val" id="sAttitude"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="mt-3 p-3 text-center" style="background-color: #f8f9fa; border-radius: 12px; border: 2px dashed #ccc;">
+              <div class="text-secondary fw-bold">คะแนนรวมทั้งหมด (115)</div>
+              <div class="fs-1 fw-bold text-danger" id="sTotal"></div>
+            </div>
+
+            <div class="mt-4 p-3" style="background-color: #fcfcfc; border-radius: 12px; border: 1px solid #eee;">
+              <h6 class="fw-bold text-secondary mb-3">📚 เอกสารประกอบการเรียน</h6>
+              <div id="docArea" class="d-flex flex-column gap-2"></div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // รองรับ 3 โหมด: 1) รันบน GAS โดยตรง, 2) โฮสต์บน GitHub Pages (ตั้งค่า window.GAS_API_URL), 3) Local Mock Preview
+  const hasGasRuntime = typeof google !== 'undefined' && google.script && google.script.run;
+  const forceMock = (typeof window !== 'undefined' && window.location && window.location.search.includes('mock=1'));
+  const apiUrl = (!forceMock && typeof window !== 'undefined' && typeof window.GAS_API_URL === 'string' && window.GAS_API_URL.trim())
+    ? window.GAS_API_URL.trim()
+    : "";
+  const isLocalPreview = forceMock || (!hasGasRuntime && !apiUrl);
+
+  function escapeHtml(str) {
+    return String(str === null || str === undefined ? "" : str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function sanitizeUrl(url) {
+    const trimmed = String(url || "").trim();
+    if (/^https?:\/\//i.test(trimmed) || trimmed === "#") {
+      return trimmed;
+    }
+    return "#";
+  }
+
+  function showSearchError(msg) {
+    const el = document.getElementById('searchAlert');
+    if (!el) return;
+    el.textContent = msg;
+    el.style.display = 'block';
+  }
+
+  function hideSearchError() {
+    const el = document.getElementById('searchAlert');
+    if (el) el.style.display = 'none';
+  }
+
+  function onStudentInputChange() {
+    hideSearchError();
+    const input = document.getElementById('studentId');
+    const clearBtn = document.getElementById('btnClearId');
+    if (input && clearBtn) {
+      clearBtn.style.display = input.value.length > 0 ? 'inline-block' : 'none';
+    }
+  }
+
+  function clearStudentId() {
+    const input = document.getElementById('studentId');
+    if (input) {
+      input.value = '';
+      input.focus();
+    }
+    onStudentInputChange();
+  }
+
+  function renderOptionalScore(elem, val) {
+    if (!elem) return;
+    if (val === "ขาดสอบ") {
+      elem.innerHTML = `<span class="badge bg-danger" style="font-size: 0.9rem; font-weight: bold;">ขาดสอบ</span>`;
+    } else if (val === null || val === undefined || val === "") {
+      elem.innerHTML = `<span class="text-muted fw-normal" title="ยังไม่ประกาศคะแนน">-</span>`;
+    } else {
+      elem.textContent = val;
+    }
+  }
+
+  if (isLocalPreview) {
+    const notice = document.getElementById('localPreviewNotice');
+    if (notice) notice.style.display = 'block';
+  }
+
+  // รองรับการกด Enter เพื่อค้นหาทันที
+  const studentInput = document.getElementById('studentId');
+  if (studentInput) {
+    studentInput.addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        search();
+      }
+    });
+  }
+
+  function renderStudentData(res) {
+    const btnSearch = document.getElementById('btnSearch');
+    if (btnSearch) btnSearch.disabled = false;
+    document.getElementById('loading').style.display = 'none';
+    
+    if (!res || res.error) {
+      showSearchError((res && res.error) ? res.error : "ไม่สามารถดึงข้อมูลได้ กรุณาลองใหม่อีกครั้ง");
+      return;
+    }
+    
+    hideSearchError();
+    const d = res.data;
+    document.getElementById('sName').innerText = d.id + " " + d.name;
+    document.getElementById('sGroup').innerText = d.group;
+    document.getElementById('sAtt').innerText = d.scoreAtt;
+    document.getElementById('sHw').innerText = d.scoreHw;
+
+    // แยกช่องว่าง (ยังไม่ประกาศ -> "-") ออกจากเลข 0 จริง และกรณีขาดสอบ
+    renderOptionalScore(document.getElementById('sAttitude'), d.scoreAttitude);
+    renderOptionalScore(document.getElementById('sMid'), d.scoreMid);
+    renderOptionalScore(document.getElementById('sFin'), d.scoreFin);
+    document.getElementById('sTotal').innerText = d.scoreTotal;
+
+    // ข้อความแจ้งเตือนสถานะการเข้าเรียน / โควตาการขาดเรียน
+    const attWarningElem = document.getElementById('sAttWarning');
+    const totalAbsent = Math.round(Number(d.totalAbsent || 0) * 10) / 10;
+    const isDisqualified = Boolean(d.isDisqualified || totalAbsent > 4 || d.hasMs);
+    const remainingAbsent = Math.round(Math.max(0, 4 - totalAbsent) * 10) / 10;
+
+    if (isDisqualified) {
+      attWarningElem.className = "alert alert-danger py-1 px-3 small mt-1 mb-2 fw-bold text-center border-danger shadow-sm";
+      if (d.hasMs && totalAbsent <= 4) {
+        attWarningElem.textContent = `🚫 หมดสิทธิ์สอบ (อาจารย์บันทึกสถานะหมดสิทธิ์สอบ)`;
+      } else {
+        attWarningElem.textContent = `🚫 หมดสิทธิ์สอบ (ขาดเรียนสะสม ${totalAbsent} ครั้ง เกินเกณฑ์ 4 ครั้ง)`;
+      }
+      attWarningElem.style.display = 'block';
+    } else if (totalAbsent >= 2.5) {
+      attWarningElem.className = "alert alert-warning py-1 px-3 small mt-1 mb-2 fw-bold text-center border-warning shadow-sm";
+      if (remainingAbsent === 0) {
+        attWarningElem.textContent = `⚠️ ระวัง! ขาดเรียนสะสม 4 ครั้ง (ครบโควตาสูงสุดแล้ว หากขาดอีกจะหมดสิทธิ์สอบทันที)`;
+      } else {
+        attWarningElem.textContent = `⚠️ ระวัง! ขาดเรียนสะสม ${totalAbsent}/4 ครั้ง (ขาดได้อีกเพียง ${remainingAbsent} ครั้ง)`;
+      }
+      attWarningElem.style.display = 'block';
+    } else if (totalAbsent > 0) {
+      attWarningElem.className = "alert alert-info py-1 px-3 small mt-1 mb-2 fw-semibold text-center border-info";
+      attWarningElem.textContent = `ℹ️ ขาดเรียนสะสม ${totalAbsent}/4 ครั้ง (ยังสามารถขาดได้อีก ${remainingAbsent} ครั้ง)`;
+      attWarningElem.style.display = 'block';
+    } else {
+      attWarningElem.style.display = 'none';
+    }
+
+    // ประวัติการเช็คชื่อเข้าเรียน + Legend
+    const attHistoryArea = document.getElementById('sAttHistory');
+    const attLegend = document.getElementById('sAttLegend');
+    if (d.attHistory && d.attHistory.length > 0) {
+      const attParts = d.attHistory.map(item => {
+        let dotClass = 'att-dot-0';
+        let statusText = 'ขาดเรียน (0 คะแนน)';
+        if (item.val === "มส") {
+          dotClass = 'att-dot-ms';
+          statusText = 'หมดสิทธิ์สอบ (มส)';
+        } else if (item.val === 1) {
+          dotClass = 'att-dot-1';
+          statusText = 'มาเรียน (1 คะแนน)';
+        } else if (item.val === 0.5) {
+          dotClass = 'att-dot-05';
+          statusText = 'มาสาย (0.5 คะแนน)';
+        }
+        const safeWeek = escapeHtml(item.week);
+        return `
+          <div class="att-item" title="ครั้งที่ ${safeWeek}: ${statusText}">
+            <span class="att-num">${safeWeek}</span>
+            <span class="att-dot ${dotClass}"></span>
+          </div>
+        `;
+      });
+      attHistoryArea.innerHTML = attParts.join('');
+      attHistoryArea.style.display = 'flex';
+      if (attLegend) attLegend.style.display = 'flex';
+    } else {
+      attHistoryArea.innerHTML = '';
+      attHistoryArea.style.display = 'none';
+      if (attLegend) attLegend.style.display = 'none';
+    }
+
+    // ประวัติการส่งการบ้าน + Legend
+    const hwHistoryArea = document.getElementById('sHwHistory');
+    const hwLegend = document.getElementById('sHwLegend');
+    if (d.hwHistory && d.hwHistory.length > 0) {
+      const hwParts = d.hwHistory.map(item => {
+        let dotClass = 'att-dot-0';
+        let statusText = 'ไม่ส่งงาน (0 คะแนน)';
+        if (item.val === 1) {
+          dotClass = 'att-dot-1';
+          statusText = 'ส่งงานครบถ้วน (1 คะแนน)';
+        } else if (item.val === 0.5) {
+          dotClass = 'att-dot-05';
+          statusText = 'ส่งช้า/ไม่สมบูรณ์ (0.5 คะแนน)';
+        }
+        const safeWeek = escapeHtml(item.week);
+        return `
+          <div class="att-item" title="ครั้งที่ ${safeWeek}: ${statusText}">
+            <span class="att-num">${safeWeek}</span>
+            <span class="att-dot ${dotClass}"></span>
+          </div>
+        `;
+      });
+      hwHistoryArea.innerHTML = hwParts.join('');
+      hwHistoryArea.style.display = 'flex';
+      if (hwLegend) hwLegend.style.display = 'flex';
+    } else {
+      hwHistoryArea.innerHTML = '';
+      hwHistoryArea.style.display = 'none';
+      if (hwLegend) hwLegend.style.display = 'none';
+    }
+
+    // เอกสารประกอบการเรียน
+    const docArea = document.getElementById('docArea');
+    if (d.documents && d.documents.length > 0) {
+      const docParts = d.documents.map(doc => {
+        const isWeek0 = (doc.week === "สัปดาห์ที่ 0" || doc.week === "Week 0");
+        const badgeClass = isWeek0 ? "badge bg-primary text-white me-2 shadow-sm" : "badge bg-light text-dark me-2 border";
+        const safeWeek = escapeHtml(doc.week);
+        const safeName = escapeHtml(doc.name);
+        const safeLink = escapeHtml(sanitizeUrl(doc.link));
+        return `
+          <a href="${safeLink}" target="_blank" rel="noopener noreferrer" class="btn doc-btn text-start p-2 d-flex align-items-center justify-content-between text-decoration-none">
+            <div class="text-truncate me-2">
+              <span class="${badgeClass}">${safeWeek}</span>
+              <span class="fw-semibold text-dark">${safeName}</span>
+            </div>
+            <span class="badge bg-white text-secondary border small flex-shrink-0">เปิดดู ↗</span>
+          </a>
+        `;
+      });
+      docArea.innerHTML = docParts.join('');
+    } else {
+      docArea.innerHTML = `<div class="text-muted small text-center py-2">ยังไม่มีเอกสารในขณะนี้</div>`;
+    }
+
+    document.getElementById('resultArea').style.display = 'block';
+  }
+
+  function search() {
+    const btnSearch = document.getElementById('btnSearch');
+    if (btnSearch && btnSearch.disabled) return;
+
+    const id = document.getElementById('studentId').value.trim();
+    if (!id) {
+      showSearchError("กรุณากรอกรหัสนักศึกษา");
+      document.getElementById('studentId').focus();
+      return;
+    }
+
+    hideSearchError();
+    if (btnSearch) btnSearch.disabled = true;
+    document.getElementById('loading').style.display = 'block';
+    document.getElementById('resultArea').style.display = 'none';
+
+    // โหมด 3: Local Preview (Mock Data)
+    if (isLocalPreview) {
+      setTimeout(() => {
+        const mockResponse = {
+          success: true,
+          data: {
+            id: id,
+            name: "นายสมมุติ ใจดี (ตัวอย่าง Mock Data)",
+            group: "CPE-64-1 (กลุ่มเรียนตัวอย่าง)",
+            scoreAtt: 8,
+            scoreHw: 18,
+            scoreAttitude: 5,
+            scoreMid: 35,
+            scoreFin: null, // ตัวอย่างยังไม่ประกาศคะแนนปลายภาค -> แสดง "-"
+            scoreTotal: 66,
+            attHistory: [
+              { week: 1, val: 1 },
+              { week: 2, val: 1 },
+              { week: 3, val: 1 },
+              { week: 4, val: 0.5 },
+              { week: 5, val: 1 },
+              { week: 6, val: 0 },
+              { week: 7, val: 1 },
+              { week: 8, val: 1 },
+              { week: 9, val: 0.5 },
+              { week: 10, val: 1 }
+            ],
+            hwHistory: [
+              { week: 1, val: 1 },
+              { week: 2, val: 1 },
+              { week: 3, val: 1 },
+              { week: 4, val: 1 },
+              { week: 5, val: 0.5 },
+              { week: 6, val: 1 },
+              { week: 7, val: 1 },
+              { week: 8, val: 1 },
+              { week: 9, val: 1 },
+              { week: 10, val: 0.5 }
+            ],
+            totalAbsent: 2.0,
+            hasMs: false,
+            isDisqualified: false,
+            documents: [
+              { week: "สัปดาห์ที่ 0", name: "ประมวลการสอน (Course Syllabus) และเกณฑ์การวัดผล.pdf", link: "#" },
+              { week: "สัปดาห์ที่ 1", name: "เอกสารประกอบการสอนบทที่ 1.pdf", link: "#" },
+              { week: "สัปดาห์ที่ 2", name: "โจทย์แบบฝึกหัด Lab 2.pdf", link: "#" },
+              { week: "สัปดาห์ที่ 3", name: "สไลด์บรรยายบทที่ 3 (Lecture 3).pdf", link: "#" }
+            ]
+          }
+        };
+        renderStudentData(mockResponse);
+      }, 300);
+      return;
+    }
+
+    // โหมด 2: GitHub Pages / Static Frontend -> GAS JSON API
+    if (apiUrl) {
+      fetch(apiUrl, {
+        method: 'POST',
+        redirect: 'follow',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'searchStudent', studentId: id })
+      })
+        .then(r => {
+          if (!r.ok) throw new Error("HTTP " + r.status);
+          return r.json();
+        })
+        .then(renderStudentData)
+        .catch(err => {
+          if (btnSearch) btnSearch.disabled = false;
+          document.getElementById('loading').style.display = 'none';
+          showSearchError("เกิดข้อผิดพลาดในการเชื่อมต่อระบบ: " + (err.message || err));
+        });
+      return;
+    }
+
+    // โหมด 1: รันบน Google Apps Script โดยตรง
+    google.script.run
+      .withSuccessHandler(renderStudentData)
+      .withFailureHandler(err => {
+        if (btnSearch) btnSearch.disabled = false;
+        document.getElementById('loading').style.display = 'none';
+        showSearchError("เกิดข้อผิดพลาด: " + (err.message || err));
+      })
+      .searchStudent(id);
+  }
+</script>
+</body>
+</html>
