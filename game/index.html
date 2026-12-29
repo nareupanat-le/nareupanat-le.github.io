@@ -6,8 +6,8 @@
     <title>Partition Ideal Generator &amp; Semigroups Explorer | Partition Ideal Theory</title>
     <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="/assets/style.css?v=20261226">
-    <link rel="stylesheet" href="style.css?v=20261224e">
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css?v=20261229b">
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
     
     <script>
     window.MathJax = {
@@ -23,21 +23,21 @@
 
 <header class="site-header">
   <a class="brand" href="/">Home</a>
-  <nav class="nav">
+  <nav class="nav" aria-label="Primary navigation">
     <a href="/cv.html">CV</a>
     <a href="/publications.html">Publications</a>
     <a href="/talks.html">Talks</a>
     <a href="/research.html">Research Interests</a>
     <a href="/teaching.html">Teaching</a>
-    <a href="/tools.html" class="active">Tools</a>
+    <a href="/tools.html" class="active" aria-current="page">Tools</a>
   </nav>
 </header>
 
-    <div class="container">
+    <main class="container game-app">
         <header class="app-hero-header">
             <div class="glow-orb"></div>
             <h1>Partition Ideal Theory &amp; Semigroups Explorer</h1>
-            <p>Interactive workspace for Zero-Bordered Ideal Assignment Sets, WQO Stabilizer Families, Termination Analysis, and \(le\)-/\(poe\)-semigroup structures.</p>
+            <p class="page-lead">Interactive workspace for Zero-Bordered Ideal Assignment Sets, WQO Stabilizer Families, Termination Analysis, and \(le\)-/\(poe\)-semigroup structures.</p>
         </header>
 
         <!-- Main Portal Navigation Tabs -->
@@ -753,7 +753,7 @@
             </section>
             </div> <!-- exp-workspace-split -->
         </div> <!-- portal-pane-explorer -->
-    </div>
+    </main>
     <!-- Detailed Derivation & Reduction Proof Modal (on-demand) -->
     <div id="proof-detail-modal" class="proof-modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="proof-modal-title">
         <div class="proof-modal-dialog">
@@ -773,21 +773,9 @@
     <script src="explorer.js?v=20261224b"></script>
 
 <footer class="site-footer">
-  <p>© <span id="y"></span> Nareupanat Lekkoksung</p>
+  <p>&copy; <span id="y"></span> Nareupanat Lekkoksung</p>
 </footer>
-<script>
-  document.getElementById('y').textContent = new Date().getFullYear();
-  document.addEventListener("DOMContentLoaded", function() {
-    var currentUrl = window.location.pathname; 
-    var navLinks = document.querySelectorAll('.nav a');
-    navLinks.forEach(function(link) {
-      var linkUrl = link.getAttribute('href');
-      if (linkUrl === currentUrl || (linkUrl === '/' && currentUrl === '/index.html')) {
-        link.classList.add('active');
-      }
-    });
-  });
-</script>
 
+<script defer src="/assets/site.js?v=20261226"></script>
 </body>
 </html>
